@@ -48,11 +48,16 @@ jobs:
           Add-Content $env:GITHUB_PATH $bin
         shell: pwsh
 
+      # crates.io now and then answers 503 for a minute. Each command goes through scripts/with-retry.ps1,
+      # which runs it again when that is why it failed, and only then.
       - name: Rust and TypeScript are checked
-        run: nsh check
+        shell: pwsh
+        run: ./scripts/with-retry.ps1 -Command "nsh check"
 
       - name: Tests pass
-        run: nsh test
+        shell: pwsh
+        run: ./scripts/with-retry.ps1 -Command "nsh test"
 
       - name: The app builds
-        run: nsh build
+        shell: pwsh
+        run: ./scripts/with-retry.ps1 -Command "nsh build"

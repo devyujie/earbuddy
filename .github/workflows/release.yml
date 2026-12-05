@@ -54,12 +54,14 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
         shell: pwsh
 
+      # crates.io now and then answers 503 for a minute; a command that failed for that reason is run again.
       - name: Tests pass
-        run: nsh test
+        shell: pwsh
+        run: ./scripts/with-retry.ps1 -Command "nsh test"
 
       - name: The installer
-        run: ./scripts/build-installer.ps1 -Out dist
         shell: pwsh
+        run: ./scripts/with-retry.ps1 -Command "./scripts/build-installer.ps1 -Out dist"
 
       - uses: actions/upload-artifact@v7
         with:
