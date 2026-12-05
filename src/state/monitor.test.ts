@@ -3,7 +3,7 @@
 import { expect, test } from "nsh/test";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
-import { batteryText, clockText, earbuds, levelOf, lines, linkOf, lowestOf, stateOf, timeText, trayColor, trayStatus } from "./monitor";
+import { batteryText, caseOf, clockText, earbuds, levelOf, lines, linkOf, lowestOf, roleLabel, stateOf, timeText, trayColor, trayStatus } from "./monitor";
 import { DEFAULT_SETTINGS, withSaved } from "./settings";
 
 function device(overrides: Partial<Device>): Device {
@@ -64,19 +64,34 @@ test("which battery it shows follows the setting", () => {
   expect(levelOf(device({}), "lowest")).toBe(null);
 });
 
-test("the charging case's charge is left out of what is shown and of what warns", () => {
-  // Low as it may be, it is in no text, and no earbud is said to be under the line for it.
+test("the charging case's charge shows where the device tells of it", () => {
+  // Beside the earbuds' in a text, among the lowest, and as a charge of its own in the tray.
+  expect(batteryText(pair())).toBe(`${s("left")} 60% · ${s("right")} 45% · ${s("case")} 100%`);
+  expect(roleLabel("case", "Charging Case")).toBe(s("case"));
+  expect(caseOf(pair())?.level).toBe(100);
+  expect(levelOf(pair(), "case")).toBe(100);
   const lowCase = device({ batteries: [{ name: null, role: "case", level: 10 }, { name: null, role: "left", level: 80 }, { name: null, role: "right", level: 70 }], lowest: 10 });
-  expect(batteryText(pair())).toBe(`${s("left")} 60% · ${s("right")} 45%`);
-  expect(lowestOf(lowCase)).toBe(70);
-  expect(linkOf(lowCase, 20).tone).toBe("ok");
-  // A device that says only its case's has said nothing that counts.
-  const onlyCase = device({ batteries: [{ name: null, role: "case", level: 90 }] });
-  expect(earbuds(onlyCase)).toEqual([]);
-  expect(levelOf(onlyCase, "lowest")).toBe(null);
-  expect(linkOf(onlyCase, 20).tone).toBe("warn");
-  // A choice of the case, saved by an earlier version, reads as the lowest.
-  expect(withSaved({ source: "case" }).source).toBe("lowest");
+  expect(lowestOf(lowCase)).toBe(10);
+  expect(levelOf(lowCase, "lowest")).toBe(10);
+  expect(linkOf(lowCase, 20).tone).toBe("bad");
+  // The earbuds are still read among themselves: a side, and their average.
+  expect(earbuds(lowCase).length).toBe(2);
+  expect(levelOf(lowCase, "left")).toBe(80);
+  expect(levelOf(lowCase, "average")).toBe(75);
+  // Where no case is told of, nothing stands in for one.
+  const noCase = device({ batteries: [{ name: null, role: "left", level: 80 }] });
+  expect(caseOf(noCase)).toBe(null);
+  expect(levelOf(noCase, "case")).toBe(null);
+  expect(lowestOf(noCase)).toBe(80);
+  expect(batteryText(noCase)).toBe(`${s("left")} 80%`);
+  // Asked for a case that is not told of, the tray has no reading and says what it does have.
+  const asked = trayStatus([noCase], { ...DEFAULT_SETTINGS, source: "case" });
+  expect(asked.state).toBe("unknown");
+  expect(asked.level).toBe(null);
+  expect(asked.tooltip).toBe(`Buds · ${s("left")} 80%`);
+  expect(trayStatus([pair()], { ...DEFAULT_SETTINGS, source: "case" }).level).toBe(100);
+  // A choice of the case, saved by an earlier version, is kept.
+  expect(withSaved({ source: "case" }).source).toBe("case");
 });
 
 test("a charge that warns is red, on a dark taskbar or a light one", () => {

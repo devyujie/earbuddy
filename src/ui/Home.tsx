@@ -1,8 +1,8 @@
 import { Scroll, type Accessor } from "nsh";
-import type { Device } from "earbuddy-native";
+import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { chargeKeptIn, connectionTold } from "../state/diagnostics";
-import { clockText, earbuds, linkOf, monitor, roleLabel, stateOf, timeText } from "../state/monitor";
+import { caseOf, clockText, earbuds, linkOf, lowestOf, monitor, roleLabel, stateOf, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
 import { DiagnoseButton, ReadButton } from "./actions";
 import { ChargeRings, type ChargeRing } from "./charge";
@@ -65,36 +65,38 @@ function NoEarbuds() {
   );
 }
 
-/** What stands for a battery in its ring: the earbud of its side, or the pair for one named without a side. */
+/** What stands for a battery in its ring: the earbud of its side, the charging case, or the pair for one named without a side. */
 function glyphOf(role: string): GlyphName {
-  return role === "left" ? "bud-left" : role === "right" ? "bud-right" : "buds";
+  return role === "left" ? "bud-left" : role === "right" ? "bud-right" : role === "case" ? "case" : "buds";
 }
 
-/** The lowest of a device's earbuds' charges, and the part it belongs to; `null` with no charge read. */
+/** A battery as its ring shows it: named after its part, with its mark. */
+function asRing(battery: Battery): ChargeRing {
+  return { label: roleLabel(battery.role, battery.name), level: battery.level, glyph: glyphOf(battery.role) };
+}
+
+/** The lowest of a device's charges, the charging case's among them, and the part it belongs to; `null` with no charge read. */
 function least(device: Device): { level: number; part: string } | null {
-  const list = earbuds(device);
-  if (list.length === 0) return null;
-  const level = Math.min(...list.map((battery) => battery.level));
-  const battery = list.find((one) => one.level === level);
+  const level = lowestOf(device);
+  if (level === null) return null;
+  const battery = device.batteries.find((one) => one.level === level);
   return { level, part: battery ? roleLabel(battery.role, battery.name) : s("battery") };
 }
 
-/** A device and its charge as a ring per earbud, where the charge comes from, and how to get its properties. The other devices are on the page of their own. */
+/** A device and its charge as rings, and where the charge comes from, and how to get its properties. The other devices are on the page of their own. */
 function Charge(props: { device: Accessor<Device | null> }) {
   const device = props.device;
   const config = settings;
   const link = () => linkOf(device(), config().lowThreshold);
-  const worn = () => {
-    const now = device();
-    return now === null ? [] : earbuds(now);
-  };
   const rings = (): ChargeRing[] => {
-    const list = worn();
-    if (list.length > 0) {
-      return list.map((battery) => ({ label: roleLabel(battery.role, battery.name), level: battery.level, glyph: glyphOf(battery.role) }));
-    }
+    const now = device();
+    if (now === null) return [];
+    const buds = earbuds(now);
     // Connected with no charge noted yet: the two earbuds as they will read, each empty.
-    return (["left", "right"] as const).map((role) => ({ label: s(role), level: null, glyph: glyphOf(role) }));
+    const rings = buds.length > 0 ? buds.map(asRing) : (["left", "right"] as const).map((role) => ({ label: s(role), level: null, glyph: glyphOf(role) }));
+    // The charging case has a ring only where the device tells of its charge.
+    const box = caseOf(now);
+    return box ? [...rings, asRing(box)] : rings;
   };
   const lede = (): string => {
     const now = device();
@@ -107,7 +109,11 @@ function Charge(props: { device: Accessor<Device | null> }) {
     if (stateOf(low.level, config().lowThreshold) === "warn") return s("ledeLow", values);
     return config().lowThreshold > 0 ? s("ledeFine", values) : s("ledePlain", values);
   };
-  const silent = () => device()?.connected === true && worn().length === 0;
+  // Connected, and no charge of an earbud noted: the case's alone would not say the earbuds are read.
+  const silent = () => {
+    const now = device();
+    return now !== null && now.connected === true && earbuds(now).length === 0;
+  };
   // The time is of the last reading that found something different: a reading every few seconds that
   // finds the same wakes nothing, and a time that changed with it would say otherwise.
   const stateLine = () => s("updatedLine", { time: clockText(monitor.snapshot().scannedAt), n: config().intervalSeconds });

@@ -7,17 +7,22 @@ import { settings, type LevelSource, type Settings } from "./settings";
 type Role = "left" | "right" | "case" | "unnamed";
 
 /**
- * The batteries of a device that are an earbud's: every one but the charging
- * case's. What is left in the case is no use while the earbuds are out of
- * it, and beside theirs it only hides which earbud is lower.
+ * The batteries of a device that are an earbud's, without the charging case's.
+ * The case is compared with nothing: its charge stands beside the earbuds' own,
+ * as the lowest of them all or as the one the tray was told to show.
  */
 export function earbuds(device: Device): Battery[] {
   return device.batteries.filter((battery) => battery.role !== "case");
 }
 
-/** The lowest of a device's earbuds' charges; `null` when none is reported. */
+/** The charging case's battery, where the device tells of one; `null` where it does not. */
+export function caseOf(device: Device): Battery | null {
+  return device.batteries.find((battery) => battery.role === "case") ?? null;
+}
+
+/** The lowest of a device's charges as they are shown, the charging case's among them; `null` when none is reported. */
 export function lowestOf(device: Device): number | null {
-  const levels = earbuds(device).map((battery) => battery.level);
+  const levels = device.batteries.map((battery) => battery.level);
   return levels.length === 0 ? null : Math.min(...levels);
 }
 
@@ -25,6 +30,7 @@ export function lowestOf(device: Device): number | null {
 export function roleLabel(role: Role, name: string | null | undefined): string {
   if (role === "left") return s("left");
   if (role === "right") return s("right");
+  if (role === "case") return s("case");
   return name ?? s("battery");
 }
 
@@ -33,10 +39,10 @@ export function batteryLabel(name: string | null | undefined, role: Role, level:
   return `${roleLabel(role, name)} ${level}%`;
 }
 
-/** A device's charge as text: "左耳 80% · 右耳 75%". */
+/** A device's charge as text: "左耳 80% · 右耳 75%", and the charging case's last where the device tells of it. */
 export function batteryText(device: Device): string {
   if (device.connected !== true) return s("disconnected");
-  const list = earbuds(device);
+  const list = device.batteries;
   if (!device.reportsBattery || list.length === 0) return s("noBattery");
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
 }
@@ -49,21 +55,22 @@ export function timeText(seconds: number | null | undefined): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** The charge of `device` that `source` names; `null` when it reports none. */
+/** The charge of `device` that `source` names; `null` when it has none. The earbuds are compared among themselves; the lowest is of all it reports. */
 export function levelOf(device: Device, source: LevelSource): number | null {
-  const batteries = earbuds(device);
-  if (batteries.length === 0) return null;
-  const ofRole = (role: "left" | "right") => batteries.find((battery) => battery.role === role)?.level ?? batteries[0].level;
-  const levels = batteries.map((battery) => battery.level);
+  const ofRole = (role: "left" | "right" | "case") => device.batteries.find((battery) => battery.role === role)?.level ?? null;
+  const buds = earbuds(device).map((battery) => battery.level);
+  const shown = device.batteries.map((battery) => battery.level);
   switch (source) {
     case "left":
-      return ofRole("left");
     case "right":
-      return ofRole("right");
+      // A device with one charge of its own, named nothing, is read as that charge whichever side is asked for.
+      return ofRole(source) ?? buds[0] ?? null;
+    case "case":
+      return ofRole("case");
     case "average":
-      return Math.round(levels.reduce((sum, level) => sum + level, 0) / levels.length);
+      return buds.length === 0 ? null : Math.round(buds.reduce((sum, level) => sum + level, 0) / buds.length);
     default:
-      return Math.min(...levels);
+      return shown.length === 0 ? null : Math.min(...shown);
   }
 }
 
@@ -93,7 +100,7 @@ export function stateOf(level: number | null, threshold: number): LevelState {
 export function linkOf(device: Device | null, threshold: number, short = false): { tone: LevelState; text: string } {
   if (device === null) return { tone: "none", text: s("noLink") };
   if (device.connected !== true) return { tone: "none", text: s("disconnected") };
-  const batteries = earbuds(device);
+  const batteries = device.batteries;
   if (batteries.length === 0) return { tone: "warn", text: short ? s("waitingShort") : s("waitingCharge") };
   const states = batteries.map((battery) => stateOf(battery.level, threshold));
   if (states.includes("bad")) return { tone: "bad", text: short ? s("belowLine") : s("linkBad") };
@@ -131,8 +138,10 @@ export function trayStatus(devices: Device[], config: Settings, read = true): Tr
   if (!device) return { state: "none", level: null, device: null, tooltip: s("noDevices") };
   if (device.connected !== true) return { state: "away", level: null, device, tooltip: `${device.name} · ${s("disconnected")}` };
   const level = levelOf(device, config.source);
-  if (level === null) return { state: "unknown", level: null, device, tooltip: `${device.name} · ${s("noBattery")}` };
-  return { state: "level", level, device, tooltip: `${device.name} · ${batteryText(device)}` };
+  // What is said beside the name is the device's charges as it reports them, in both cases.
+  const tooltip = `${device.name} · ${batteryText(device)}`;
+  if (level === null) return { state: "unknown", level: null, device, tooltip };
+  return { state: "level", level, device, tooltip };
 }
 
 /** The icon's color on the taskbar: the taskbar's own text, or red when the charge warns. */

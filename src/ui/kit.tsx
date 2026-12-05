@@ -317,8 +317,8 @@ interface Column {
   width?: number;
 }
 
-/** The four columns of a device table: the device and the charge share what is left (the charge takes more, for a sentence), the state and the date are fixed. */
-const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 116 }, { grow: 4 }, { width: 108 }];
+/** The four columns of a device table: the device and the charge share what is left (the charge takes more, for a sentence), the state and the date are fixed. The state's is wide enough for its longest short word, "Waiting for charge". */
+const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 132 }, { grow: 4 }, { width: 108 }];
 const column = (at: number): ViewStyle => {
   const spec = COLUMNS[at];
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };

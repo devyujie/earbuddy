@@ -42,11 +42,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## teenyicons 的耳机图标
+## Noun Project 的耳机和充电盒图标
 
-- 来源：[teenyicons/teenyicons](https://github.com/teenyicons/teenyicons) 的 `airpods`（solid）。`src/ui/glyphs.ts` 里内嵌了它的两个路径，左耳一个、右耳一个；一对耳机是两条都画，单画一只时把画布挪半格让它居中。路径只换颜色显示；和上游 npm 包 `teenyicons@0.4.1` 的 `solid/airpods.svg` 渲染出来逐像素比对，形状一致。
-- 用途：首页电量圆环里的标记。
-- 许可：MIT，Copyright (c) 2020, Anja van Staden。上游许可全文保存在 [docs/licenses/teenyicons-LICENSE](docs/licenses/teenyicons-LICENSE)。
+- 来源：[Noun Project](https://thenounproject.com) 上的两个图标，取用日期 2026-12-05：
+  - [airpods pro](https://thenounproject.com/icon/airpods-pro-6389827)，作者 [Jerry Cannary](https://thenounproject.com/creator/clashingparadox)。
+  - [pods pro case](https://thenounproject.com/icon/pods-pro-case-7167894)，作者 [Abbidzart](https://thenounproject.com/creator/abbidzart/)。
+- 用途：应用首页电量圆环里的图形，设计稿 `design/ui-sketch.html` 里也画着同样的。`src/ui/glyphs.ts` 内嵌了它们的路径。耳机图标画着两只耳机，左上一只、右下一只：左耳、右耳的环各取一只，一对耳机是两只都画。充电盒图标整个用在充电盒的环里。
+- 改动：路径改写成绝对坐标，保留两位小数，去掉了文件末尾的署名文字。形状没有改，和 Noun Project 的原文件在浏览器里逐像素比对过，一致。
+- 许可：[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，版权归两位作者。这个许可要求署名：应用设置页的最后一行写着，仓库里也记在下面。全文保存在 [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt)。
+- 署名（照 [Noun Project 的署名格式](https://help.thenounproject.com/hc/en-us/articles/200509928-How-do-I-give-creators-credit-in-my-work)）：
+  - “airpods pro” icon by Jerry Cannary, from Noun Project, CC BY 3.0.
+  - “pods pro case” icon by Abbidzart, from Noun Project, CC BY 3.0.
 
 ## Lucide 图标
 

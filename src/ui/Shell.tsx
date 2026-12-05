@@ -4,7 +4,7 @@ import { Bluetooth } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
-import { batteryText, earbuds, linkOf, monitor, timeText } from "../state/monitor";
+import { batteryText, linkOf, monitor, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
 import { Devices } from "./Devices";
 import { Home } from "./Home";
@@ -146,7 +146,7 @@ function DeviceCard() {
     if (!read()) return "";
     if (now === null) return s("sideEmpty");
     if (now.connected !== true) return `${s("lastConnected")} ${timeText(now.lastConnected)}`;
-    return earbuds(now).length > 0 ? batteryText(now) : s("noReadingShort");
+    return now.batteries.length > 0 ? batteryText(now) : s("noReadingShort");
   };
   return (
     <View

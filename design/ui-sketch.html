@@ -205,8 +205,10 @@
   .section { margin-top: 32px; }
   .section > h2 { margin-bottom: 12px; }
   .foot { margin-top: 40px; text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+  .foot.credit { margin-top: 4px; }
+  .foot a { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); }
 
-  /* ---------- 电量圆环：灰色的轨道一圈，电量是有颜色的一段弧，环里是这只耳机的图形 ---------- */
+  /* ---------- 电量圆环：灰色的轨道一圈，电量是有颜色的一段弧，环里是这一块电量的图形（左耳、右耳各一只耳机，充电盒；没读到读数时图形是淡的） ---------- */
   .rings { display: flex; gap: 20px; margin-top: 24px; }
   .ring { display: flex; flex-direction: column; align-items: center; width: 108px; }
   .disc { display: grid; place-items: center; width: 88px; height: 88px; }
@@ -218,7 +220,7 @@
   .disc .arc { stroke: var(--ok-fill); stroke-linecap: round; }
   .ring.warn .arc { stroke: var(--warn-mark); }
   .ring.bad .arc { stroke: var(--bad-mark); }
-  .disc .earmark { width: 36px; height: 36px; fill: var(--ink); overflow: visible; }
+  .disc .earmark { width: 44px; height: 44px; fill: var(--ink); overflow: visible; }
   .ring.none .earmark { opacity: 0.4; }
   .ring .name { margin-top: 10px; font-size: 13px; line-height: 18px; color: var(--ink-2); white-space: nowrap; }
   .ring b { font-size: 18px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; }

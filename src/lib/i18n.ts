@@ -34,6 +34,7 @@ export const strings = {
   reading: { zh: "正在读取设备…", en: "Reading devices…" },
   left: { zh: "左耳", en: "Left" },
   right: { zh: "右耳", en: "Right" },
+  case: { zh: "充电盒", en: "Case" },
   battery: { zh: "电池", en: "Battery" },
   diagnose: { zh: "复制诊断信息", en: "Copy diagnostics" },
   diagnoseHint: {
@@ -123,6 +124,11 @@ export const strings = {
   audioOnlyShort: { zh: "只看音频设备", en: "Audio devices only" },
   repo: { zh: "GitHub 仓库", en: "GitHub repository" },
   license: { zh: "MIT 许可", en: "MIT license" },
+  // The credit of the icons, in Noun Project's own form: "airpods pro" by Jerry Cannary from Noun Project.
+  iconsLead: { zh: "图标：", en: "Icons: " },
+  iconsBy: { zh: "”，作者 ", en: "” by " },
+  iconsFrom: { zh: "。来自 ", en: ". From " },
+  licenceWord: { zh: "，许可 ", en: ", licence " },
   // Home.
   noEarbuds: { zh: "还没有耳机", en: "No earbuds yet" },
   noEarbudsLede: { zh: "在 Windows 里配对耳机并连上，它就会出现在这里，电量每 {n} 秒读一次。", en: "Pair earbuds in Windows and connect them, and they show up here; the charge is read every {n} s." },

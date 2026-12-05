@@ -1,5 +1,6 @@
 // `nsh test` runs this file in a headless runner: the ring a charge is drawn
-// as, and the marks of the earbuds, read back out of the image sources they become.
+// as, and the marks of the earbuds and the charging case, read back out of
+// the image sources they become.
 import { expect, test } from "nsh/test";
 import { glyphSrc, ringSrc, type GlyphName } from "./glyphs";
 
@@ -43,35 +44,68 @@ test("the track is whole whatever the charge", () => {
   );
 });
 
-/** The path data of a mark's every outline. */
+const MARKS: readonly GlyphName[] = ["buds", "bud-left", "bud-right", "case"];
+
+/** The paths of a mark: the `d` of each, in their order. */
 function outlines(mark: GlyphName): string[] {
-  return svg(glyphSrc(mark, "#shape", 36)).match(/ d="[^"]+"/g) ?? [];
+  return [...svg(glyphSrc(mark, "#shape", 40)).matchAll(/<path [^>]* d="([^"]+)"/g)].map((match) => match[1]);
 }
 
-test("every mark is drawn in one color, hollow by the even-odd rule", () => {
-  for (const mark of ["buds", "bud-left", "bud-right"] as const) {
-    const drawing = svg(glyphSrc(mark, "#shape", 36));
-    expect(drawing).toContain('width="36" height="36"');
+/** A mark's viewBox as its four numbers. */
+function box(mark: GlyphName): number[] {
+  const view = svg(glyphSrc(mark, "#shape", 40)).match(/ viewBox="([^"]+)"/)?.[1] ?? "";
+  return view.split(" ").map(Number);
+}
+
+/** How many closed outlines a path is made of. Each one begins with an M. */
+function outlinesIn(d: string): number {
+  return d.match(/M/g)?.length ?? 0;
+}
+
+test("every mark is one color in a square box, its hollows by the even-odd rule", () => {
+  for (const mark of MARKS) {
+    const drawing = svg(glyphSrc(mark, "#shape", 40));
+    expect(drawing).toContain('width="40" height="40"');
     expect(drawing).not.toContain("<circle");
-    expect(drawing).not.toContain("<ellipse");
+    const [x, y, width, height] = box(mark);
+    expect(width).toBe(height);
+    expect(width > 0).toBe(true);
+    expect(x).not.toBe(NaN);
+    expect(y).not.toBe(NaN);
+    // Absolute commands alone, each written out: what the renderer of nsh reads for sure.
+    const paths = outlines(mark);
+    expect(paths.length > 0).toBe(true);
     for (const path of drawing.match(/<path [^>]+>/g) ?? []) {
       expect(path).toContain('fill-rule="evenodd"');
       expect(path).toContain('fill="#shape"');
     }
+    for (const d of paths) expect(d).toMatch(/^[MLCZ][MLCZ0-9. -]*Z$/);
   }
 });
 
-test("the left and the right earbud are the two of the pair, each alone in the middle of its box", () => {
-  const [left, right] = outlines("buds");
-  expect(outlines("bud-left")).toEqual([left]);
-  expect(outlines("bud-right")).toEqual([right]);
-  // An earbud holds one half of the 15 by 15 box, so the box is moved half a box to set it in the middle.
-  expect(svg(glyphSrc("buds", "#s", 24))).toContain('viewBox="0 0 15 15"');
-  expect(svg(glyphSrc("bud-left", "#s", 24))).toContain('viewBox="-4 0 15 15"');
-  expect(svg(glyphSrc("bud-right", "#s", 24))).toContain('viewBox="4 0 15 15"');
+test("each earbud is alone in the middle of its own square, and the pair fills a wider one", () => {
+  // The boxes were measured off the icons: an earbud is tall, the case wide, the pair wider still.
+  expect(box("bud-left")).toEqual([-4.5, 10.59, 59.44, 59.44]);
+  expect(box("bud-right")).toEqual([44.79, 27.75, 59.47, 59.47]);
+  expect(box("buds")).toEqual([3.04, 2.07, 93.67, 93.67]);
+  expect(box("case")).toEqual([1.32, 1.32, 97.36, 97.36]);
 });
 
-test("an earbud's touch spot is a hollow, the way teenyicons draws it", () => {
-  const [left] = outlines("bud-left");
-  expect(left).toContain("M4 4H2V3H4V4Z");
+test("the pair is the left earbud's paths and then the right's", () => {
+  const left = outlines("bud-left");
+  const right = outlines("bud-right");
+  expect(left.length).toBe(3);
+  expect(right.length).toBe(3);
+  expect(outlines("buds")).toEqual([...left, ...right]);
+});
+
+test("what is hollow in a mark is an outline within the path that holds it", () => {
+  // The stem is solid; the dome holds its sensor; the ear's tip, its vent; the case's body, its light.
+  const [stem, dome, tip] = outlines("bud-left");
+  expect(outlinesIn(stem)).toBe(1);
+  expect(outlinesIn(dome)).toBe(2);
+  expect(outlinesIn(tip)).toBe(2);
+  const [lid, body] = outlines("case");
+  expect(outlinesIn(lid)).toBe(1);
+  expect(outlinesIn(body)).toBe(2);
 });

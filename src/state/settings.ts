@@ -1,8 +1,8 @@
 import { signal, Storage } from "nsh";
 import type { TrayMode } from "../lib/trayIcons";
 
-/** Which of a device's charges the tray shows. The charging case's is not among them. */
-export type LevelSource = "lowest" | "left" | "right" | "average";
+/** Which of a device's charges the tray shows: the lowest of what it reports (the charging case's included), one part's, or the earbuds' average. */
+export type LevelSource = "lowest" | "left" | "right" | "case" | "average";
 
 /** The app's appearance: the system's, or one of its own. */
 export type Appearance = "system" | "light" | "dark";
@@ -55,7 +55,7 @@ export const THRESHOLDS = [0, 10, 20, 30, 40, 50];
 
 const KEY = "earbuddy.settings.v1";
 const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
-const SOURCES: readonly LevelSource[] = ["lowest", "left", "right", "average"];
+const SOURCES: readonly LevelSource[] = ["lowest", "left", "right", "case", "average"];
 const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
 const LANGUAGES: readonly Language[] = ["system", "zh", "en"];
 

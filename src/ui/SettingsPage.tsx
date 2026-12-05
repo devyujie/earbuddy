@@ -1,6 +1,7 @@
-import { Image, Scroll, appInfo, openUrl, token } from "nsh";
+import { Image, Scroll, appInfo, openUrl, token, type JSX } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
+import { CC_BY, ICONS, NOUN_PROJECT } from "../lib/credits";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import type { Appearance, Language, LevelSource } from "../state/settings";
@@ -30,6 +31,7 @@ const sources = (): readonly Segment<LevelSource>[] => [
   { value: "lowest", label: s("lowest") },
   { value: "left", label: s("left") },
   { value: "right", label: s("right") },
+  { value: "case", label: s("case") },
   { value: "average", label: s("average") },
 ];
 
@@ -45,6 +47,8 @@ function sourceNote(source: LevelSource): string {
       return t("左耳", "left");
     case "right":
       return t("右耳", "right");
+    case "case":
+      return t("充电盒", "the charging case");
     case "average":
       return t("平均", "average");
     default:
@@ -218,24 +222,50 @@ function TrayPreview() {
   );
 }
 
-/** The page's last line: the version, where the project lives, and its license. */
+/** The page's last lines: the version, where the project lives, and its license; under them, whose icons it shows. */
 function Foot() {
-  const open = () => {
-    openUrl(REPO).catch((error: unknown) => console.warn("repo:", error));
-  };
+  const open = (url: string) => openUrl(url).catch((error: unknown) => console.warn("link:", error));
+  // "airpods pro" by Jerry Cannary; "pods pro case" by Abbidzart: an icon's title and Noun Project open their pages.
+  const icons = (): JSX.Element[] =>
+    ICONS.flatMap((icon, at) => [
+      <Text class={ROLE.meta}>{at === 0 ? "" : t("；", "; ")}</Text>,
+      <Link onPress={() => open(icon.page)} label={`“${icon.title}”`} />,
+      <Text class={ROLE.meta}>
+        {s("iconsBy")}
+        {icon.maker}
+      </Text>,
+    ]);
   return (
-    <View class="mt-10 flex-row items-center justify-center pb-2">
-      <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
-      <Dot />
-      <Pressable onPress={open} role="link" accessibilityLabel={s("repo")} class="h-6 flex-row items-center gap-1 rounded-md px-1 active:opacity-70">
-        <Text class={ROLE.meta} style={{ textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
-          {s("repo")}
-        </Text>
-        <Icon name="out" color={token("muted-foreground")} size={12} />
-      </Pressable>
-      <Dot />
-      <Text class={ROLE.meta}>{s("license")}</Text>
+    <View class="mt-10 flex-col items-center pb-2">
+      <View class="flex-row items-center">
+        <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
+        <Dot />
+        <Link onPress={() => open(REPO)} label={s("repo")} outward />
+        <Dot />
+        <Text class={ROLE.meta}>{s("license")}</Text>
+      </View>
+      <View class="mt-1 flex-row items-center">
+        <Text class={ROLE.meta}>{s("iconsLead")}</Text>
+        {icons()}
+        <Text class={ROLE.meta}>{s("iconsFrom")}</Text>
+        <Link onPress={() => open(NOUN_PROJECT)} label="Noun Project" />
+        <Text class={ROLE.meta}>{s("licenceWord")}</Text>
+        <Link onPress={() => open(CC_BY)} label="CC BY 3.0" />
+        <Text class={ROLE.meta}>{t("。", ".")}</Text>
+      </View>
     </View>
+  );
+}
+
+/** A few words that open a page in the browser, underlined as a link is; `outward` adds the mark of a page outside the app. */
+function Link(props: { onPress: () => void; label: string; outward?: boolean }) {
+  return (
+    <Pressable onPress={props.onPress} role="link" accessibilityLabel={props.label} class="h-6 flex-row items-center gap-1 rounded-md px-1 active:opacity-70">
+      <Text class={ROLE.meta} style={{ textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
+        {props.label}
+      </Text>
+      {props.outward ? <Icon name="out" color={token("muted-foreground")} size={12} /> : null}
+    </Pressable>
   );
 }
 

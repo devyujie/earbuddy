@@ -7,7 +7,8 @@ import { glyphSrc, ringSrc, type GlyphName } from "./glyphs";
  * A device's charge as rings, the way Windows' own battery flyout draws
  * them: a broad grey track, a colored arc as long as the charge, and the
  * part's mark in the middle. Green is enough, amber is low, red is under
- * the line, and each ring says so under it.
+ * the line, and each ring says so under it. The earbuds each have theirs;
+ * the charging case has one where the device tells of its charge.
  */
 
 /** One battery of a device, as a ring shows it. */
@@ -17,10 +18,10 @@ export interface ChargeRing {
   glyph: GlyphName;
 }
 
-/** A ring's outside, how broad its band is, and the mark's size beside it. */
+/** A ring's outside, how broad its band is, and the square a mark is drawn in beside them. */
 const SIDE = 88;
 const BAND = 9;
-const MARK = 36;
+const MARK = 44;
 
 /** The rings of a device, one per battery, side by side. */
 export function ChargeRings(props: { rings: Accessor<ChargeRing[]>; threshold: Accessor<number>; away: Accessor<boolean> }) {

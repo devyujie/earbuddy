@@ -4,7 +4,7 @@ import type { Device } from "earbuddy-native";
 import { s, t } from "../lib/i18n";
 import { chargeKeptIn, connectionTold, serviceName } from "../state/diagnostics";
 import { motion } from "../state/appearance";
-import { batteryText, earbuds, linkOf, monitor, timeText } from "../state/monitor";
+import { batteryText, linkOf, monitor, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
 import { DiagnoseButton } from "./actions";
 import { ActionRow, Facts, Lede, NameCell, PageHead, ROLE, Section, Status, TableHead, Text, Tr, View } from "./kit";
@@ -51,10 +51,11 @@ function One(props: { device: Accessor<Device> }) {
   const device = props.device;
   const now = () => device();
   const config = settings;
-  const link = () => linkOf(now(), config().lowThreshold);
+  // The short words of a state: the column is as wide as the sidebar's card, where the same words go.
+  const link = () => linkOf(now(), config().lowThreshold, true);
   const reading = (): string => {
     const one = now();
-    if (earbuds(one).length > 0) return s("readingKept", { where: chargeKeptIn(one), n: config().intervalSeconds });
+    if (one.batteries.length > 0) return s("readingKept", { where: chargeKeptIn(one), n: config().intervalSeconds });
     return s("ledeWaiting");
   };
   const services = () => now().services.map(serviceName).join(t("、", ", "));
@@ -64,7 +65,7 @@ function One(props: { device: Accessor<Device> }) {
         cells={[
           <NameCell name={now().name} address={now().address} />,
           <Status tone={() => link().tone} text={() => link().text} />,
-          <Text class={`text-sm leading-5 ${earbuds(now()).length > 0 ? "" : "text-muted-foreground"}`}>{now().connected === true ? (earbuds(now()).length > 0 ? batteryText(now()) : s("noReading")) : s("reportsWhenConnected")}</Text>,
+          <Text class={`text-sm leading-5 ${now().batteries.length > 0 ? "" : "text-muted-foreground"}`}>{now().connected === true ? (now().batteries.length > 0 ? batteryText(now()) : s("noReading")) : s("reportsWhenConnected")}</Text>,
           <Text class={ROLE.meta}>{now().connected === true ? s("now") : timeText(now().lastConnected)}</Text>,
         ]}
       />
