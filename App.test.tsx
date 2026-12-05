@@ -41,9 +41,50 @@ test("opens, and its settings name what the tray can show", async () => {
   await until(() => saved().language === (chinese ? "zh" : "en"));
   expect(app.texts()).toContain(word("设置", "Settings"));
 
+  // …as is what the close button does.
+  await app.press(word("退出", "Quit"));
+  await until(() => saved().closeAction === "quit");
+
   // …as are the defaults, put back from the end of the page.
   await app.press("id:reset");
   await until(() => saved().trayMode === "percent");
   expect(saved().appearance).toBe("system");
   expect(saved().language).toBe("system");
+  expect(saved().closeAction).toBe("hide");
+});
+
+test("the settings page ends in a link that shows the licences, and their close button puts them away", async () => {
+  const app = await open("./App.tsx", DESKTOP);
+  const chinese = app.texts().includes("首页");
+  const word = (zh: string, en: string) => (chinese ? zh : en);
+  await app.press(word("设置", "Settings"));
+  await app.scroll(word("信号塔", "Signal"), 1600);
+  // The foot names the project and its licences, and nothing more.
+  expect(app.texts()).toContain(word("GitHub 仓库", "GitHub repository"));
+  expect(app.texts()).not.toContain("Lucide");
+
+  await app.press(word("开源许可", "Open-source licences"));
+  // What the app carries: its code, the interface's icons, and Noun Project's two with who made them.
+  expect(app.texts()).toContain("EarBuddy");
+  expect(app.texts()).toContain("Lucide");
+  expect(app.texts()).toContain("Jerry Cannary");
+  expect(app.texts()).toContain("Abbidzart");
+  expect(app.texts().filter((text) => text === "Noun Project").length).toBe(2);
+  expect(app.texts().filter((text) => text === "CC BY 3.0").length).toBe(2);
+
+  await app.press("id:licences-close");
+  expect(app.texts()).not.toContain("Lucide");
+});
+
+test("the window's three show the pointer: the close one red, the others washed", async () => {
+  const app = await open("./App.tsx", DESKTOP);
+  const color = (id: string) => app.viewStyle(id)?.backgroundColor;
+  const red = "#c42b1cff";
+  expect(color("id:caption-close")).not.toBe(red);
+  await app.hover("id:caption-close");
+  expect(color("id:caption-close")).toBe(red);
+  await app.hover("id:caption-minimize");
+  // The minimize one takes its wash, and the close one is back to nothing.
+  expect(color("id:caption-minimize")).not.toBe(undefined);
+  expect(color("id:caption-close")).not.toBe(red);
 });

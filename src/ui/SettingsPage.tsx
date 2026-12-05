@@ -1,10 +1,10 @@
-import { Image, Scroll, appInfo, openUrl, token, type JSX } from "nsh";
+import { Image, Scroll, appInfo, openUrl, token } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
-import { CC_BY, ICONS, NOUN_PROJECT } from "../lib/credits";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
-import type { Appearance, Language, LevelSource } from "../state/settings";
+import { licencesShown } from "../state/app";
+import type { Appearance, CloseAction, Language, LevelSource } from "../state/settings";
 import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
@@ -114,6 +114,12 @@ export function SettingsPage() {
         </Row>
       </Section>
 
+      <Section title={s("windowSection")}>
+        <Row title={s("closeButton")} hint={s("closeButtonHint")}>
+          <Segmented<CloseAction> label={s("closeButton")} options={closeActions()} value={() => config().closeAction} onChange={(closeAction) => void update({ closeAction })} />
+        </Row>
+      </Section>
+
       <Section title={s("startup")}>
         <Row title={s("openAtLogin")} hint={launchAtLogin() === null ? s("openUnavailableHint") : s("openAtLoginHint")}>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
@@ -143,6 +149,11 @@ const appearances = (): readonly Segment<string>[] => [
   { value: "system", label: s("followSystem") },
   { value: "light", label: s("light") },
   { value: "dark", label: s("dark") },
+];
+/** What the window's close button does. */
+const closeActions = (): readonly Segment<CloseAction>[] => [
+  { value: "hide", label: s("closeHide") },
+  { value: "quit", label: s("quit") },
 ];
 
 /** The device the tray follows: automatic, or one of the devices, as the drop-down lists them. */
@@ -222,46 +233,25 @@ function TrayPreview() {
   );
 }
 
-/** The page's last lines: the version, where the project lives, and its license; under them, whose icons it shows. */
+/** The page's last line: the version, where the project lives, and the link that shows the app's licenses over the page. */
 function Foot() {
-  const open = (url: string) => openUrl(url).catch((error: unknown) => console.warn("link:", error));
-  // "airpods pro" by Jerry Cannary; "pods pro case" by Abbidzart: an icon's title and Noun Project open their pages.
-  const icons = (): JSX.Element[] =>
-    ICONS.flatMap((icon, at) => [
-      <Text class={ROLE.meta}>{at === 0 ? "" : t("；", "; ")}</Text>,
-      <Link onPress={() => open(icon.page)} label={`“${icon.title}”`} />,
-      <Text class={ROLE.meta}>
-        {s("iconsBy")}
-        {icon.maker}
-      </Text>,
-    ]);
+  const repo = () => openUrl(REPO).catch((error: unknown) => console.warn("link:", error));
   return (
-    <View class="mt-10 flex-col items-center pb-2">
-      <View class="flex-row items-center">
-        <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
-        <Dot />
-        <Link onPress={() => open(REPO)} label={s("repo")} outward />
-        <Dot />
-        <Text class={ROLE.meta}>{s("license")}</Text>
-      </View>
-      <View class="mt-1 flex-row items-center">
-        <Text class={ROLE.meta}>{s("iconsLead")}</Text>
-        {icons()}
-        <Text class={ROLE.meta}>{s("iconsFrom")}</Text>
-        <Link onPress={() => open(NOUN_PROJECT)} label="Noun Project" />
-        <Text class={ROLE.meta}>{s("licenceWord")}</Text>
-        <Link onPress={() => open(CC_BY)} label="CC BY 3.0" />
-        <Text class={ROLE.meta}>{t("。", ".")}</Text>
-      </View>
+    <View class="mt-10 flex-row items-center justify-center pb-2">
+      <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
+      <Dot />
+      <FootLink onPress={repo} label={s("repo")} outward />
+      <Dot />
+      <FootLink onPress={() => licencesShown.set(true)} label={s("licences")} />
     </View>
   );
 }
 
-/** A few words that open a page in the browser, underlined as a link is; `outward` adds the mark of a page outside the app. */
-function Link(props: { onPress: () => void; label: string; outward?: boolean }) {
+/** A few words at the foot of the page that do a thing on a press, underlined as a link is; `outward` adds the mark of a page outside the app. */
+function FootLink(props: { onPress: () => void; label: string; outward?: boolean }) {
   return (
     <Pressable onPress={props.onPress} role="link" accessibilityLabel={props.label} class="h-6 flex-row items-center gap-1 rounded-md px-1 active:opacity-70">
-      <Text class={ROLE.meta} style={{ textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
+      <Text class={ROLE.meta} style={{ color: token("foreground"), textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
         {props.label}
       </Text>
       {props.outward ? <Icon name="out" color={token("muted-foreground")} size={12} /> : null}

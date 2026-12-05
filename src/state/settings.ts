@@ -10,6 +10,9 @@ export type Appearance = "system" | "light" | "dark";
 /** The language the app is shown in: Windows' own, or one chosen. */
 export type Language = "system" | "zh" | "en";
 
+/** What the window's close button does: the window goes and the app stays in the tray, or the app ends. */
+export type CloseAction = "hide" | "quit";
+
 export interface Settings {
   /** The language the interface is shown in. */
   language: Language;
@@ -33,6 +36,8 @@ export interface Settings {
   audioOnly: boolean;
   /** Whether the app opens its window when it starts. */
   showOnStart: boolean;
+  /** What the window's close button does. */
+  closeAction: CloseAction;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   animate: true,
   audioOnly: true,
   showOnStart: true,
+  closeAction: "hide",
 };
 
 /** The readings between which the settings page lets the user choose. */
@@ -58,6 +64,7 @@ const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
 const SOURCES: readonly LevelSource[] = ["lowest", "left", "right", "case", "average"];
 const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
 const LANGUAGES: readonly Language[] = ["system", "zh", "en"];
+const CLOSE_ACTIONS: readonly CloseAction[] = ["hide", "quit"];
 
 /** The settings with what was saved over them, dropping what does not read (an older version's, a corrupt entry). */
 export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
@@ -68,6 +75,7 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if (TRAY_MODES.includes(record.trayMode as TrayMode)) next.trayMode = record.trayMode as TrayMode;
   if (APPEARANCES.includes(record.appearance as Appearance)) next.appearance = record.appearance as Appearance;
   if (SOURCES.includes(record.source as LevelSource)) next.source = record.source as LevelSource;
+  if (CLOSE_ACTIONS.includes(record.closeAction as CloseAction)) next.closeAction = record.closeAction as CloseAction;
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
   if (typeof record.intervalSeconds === "number" && INTERVALS.includes(record.intervalSeconds)) next.intervalSeconds = record.intervalSeconds;
   if (typeof record.lowThreshold === "number" && THRESHOLDS.includes(record.lowThreshold)) next.lowThreshold = record.lowThreshold;

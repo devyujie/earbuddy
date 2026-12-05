@@ -22,8 +22,6 @@ export const CURVES = {
 
 /** How long a slide takes, in milliseconds. */
 export const SLIDE_MS = 520;
-/** How long a charge bar takes to grow to a new reading. */
-export const GROW_MS = 640;
 /** The old page's fade out and the new page's fade in. */
 export const FADE_OUT_MS = 160;
 export const FADE_IN_MS = 300;

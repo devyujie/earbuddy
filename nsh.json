@@ -78,7 +78,11 @@
         "ring-track": "#1717171f",
         "lens": "#ffffffa8",
         "lens-edge": "#ffffffbf",
-        "pane": "#ffffffd6"
+        "pane": "#ffffffd6",
+        "caption-hover": "#00000012",
+        "caption-press": "#0000001c",
+        "caption-close": "#c42b1c",
+        "caption-close-press": "#c42b1ce6"
       },
       "dark": {
         "background": "#000000",
@@ -141,7 +145,11 @@
         "ring-track": "#ffffff1f",
         "lens": "#ffffff2b",
         "lens-edge": "#ffffff33",
-        "pane": "#060606d6"
+        "pane": "#060606d6",
+        "caption-hover": "#ffffff14",
+        "caption-press": "#ffffff0c",
+        "caption-close": "#c42b1c",
+        "caption-close-press": "#c42b1ce6"
       }
     }
   },

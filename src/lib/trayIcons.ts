@@ -1,9 +1,10 @@
 /**
  * The tray's icon, drawn for what it says: the charge as a number, a battery
- * or signal bars; an earbud when there is no charge to show.
+ * or signal bars; the earbud of the home page's rings when there is no
+ * charge to show.
  *
  * Everything is vector shapes, with no text: Windows draws the icon at 16 to
- * 32 pixels following its scale, and a shape drawn by hand stays crisp and
+ * 32 pixels following its scale, and a shape kept as vectors stays crisp and
  * the same whatever fonts the machine has.
  *
  * The taskbar takes it as a bitmap (`trayBitmap`): it paints the SVG as a
@@ -12,6 +13,8 @@
  */
 
 import { Taskbar } from "earbuddy-native";
+
+import { LEFT, RING_TILE, WHOLE_TILE, earbudTransform } from "./marks";
 
 export type TrayMode = "percent" | "bar" | "signal";
 
@@ -102,19 +105,18 @@ function signalSvg(level: number, color: string): string {
 }
 
 /**
- * An earbud: the icon when there is no charge to show. `dot` is a small ring
- * beside it, for a device that is connected and says nothing; `faint` is for
- * one that is not there to ask.
+ * The earbud: the icon when there is no charge to show, the one the home
+ * page's rings have (Noun Project's, `marks.ts`), settled in the tile whole.
+ * `dot` is a small ring at its upper right, for a device that is connected
+ * and says nothing (the earbud then stands in what is left of the tile);
+ * `faint` is for one that is not there to ask.
  */
 function earbudSvg(color: string, faint: boolean, dot: boolean): string {
   const opacity = faint ? ' fill-opacity="0.45"' : "";
+  const body = LEFT.paths.map((d) => `<path fill-rule="evenodd" fill="${color}"${opacity} d="${d}"/>`).join("");
   return (
-    `<g${opacity}>` +
-    `<circle cx="8.1" cy="6" r="4.2" fill="${color}"/>` +
-    `<circle cx="6.2" cy="4.4" r="1.5" fill="${color}" fill-opacity="0.3"/>` +
-    `<rect x="6.95" y="8.4" width="2.3" height="7" rx="1.15" fill="${color}"/>` +
-    `</g>` +
-    (dot ? `<circle cx="13.4" cy="3.4" r="1.9" fill="none" stroke="${color}" stroke-width="1.2"/>` : "")
+    `<g transform="${earbudTransform(dot ? RING_TILE : WHOLE_TILE)}">${body}</g>` +
+    (dot ? `<circle cx="13.3" cy="3.6" r="1.9" fill="none" stroke="${color}" stroke-width="1.2"/>` : "")
   );
 }
 

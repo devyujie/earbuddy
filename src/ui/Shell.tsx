@@ -1,13 +1,16 @@
 import { Image, effect, signal, token, untracked, type Accessor, type ViewRef } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { Bluetooth } from "earbuddy-native";
+import { windowState, type WindowControl } from "nsh/desktop";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
 import { batteryText, linkOf, monitor, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
+import { LEFT, WHOLE_TILE, earbudTransform, silhouette } from "../lib/marks";
 import { Devices } from "./Devices";
 import { Home } from "./Home";
+import { LicenceDialog } from "./Licences";
 import { paneEdge } from "./glass";
 import { Icon, SLIDE, Status, Text, View, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
@@ -41,27 +44,95 @@ export function Shell() {
         <Sidebar />
         <Paper />
       </View>
+      <LicenceDialog />
     </View>
   );
 }
 
-/** The bar at the top: the app's mark and name, and room for the system's own controls at its right end. */
+/** The bar at the top: the app's mark and name, the system's own controls at its right end. */
 function TitleBar() {
   return (
-    <View class="h-11 shrink-0 flex-row items-center gap-2 pl-4" style={{ paddingRight: 150 }} desktop={{ windowDrag: true }}>
+    <View class="relative h-11 shrink-0 flex-row items-center gap-2 pl-4" style={{ paddingRight: 3 * CAPTION_WIDTH }} desktop={{ windowDrag: true }}>
       <View class="h-[18px] w-[18px] items-center justify-center rounded-[5px] bg-foreground">
         <Mark />
       </View>
       <Text class="text-sm font-medium leading-5">{s("appName")}</Text>
+      <Captions />
     </View>
   );
 }
 
-/** The app's mark: one earbud, as its icon draws it, filled with the paper's color on ink, its knob showing the ink through. */
+/** How wide one of the window's buttons is: as Windows has its own. */
+const CAPTION_WIDTH = 46;
+
+/**
+ * The window's three, at the right end of its title bar: minimize, maximize
+ * or restore, and close. The window has no frame (its glass shows the
+ * desktop through it), so the system draws none over it; these stand in for
+ * them. The platform takes each as the system's own button (`windowControl`):
+ * it carries out the press, and Windows 11 shows its snap layouts over the
+ * maximize one. Only how they look is theirs from here.
+ */
+function Captions() {
+  const maximized = () => windowState()?.mode === "maximized";
+  return (
+    <View class="absolute bottom-0 right-0 top-0 flex-row">
+      <Caption control="minimize" label={s("minimize")} glyph="minus" />
+      <Caption control="maximize" label={maximized() ? s("restore") : s("maximize")} glyph={maximized() ? "copy" : "square"} />
+      <Caption control="close" label={s("close")} glyph="close" red />
+    </View>
+  );
+}
+
+/**
+ * One of them: its mark in the foreground, a wash under it while the pointer
+ * rests there and a darker one pressed; the close one red, with its mark
+ * white, as Windows has it.
+ *
+ * A press on these the platform carries out itself, and the view does not
+ * hear it go down; it hears the pointer move over it, which says whether a
+ * button is held.
+ */
+function Caption(props: { control: WindowControl; label: string; glyph: IconName; red?: boolean }) {
+  const over = signal(false);
+  const held = signal(false);
+  const wash = (): string | undefined => {
+    if (!over()) return undefined;
+    if (props.red) return token(held() ? "caption-close-press" : "caption-close");
+    return token(held() ? "caption-press" : "caption-hover");
+  };
+  const ink = () => (props.red && over() ? "#ffffff" : token("foreground"));
+  return (
+    <View
+      desktop={{ windowControl: props.control }}
+      testID={`caption-${props.control}`}
+      accessibilityLabel={props.label}
+      role="button"
+      onMouseEnter={() => over.set(true)}
+      onMouseLeave={() => {
+        over.set(false);
+        held.set(false);
+      }}
+      onMouseMove={(event) => held.set(event.pressedButton !== null)}
+      class="h-11 items-center justify-center"
+      style={{ cursor: "pointer", width: CAPTION_WIDTH, backgroundColor: wash() }}
+    >
+      <Icon name={props.glyph} color={ink()} size={15} />
+    </View>
+  );
+}
+
+/**
+ * The app's mark: the earbud of the home page's rings (Noun Project's), its
+ * outline filled with the paper's color on ink. At this size there is no
+ * room for what is hollow in it.
+ */
 function Mark() {
   const svg = () =>
     `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16"><circle cx="7.3" cy="6.1" r="4.5" fill="${token("background")}"/><circle cx="6.8" cy="5.5" r="1.6" fill="${token("foreground")}"/><rect x="8.5" y="9.2" width="2.7" height="5.2" rx="1.35" fill="${token("background")}"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16"><g transform="${earbudTransform(WHOLE_TILE)}">${silhouette(LEFT)
+        .map((d) => `<path fill="${token("background")}" d="${d}"/>`)
+        .join("")}</g></svg>`,
     )}`;
   return <Image src={svg()} style={{ width: 12, height: 12 }} />;
 }

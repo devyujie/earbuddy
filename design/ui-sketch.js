@@ -17,14 +17,14 @@
     empty: null,
   };
   const OTHER = { name: "iKF-R1", address: "6A:7B:8C:9D:0E:1F", last: "12月3日 21:14" };
-  const DEFAULTS = { tray: "percent", source: "lowest", lang: "system", device: "auto", interval: 5, threshold: 20, notify: true, login: true, openAtStart: true, audioOnly: true };
+  const DEFAULTS = { tray: "percent", source: "lowest", lang: "system", device: "auto", interval: 5, threshold: 20, notify: true, login: true, openAtStart: true, audioOnly: true, close: "hide" };
   const SET = { ...DEFAULTS };
   const SOURCE_NAME = { lowest: "最低的", left: "左耳", right: "右耳", case: "充电盒", average: "平均" };
   const SEG_LABEL = { tray: "托盘图标样式", source: "显示哪块电量", interval: "刷新间隔", threshold: "低电量提醒线", theme: "外观", lang: "界面语言" };
   const NAV = [["home", "首页", "home"], ["devices", "设备", "devices"], ["settings", "设置", "settings"]];
   const SPRING = "cubic-bezier(0.34, 1.28, 0.64, 1)";
   const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
-  const state = { p: "home", s: "normal", glass: true, motion: true, theme: "system" };
+  const state = { p: "home", s: "normal", glass: true, motion: true, theme: "system", licences: false };
 
   const device = () => SAMPLES[state.s];
   const systemDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
@@ -75,13 +75,30 @@
   const plug = (connected) => ({ tone: connected ? "ok" : "none", text: connected ? "已连接" : "未连接" });
 
   // ============ 托盘图标（16 × 16 的矢量图） ============
+  // 没有读数可记时画的是耳机，就是首页圆环里的那一只（airpods pro 的左耳，`MARKS["左耳"]`，镂空也在）。
+  // 墨迹的范围照原图量的：把耳机尽量放大、居中摆进一个格子，返回包着它的 <g> 的 transform。
+  const INK = { minX: 3.041, minY: 10.59, maxX: 47.406, maxY: 70.03 };
+  function earbudPlace(box) {
+    const wide = INK.maxX - INK.minX;
+    const tall = INK.maxY - INK.minY;
+    const scale = Math.min(box.w / wide, box.h / tall);
+    const x = box.x + (box.w - wide * scale) / 2 - INK.minX * scale;
+    const y = box.y + (box.h - tall * scale) / 2 - INK.minY * scale;
+    return `translate(${x.toFixed(3)} ${y.toFixed(3)}) scale(${scale.toFixed(5)})`;
+  }
+  const WHOLE = { x: 0, y: 0, w: 16, h: 16 };
+  const BESIDE = { x: 0.2, y: 1.6, w: 10.6, h: 12.8 };
+  /** 托盘里的耳机：占满整格；`ring` 时缩到左下，给右上角的小圈让位；`faint` 画得淡一些。 */
+  function trayEarbud(ring, faint) {
+    const paths = MARKS["左耳"].paths.map((d) => `<path fill="currentColor" fill-rule="evenodd"${faint ? ' fill-opacity="0.45"' : ""} d="${d}"/>`).join("");
+    return `<g transform="${earbudPlace(ring ? BESIDE : WHOLE)}">${paths}</g>`;
+  }
   function trayIcon(name, level, kind = "level", size = 16) {
     const red = kind === "level" && isLow(level) ? " red" : "";
     const shape = `style="width:${size}px;height:${size}px" aria-hidden="true"`;
-    const head = '<circle cx="7.3" cy="6.1" r="4.5" fill="currentColor"/><circle cx="6.8" cy="5.5" r="1.6" class="knob"/><rect x="8.5" y="9.2" width="2.7" height="5.2" rx="1.35" fill="currentColor"/>';
     let body = "";
-    if (kind === "away") body = `<g opacity="0.42">${head}</g>`;
-    else if (kind === "unknown") body = `${head}<circle cx="13.3" cy="3.2" r="1.7" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+    if (kind === "away") body = trayEarbud(false, true);
+    else if (kind === "unknown") body = `${trayEarbud(true, false)}<circle cx="13.3" cy="3.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
     else if (name === "percent") return `<span class="tray-icon num${red}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.72)}px" aria-hidden="true">${level}</span>`;
     else if (name === "bar") {
       const width = level > 0 ? Math.max(1.1, (8.3 * level) / 100).toFixed(2) : 0;
@@ -101,9 +118,9 @@
     settings: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
+    close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   };
   const icon = (name, size = 16) => `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
-  const MARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7.3" cy="6.1" r="4.5" fill="currentColor"/><circle cx="6.8" cy="5.5" r="1.6" fill="var(--ink)"/><rect x="8.5" y="9.2" width="2.7" height="5.2" rx="1.35" fill="currentColor"/></svg>';
   /** 一段文字的格子：选中时换成中等字重，宽度不变。 */
   const lab = (text) => `<span class="lab"><span class="show">${text}</span><span class="b" aria-hidden="true">${text}</span></span>`;
   /** 各档电量的样子，排成一列：偏高、偏低、提醒线、连着没读数、没连接。 */
@@ -134,7 +151,23 @@
           </div>
         </aside>
         <section class="page" id="page" aria-label="内容"><div class="content" id="content">${content}</div></section>
-      </div>`;
+      </div>${state.licences ? licences() : ""}`;
+  }
+
+  // ============ 开源许可（设置页最后一行的链接弹出的窗口） ============
+  // 应用里带着的三方的作品：各自的名字、一句话、许可和链接。
+  const LICENCES = [
+    ["EarBuddy", "本项目的代码", "MIT", `${REPO}/blob/main/LICENSE`],
+    ["Lucide", "界面图标", "ISC", "https://github.com/lucide-icons/lucide/blob/main/LICENSE"],
+    ["“airpods pro”", "Jerry Cannary · Noun Project", "CC BY 3.0", "https://thenounproject.com/icon/airpods-pro-6389827"],
+    ["“pods pro case”", "Abbidzart · Noun Project", "CC BY 3.0", "https://thenounproject.com/icon/pods-pro-case-7167894"],
+  ];
+  function licences() {
+    return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="licences-title">
+        <div class="modal-head"><h2 id="licences-title">开源许可</h2><button type="button" class="btn icon" data-act="licences-close" aria-label="关闭">${icon("close", 15)}</button></div>
+        <div class="lic-rows">${LICENCES.map(([name, note, licence, href]) => `<div class="lic-row"><div class="lic-text"><b>${name}</b><span>${note}</span></div><a href="${href}" target="_blank" rel="noopener noreferrer">${licence} ↗</a></div>`).join("")}</div>
+      </div>
+      <div class="modal-backdrop" data-act="licences-close"></div>`;
   }
 
   // 圆环里的图形是 Noun Project 的两个图标（CC BY 3.0，署名见设置页的最后一行）：airpods pro（Jerry Cannary）
@@ -164,6 +197,11 @@
       ],
     },
   };
+  /** 标题栏的标记：同一只耳机的轮廓（12 像素画不下镂空，每个路径只取第一圈），纸的颜色，落在墨色的小方块里。 */
+  const MARK = `<svg viewBox="0 0 16 16" aria-hidden="true"><g transform="${earbudPlace(WHOLE)}">${MARKS["左耳"].paths.map((d) => {
+    const hollow = d.indexOf("M", 1);
+    return `<path fill="currentColor" d="${hollow < 0 ? d : d.slice(0, hollow)}"/>`;
+  }).join("")}</g></svg>`;
   /** 88 × 88 的圆环：一圈轨道，一段从十二点顺时针的弧，电量占几成弧就走几成，端点是圆的。环里是这一块的图形，环下是名字、读数和一句状态。 */
   function ring(label, level) {
     const tone = stateOf(level);
@@ -276,13 +314,15 @@
         <div class="row"><div class="text"><b>外观</b><span>界面的深浅。跟随系统时，Windows 换外观，这里也跟着换。</span></div><div class="control">${seg("theme", [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}</div></div>
         <div class="row"><div class="text"><b>界面动效</b><span>换页和选项滑动时的短过渡；关闭后完全静止。</span></div><div class="control"><button type="button" class="switch" role="switch" aria-checked="${state.motion}" aria-label="界面动效" data-toggle="motion"></button></div></div>
       </div></div>
+      <div class="section"><h2>窗口</h2><div class="rows">
+        <div class="row"><div class="text"><b>关闭按钮</b><span>选“关闭主界面”时，点 × 只收起窗口，EarBuddy 继续在托盘里工作；选“退出”则结束程序。</span></div><div class="control">${seg("close", [["hide", "关闭主界面"], ["quit", "退出"]])}</div></div>
+      </div></div>
       <div class="section"><h2>启动</h2><div class="rows">
         <div class="row"><div class="text"><b>开机自动启动</b></div><div class="control">${sw("login", "开机自动启动")}</div></div>
         <div class="row"><div class="text"><b>启动时打开窗口</b><span>关掉后，启动时只出现在托盘里。</span></div><div class="control">${sw("openAtStart", "启动时打开窗口")}</div></div>
         <div class="row"><div class="text"><b>恢复默认设置</b></div><div class="control"><button type="button" class="btn small" data-act="reset">恢复默认</button></div></div>
       </div></div>
-      <p class="foot">EarBuddy ${VERSION} · <a href="${REPO}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a> · MIT 许可</p>
-      <p class="foot credit">图标：<a href="https://thenounproject.com/icon/airpods-pro-6389827" target="_blank" rel="noopener noreferrer">“airpods pro”</a>，作者 Jerry Cannary；<a href="https://thenounproject.com/icon/pods-pro-case-7167894" target="_blank" rel="noopener noreferrer">“pods pro case”</a>，作者 Abbidzart。来自 <a href="https://thenounproject.com" target="_blank" rel="noopener noreferrer">Noun Project</a>，许可 <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>。</p>`;
+      <p class="foot">EarBuddy ${VERSION} · <a href="${REPO}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a> · <button type="button" class="link" data-act="licences">开源许可</button></p>`;
   }
 
   const PAGES = { home, devices, settings };
@@ -399,8 +439,17 @@
       if (el.classList.contains("icon")) el.querySelector("svg").animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 700, iterations: 2 });
       else el.textContent = "已读取";
       setTimeout(render, 1400);
+    } else if (act === "licences" || act === "licences-close") {
+      state.licences = act === "licences";
+      render();
     }
   }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.licences) {
+      state.licences = false;
+      render();
+    }
+  });
 
   // ============ 事件 ============
   document.addEventListener("click", (event) => {

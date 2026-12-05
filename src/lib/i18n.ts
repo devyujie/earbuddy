@@ -123,12 +123,6 @@ export const strings = {
   warningLineHint: { zh: "最低的那块电量降到这条线，托盘图标变红。", en: "When the lowest charge comes down to this line, the tray icon turns red." },
   audioOnlyShort: { zh: "只看音频设备", en: "Audio devices only" },
   repo: { zh: "GitHub 仓库", en: "GitHub repository" },
-  license: { zh: "MIT 许可", en: "MIT license" },
-  // The credit of the icons, in Noun Project's own form: "airpods pro" by Jerry Cannary from Noun Project.
-  iconsLead: { zh: "图标：", en: "Icons: " },
-  iconsBy: { zh: "”，作者 ", en: "” by " },
-  iconsFrom: { zh: "。来自 ", en: ". From " },
-  licenceWord: { zh: "，许可 ", en: ", licence " },
   // Home.
   noEarbuds: { zh: "还没有耳机", en: "No earbuds yet" },
   noEarbudsLede: { zh: "在 Windows 里配对耳机并连上，它就会出现在这里，电量每 {n} 秒读一次。", en: "Pair earbuds in Windows and connect them, and they show up here; the charge is read every {n} s." },
@@ -184,6 +178,22 @@ export const strings = {
   // The tray preview.
   darkTaskbar: { zh: "深色任务栏", en: "Dark taskbar" },
   lightTaskbar: { zh: "浅色任务栏", en: "Light taskbar" },
+  // The window's own three buttons, and what its close button does.
+  minimize: { zh: "最小化", en: "Minimize" },
+  maximize: { zh: "最大化", en: "Maximize" },
+  restore: { zh: "还原", en: "Restore" },
+  close: { zh: "关闭", en: "Close" },
+  windowSection: { zh: "窗口", en: "Window" },
+  closeButton: { zh: "关闭按钮", en: "Close button" },
+  closeButtonHint: {
+    zh: "选“关闭主界面”时，点 × 只收起窗口，EarBuddy 继续在托盘里工作；选“退出”则结束程序。",
+    en: "On Hide window, the × only puts the window away and EarBuddy stays in the tray; on Quit, the app ends.",
+  },
+  closeHide: { zh: "关闭主界面", en: "Hide window" },
+  // The licences the settings page ends in.
+  licences: { zh: "开源许可", en: "Open-source licences" },
+  licencesCode: { zh: "本项目的代码", en: "This app's code" },
+  licencesIcons: { zh: "界面图标", en: "Interface icons" },
 } as const;
 
 /** `strings[key]` in the app's language, `{n}` and `{ms}` filled in from `values`. */

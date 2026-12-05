@@ -6,6 +6,9 @@ export type Page = "home" | "devices" | "settings";
 /** The page the main window shows; the tray's menu changes it too. */
 export const page = signal<Page>("home");
 
+/** Whether the window shows its licences over the page (the settings page's last link opens it). */
+export const licencesShown = signal(false);
+
 /** Whether the main window is on; `null` until the settings say how to start. */
 export const mainShown = signal<boolean | null>(null);
 

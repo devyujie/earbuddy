@@ -10,8 +10,8 @@ import { checkLaunchAtLogin, startTray } from "./src/ui/TrayLayer";
 
 /**
  * The app: a tray icon that says the earbuds' charge, and a window that is
- * shown when wanted. Closing the window only hides it; the tray's Quit (or
- * `Application.quit()`) ends the app.
+ * shown when wanted. Its close button hides it (or ends the app, as the
+ * setting says); the tray's Quit (or `Application.quit()`) ends the app.
  */
 function App() {
   Application.setQuitMode("explicit");
@@ -48,7 +48,7 @@ function App() {
       defaultPosition="center"
       open={shown()}
       closeOnPress={false}
-      onClosePress={hideMain}
+      onClosePress={closeMain}
       onOpenChange={(event) => {
         if (event.open) focusMain();
         else hideMain();
@@ -64,3 +64,9 @@ function App() {
 }
 
 mount(App);
+
+/** The window was asked to close: it goes and the app stays in the tray, or the app ends, as the setting says. */
+function closeMain(): void {
+  if (settings().closeAction === "quit") Application.quit();
+  else hideMain();
+}
