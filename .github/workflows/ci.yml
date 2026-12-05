@@ -19,15 +19,25 @@ jobs:
   check:
     name: Check, test, build
     runs-on: windows-latest
-    timeout-minutes: 30
+    # Nothing is cached here: the first run compiles the Rust from nothing.
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The app has a Rust crate, and nsh's type check runs `cargo check`.
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex
+        shell: pwsh
+
+      # The installer adds nsh to the PATH of terminals opened after it; the
+      # steps of this job have theirs already, so nsh is put on it here.
+      - name: nsh is found by the steps that follow
+        run: |
+          $bin = Join-Path $env:LOCALAPPDATA "nsh\bin"
+          if (-not (Test-Path (Join-Path $bin "nsh.exe"))) { throw "nsh.exe is not in $bin" }
+          Add-Content $env:GITHUB_PATH $bin
         shell: pwsh
 
       - name: Rust and TypeScript are checked

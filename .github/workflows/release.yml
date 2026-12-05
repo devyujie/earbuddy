@@ -15,14 +15,24 @@ jobs:
   release:
     name: Build and publish
     runs-on: windows-latest
-    timeout-minutes: 40
+    # Nothing is cached here: the first run compiles the Rust from nothing.
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex
+        shell: pwsh
+
+      # The installer adds nsh to the PATH of terminals opened after it; the
+      # steps of this job have theirs already, so nsh is put on it here.
+      - name: nsh is found by the steps that follow
+        run: |
+          $bin = Join-Path $env:LOCALAPPDATA "nsh\bin"
+          if (-not (Test-Path (Join-Path $bin "nsh.exe"))) { throw "nsh.exe is not in $bin" }
+          Add-Content $env:GITHUB_PATH $bin
         shell: pwsh
 
       # The runner's image has Inno Setup 6; installed only where it is missing.
@@ -44,14 +54,14 @@ jobs:
         run: ./scripts/build-installer.ps1 -Out dist
         shell: pwsh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EarBuddy-${{ env.version }}
           path: dist/*
           if-no-files-found: error
 
       - name: The Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: EarBuddy ${{ env.version }}
           files: dist/*
