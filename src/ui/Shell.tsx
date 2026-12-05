@@ -178,67 +178,68 @@ function DeviceCard() {
 }
 
 /**
- * The page as a sheet of paper. When the page changes, the old one stays
- * where it was and fades out while the new one fades in: nothing between
- * them is ever bare, so the paper never flashes. With motion off, the page
- * changes at once.
+ * The page as a sheet of paper. Each page that has been shown has a layer
+ * of its own there and keeps it, with the tree as it was and the place it
+ * was scrolled to. When the page changes, the layer of the page left fades
+ * out where it lies while the layer of the new page fades in from nothing
+ * (`src/ui/material.ts` has the two lengths). The paper is never bare in
+ * between, and the new page is never shown whole first and dimmed after.
+ * With motion off, the page changes at once.
  */
 function Paper() {
-  const shown = signal<Page>(page());
-  const ghost = signal<Page | null>(null);
-  // True while a change is at its first frame: the old page whole and the new one not yet drawn.
-  const switching = signal(false);
+  const mounted = signal<readonly Page[]>([page()]);
+  // The page just left, for as long as its layer takes to fade.
+  const leaving = signal<Page | null>(null);
+  // The page whose layer was made this instant: kept out of sight for two frames, for its fade to start from nothing.
+  const arriving = signal<Page | null>(null);
+  let current: Page = page();
   let gone: number | undefined;
+  let held = 0;
   effect(() => {
     const next = page();
+    if (next === current) return;
     untracked(() => {
-      const old = shown();
-      if (old === next) return;
-      shown.set(next);
       if (gone !== undefined) clearTimeout(gone);
-      if (!motion()) {
-        ghost.set(null);
-        switching.set(false);
-        return;
+      if (!mounted().includes(next)) {
+        mounted.set([...mounted(), next]);
+        arriving.set(next);
+        // The frame that draws the new layer shows nothing of it; its fade starts from the next one.
+        const hold = ++held;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (hold === held) arriving.set(null);
+        }));
       }
-      ghost.set(old);
-      // Both pages stand at their starts for the frame that shows them; the change runs from the next one.
-      if (!switching()) {
-        switching.set(true);
-        requestAnimationFrame(() => requestAnimationFrame(() => switching.set(false)));
-      }
-      gone = setTimeout(() => ghost.set(null), FADE_OUT_MS + 80);
+      leaving.set(motion() ? current : null);
+      current = next;
+      gone = setTimeout(() => leaving.set(null), FADE_OUT_MS + 40);
     });
   });
   const paperStyle = () =>
     GLASS
       ? { borderRadius: 8, backgroundColor: token("pane"), boxShadow: paneEdge("edge") }
       : { backgroundColor: token("background") };
-  const fresh = () => ({
-    opacity: switching() ? 0 : 1,
-    transitionProperty: "opacity",
-    transitionDuration: motion() ? FADE_IN_MS : 0,
-    transitionTimingFunction: CURVES.out,
-  });
-  const leaving = () => ({
-    opacity: switching() ? 1 : 0,
-    pointerEvents: "none" as const,
-    transitionProperty: "opacity",
-    transitionDuration: FADE_OUT_MS,
-    transitionTimingFunction: "ease-in" as const,
-  });
+  // How a layer stands: seen while its page is the one shown, and for as long as it fades after; the rest is out of sight and out of the way.
+  const layerStyle = (name: Accessor<Page>) => {
+    const shown = name() === page();
+    const fading = name() === leaving();
+    const wait = name() === arriving();
+    return {
+      opacity: shown && !wait ? 1 : 0,
+      transitionProperty: "opacity",
+      transitionDuration: !motion() || wait || (!shown && !fading) ? 0 : shown ? FADE_IN_MS : FADE_OUT_MS,
+      transitionTimingFunction: shown ? CURVES.out : ("ease-in" as const),
+      pointerEvents: (shown ? "auto" : "none") as "auto" | "none",
+    };
+  };
   return (
     <View class="relative min-w-0 flex-1 overflow-hidden" style={paperStyle()}>
-      <View class="absolute bottom-0 left-0 right-0 top-0 flex-col" style={fresh()}>
-        <Body of={shown} />
-      </View>
-      <If when={ghost()}>
-        {(old) => (
-          <View class="absolute bottom-0 left-0 right-0 top-0 flex-col" style={leaving()}>
-            <Body of={old} />
+      <Each of={mounted()} key={(name: Page) => name}>
+        {(name) => (
+          <View class="absolute bottom-0 left-0 right-0 top-0 flex-col" style={layerStyle(name)}>
+            <Body of={name} />
           </View>
         )}
-      </If>
+      </Each>
     </View>
   );
 }
