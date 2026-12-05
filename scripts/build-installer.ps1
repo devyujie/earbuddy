@@ -16,8 +16,9 @@ $app = Get-Content (Join-Path $root "nsh.json") -Raw | ConvertFrom-Json
 $package = Join-Path $root ".nsh\out"
 $name = $app.name
 $setup = "$name-Setup-$($app.version)"
+# The publisher is the author's pen name; the repository is under the account that hosts it.
 $publisher = "bluedev_"
-$repo = "https://github.com/$publisher/$($name.ToLower())"
+$repo = "https://github.com/devyujie/$($name.ToLower())"
 
 Set-Location $root
 nsh package --target windows

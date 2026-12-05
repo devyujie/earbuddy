@@ -3,7 +3,7 @@
   "use strict";
 
   // ============ 数据 ============
-  const REPO = "https://github.com/bluedev_/earbuddy";
+  const REPO = "https://github.com/devyujie/earbuddy";
   const VERSION = "1.1.0";
   // 五档模拟数据。真应用里这些都来自 Windows 记下的设备属性。parts 是一块块电量，充电盒的只有设备上报了才有。
   const NODE = "BTHENUM\\DEV_A1B2C3D4E5F6\\7&3025E752&0&BLUETOOTHDEVICE_A1B2C3D4E5F6";

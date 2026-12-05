@@ -98,7 +98,7 @@ npx skills add Pluviobyte/rnskill -g --skill ra-人话
 ## 开发
 
 ```sh
-git clone https://github.com/bluedev_/earbuddy.git
+git clone https://github.com/devyujie/earbuddy.git
 cd earbuddy
 nsh run        # 开发运行：改 TSX 热更新，改 Rust 重新编译
 nsh check      # 先 cargo check Rust 模块，再做 TypeScript 类型检查
