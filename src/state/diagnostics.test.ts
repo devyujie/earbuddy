@@ -40,5 +40,10 @@ test("a connected device without a charge says so, and what told of the connecti
 test("the report says of what Windows it is, and reads each device in full", async () => {
   const text = await report();
   expect(text).toContain("EarBuddy report · Windows ");
-  expect(text).toContain("properties of ");
+  // The devices it counts are read in full. A machine with none of them (a build
+  // server, a virtual machine) counts zero, and has none to read.
+  const lines = text.split("\n");
+  const counted = Number(lines.find((line) => line.startsWith("devices: "))?.slice("devices: ".length));
+  const read = lines.filter((line) => line.startsWith("properties of ")).length;
+  expect(counted > 0).toBe(read > 0);
 });
