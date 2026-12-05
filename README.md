@@ -80,9 +80,12 @@ powershell -File scripts\build-installer.ps1    # 输出到 dist\
 
 ### 发版
 
+平时的 push 只跑 CI，不发版。推送 `v` 开头的标签才发版，标签是 `v` 加上 `nsh.json` 里的版本，比如 `v1.1.0`。
+
 1. 改 `nsh.json` 的 `"version"`，在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 里写上改动。
-2. 提交，打标签，推送：`git tag v1.1.0 && git push origin v1.1.0`。
-3. [发布流程](.github/workflows/release.yml)跑测试、构建安装包、建 GitHub Release 并挂上两个文件。
+2. 提交并推送：`git push origin main`。
+3. 等 CI 通过，再打标签推送：`git tag v1.1.0 && git push origin v1.1.0`。
+4. [发布流程](.github/workflows/release.yml)跑测试、构建安装包、建 GitHub Release 并挂上两个文件。
 
 ## 项目结构
 
@@ -98,7 +101,7 @@ earbuddy/
 ├── assets/                 应用图标
 ├── design/                 界面设计稿（HTML）
 ├── docs/                   设计规范原文、截图、第三方许可原文
-├── scripts/                打包脚本、图标生成脚本
+├── scripts/                打包脚本、重试脚本、图标生成脚本
 ├── .github/workflows/      CI 和发版流程
 └── .agents/skills/         给 Agent 用的 skill
 ```

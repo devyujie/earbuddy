@@ -80,9 +80,12 @@ It leaves `EarBuddy-Setup-<version>.exe` and `EarBuddy-<version>-win-portable.zi
 
 ### Releasing
 
+An ordinary push runs CI only and releases nothing. A release is made when a tag that starts with `v` is pushed: `v` plus the version in `nsh.json`, as in `v1.1.0`.
+
 1. Bump `"version"` in `nsh.json` and write the change in `CHANGELOG.md` and `CHANGELOG.en.md`.
-2. Commit, tag and push: `git tag v1.1.0 && git push origin v1.1.0`.
-3. The [release workflow](.github/workflows/release.yml) runs the tests, builds the installer and creates a GitHub Release with both files.
+2. Commit and push: `git push origin main`.
+3. Once CI is green, tag and push: `git tag v1.1.0 && git push origin v1.1.0`.
+4. The [release workflow](.github/workflows/release.yml) runs the tests, builds the installer and creates a GitHub Release with both files.
 
 ## Project layout
 
@@ -98,7 +101,7 @@ earbuddy/
 ├── assets/                 the app icon
 ├── design/                 the interface design sketch (HTML)
 ├── docs/                   design references, screenshots, third-party license texts
-├── scripts/                packaging and icon scripts
+├── scripts/                packaging, retry and icon scripts
 ├── .github/workflows/      CI and the release workflow
 └── .agents/skills/         skills for coding agents
 ```
