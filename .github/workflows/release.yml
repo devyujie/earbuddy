@@ -15,12 +15,19 @@ jobs:
   release:
     name: Build and publish
     runs-on: windows-latest
-    # Nothing is cached here: the first run compiles the Rust from nothing.
-    timeout-minutes: 60
+    # nsh compiles its own desktop runtime from source, beside the app's crate:
+    # a run with nothing cached yet takes the better part of an hour.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
+
+      # What was compiled is kept for the runs that follow, and is rebuilt only where the Rust changed.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/earbuddy-native -> target
+          cache-on-failure: true
 
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex
