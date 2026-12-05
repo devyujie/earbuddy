@@ -1,0 +1,44 @@
+import { signal } from "nsh";
+import { Window, type WindowRef } from "nsh/desktop";
+
+export type Page = "home" | "devices" | "settings";
+
+/** The page the main window shows; the tray's menu changes it too. */
+export const page = signal<Page>("home");
+
+/** Whether the main window is on; `null` until the settings say how to start. */
+export const mainShown = signal<boolean | null>(null);
+
+/** The main window's handle, as long as its window is open. */
+let mainWindow: WindowRef | null = null;
+
+/** `<Window ref>` of the main window calls this with its handle, at each opening. */
+export function bindMainWindow(node: WindowRef): void {
+  mainWindow = node;
+}
+
+/** Brings the main window to the front, when it is open. */
+export function focusMain(): void {
+  (mainWindow ?? Window.get("main"))?.focus();
+}
+
+/**
+ * Shows the main window on `next` and brings it to the front.
+ *
+ * Open already (behind another window, or minimized), it comes to the front
+ * now. Closed, it opens on `mainShown`, and the platform's word that it
+ * opened (`onOpenChange`) brings it to the front then: the handle of a
+ * closed window asks nothing.
+ */
+export function showMain(next: Page = page()): void {
+  if (page() !== next) page.set(next);
+  if (mainShown() === true) focusMain();
+  mainShown.set(true);
+}
+
+/** Hides the main window; the app keeps running in the tray. */
+export function hideMain(): void {
+  mainShown.set(false);
+  // The window closes on that, and its handle goes with it.
+  mainWindow = null;
+}

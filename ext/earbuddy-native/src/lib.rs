@@ -1,0 +1,190 @@
+//! The app's Rust, an nshm of its own (`nsh.json` `"dependencies"`): what
+//! `App.tsx` imports from `earbuddy-native`. Their TypeScript declarations are
+//! generated from these types into `.nsh/types/earbuddy-native.d.ts`.
+
+mod appearance;
+mod devkeys;
+mod model;
+mod pnp;
+mod tray;
+mod win32;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use nsh_core::prelude::*;
+
+use crate::model::{Desktop, Snapshot};
+use crate::tray::Taskbar;
+
+/// Seconds between two readings until the app asks for another.
+pub const DEFAULT_INTERVAL_SECONDS: u64 = 5;
+/// The shortest interval the app may ask for: a reading costs well under a
+/// millisecond, but nothing changes that often.
+pub const MIN_INTERVAL_SECONDS: u32 = 2;
+/// The longest.
+pub const MAX_INTERVAL_SECONDS: u32 = 300;
+
+/// Seconds between two readings, as the app last asked.
+static INTERVAL: Mutex<Duration> = Mutex::new(Duration::from_secs(DEFAULT_INTERVAL_SECONDS));
+/// Whether the watch was started: there is one for the whole app.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+fn interval() -> Duration {
+    *INTERVAL.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The Bluetooth earbuds paired with this computer and their batteries, as
+/// Windows reports them.
+#[module]
+pub struct Bluetooth;
+
+#[module]
+impl Bluetooth {
+    /// Every paired device with its batteries, read again every few seconds
+    /// while the app runs. Resolves with what TSX reads, which reads again
+    /// when a reading finds the devices different from the time before.
+    ///
+    /// # Rust
+    ///
+    /// The first call starts the watch. It is `async` as every function here
+    /// that touches a signal is: the reactive runtime is entered where a
+    /// task runs, and not in a function that runs inside the TSX call.
+    pub async fn devices() -> Signal<Snapshot> {
+        if !STARTED.swap(true, Ordering::SeqCst) {
+            spawn(watch());
+        }
+        global::<Snapshot>()
+    }
+
+    /// Seconds between two readings (2 to 300; 5 until the app says).
+    pub fn set_interval(seconds: u32) {
+        let seconds = seconds.clamp(MIN_INTERVAL_SECONDS, MAX_INTERVAL_SECONDS);
+        *INTERVAL.lock().unwrap_or_else(PoisonError::into_inner) = Duration::from_secs(u64::from(seconds));
+    }
+
+    /// Reads every device again now and resolves with what it read: the same
+    /// reading the periodic ones make.
+    pub async fn refresh() -> Snapshot {
+        read().await;
+        global::<Snapshot>().get_untracked()
+    }
+
+    /// Everything Windows says of the paired devices, as the text of a report
+    /// from a machine where a reading looks wrong: read in full when asked
+    /// for, and never with the readings, which cost far less.
+    pub async fn diagnose() -> String {
+        match blocking(pnp::diagnose).await {
+            Ok(text) => text,
+            Err(_) => "The devices could not be read.".to_owned(),
+        }
+    }
+
+    /// Whether the taskbar is light, read again with every reading of the
+    /// devices: the tray's icon is drawn to be read on it.
+    pub async fn desktop() -> Signal<Desktop> {
+        global::<Desktop>()
+    }
+}
+
+#[native_module("earbuddy-native")]
+fn native(registry: &mut Registry) {
+    registry.module::<Bluetooth>();
+    registry.module::<System>();
+    registry.module::<Taskbar>();
+}
+
+/// What this system is, which says what the window can be drawn with.
+#[module]
+pub struct System;
+
+#[module]
+impl System {
+    /// The Windows build (19045, 22631, 26300; `0` where it cannot be read).
+    /// From 22621 (Windows 11 22H2) the window manager can frost a window.
+    pub fn windows_build() -> u32 {
+        win32::windows_build().unwrap_or(0)
+    }
+}
+
+/// Reads the devices every interval, from now, for as long as the app runs.
+/// It is a task of the engine's own thread, so between two readings nothing
+/// waits on a thread of its own: the engine wakes when the interval is up and
+/// sleeps again.
+async fn watch() {
+    loop {
+        read().await;
+        timer(interval().max(Duration::from_millis(500))).await;
+    }
+}
+
+/// Reads the devices and the desktop's appearance off the engine's thread and
+/// shares what it read when it differs from what it shared before: a reading
+/// that found the same devices wakes nothing.
+async fn read() {
+    let Ok((snapshot, desktop)) = blocking(|| (pnp::scan(), appearance::read())).await else {
+        return;
+    };
+    let scanned_at = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|since| since.as_secs_f64());
+    let snapshot = Snapshot { scanned_at, ..snapshot };
+    // Only the devices are compared: the clock and the reading's own duration
+    // change with every reading, and would wake everything that reads this
+    // five times a minute for nothing.
+    let current = global::<Snapshot>();
+    if current.with_untracked(|shared| shared.devices != snapshot.devices || shared.bluetooth_available != snapshot.bluetooth_available) {
+        current.set(snapshot);
+    }
+    let look = global::<Desktop>();
+    if look.with_untracked(|shared| shared.taskbar_light) != desktop.taskbar_light {
+        look.set(desktop);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_paired_devices_of_this_computer() {
+        let snapshot = pnp::scan();
+        assert!(snapshot.bluetooth_available, "this computer has Bluetooth devices");
+        let ids: Vec<&str> = snapshot.devices.iter().map(|device| device.id.as_str()).collect();
+        assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), ids.len(), "one entry per device");
+        for device in &snapshot.devices {
+            assert_eq!(device.address.len(), 17, "{}: {}", device.name, device.address);
+            assert!(device.batteries.iter().all(|battery| (1..=100).contains(&battery.level)));
+            assert_eq!(device.lowest, device.batteries.iter().map(|battery| battery.level).min());
+        }
+    }
+
+    #[test]
+    fn keeps_the_interval_within_bounds() {
+        assert!(u64::from(MIN_INTERVAL_SECONDS) <= DEFAULT_INTERVAL_SECONDS && DEFAULT_INTERVAL_SECONDS <= u64::from(MAX_INTERVAL_SECONDS));
+    }
+
+    /// A report reads each device's own node in full, as the store keeps it.
+    #[test]
+    fn reads_the_devices_in_full_for_a_report() {
+        let snapshot = pnp::scan();
+        let report = pnp::diagnose();
+        assert!(report.starts_with("EarBuddy report · Windows "), "a report says of what Windows:\n{report}");
+        for device in &snapshot.devices {
+            let own = format!("properties of {}:", device.instance_id);
+            assert!(report.contains(&own), "the report reads {}'s own node:\n{report}", device.name);
+        }
+        assert!(!report.contains("PLACEHOLDER"));
+    }
+
+    /// Not a check: what this computer's devices read as, for the developer.
+    ///   cargo test reads_its_devices -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn reads_its_devices() {
+        println!("taskbar light: {}", appearance::read().taskbar_light);
+        for device in pnp::scan().devices {
+            println!("{device:#?}");
+        }
+        println!("\n{}", pnp::diagnose());
+    }
+}

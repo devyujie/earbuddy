@@ -1,0 +1,26 @@
+# 构建产物和安装包
+.nsh/
+target/
+out/
+dist/
+node_modules/
+promo/node_modules/
+promo/out/
+*.exe
+
+# 各家 Agent 自己的 skill 链接是本机的绝对路径；skill 本身在 .agents/skills 里
+.claude/
+.zcode/
+.codex/
+
+# 只在本机用的说明（给编码 Agent 的笔记），不属于项目文档
+AGENTS.md
+
+# 日志和临时文件
+*.log
+*.bak
+*.swp
+
+# 编辑器和系统
+Thumbs.db
+.DS_Store

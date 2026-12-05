@@ -1,0 +1,189 @@
+import { locale } from "nsh";
+import { settings } from "../state/settings";
+
+/**
+ * Whether the app is shown in Chinese, every other language reading English:
+ * by the setting, which goes by Windows' own language when told to follow
+ * it. The setting is read through its signal, so what is on screen follows a
+ * change of it.
+ */
+export const zh = () => {
+  const language = settings().language;
+  return language === "zh" ? true : language === "en" ? false : /^zh\b/i.test(locale());
+};
+
+/** `zhText` in Chinese, `enText` in every other language. */
+export function t(zhText: string, enText: string): string {
+  return zh() ? zhText : enText;
+}
+
+/** A language's strings: the app's words once, with the English beside. */
+export const strings = {
+  appName: { zh: "EarBuddy", en: "EarBuddy" },
+  home: { zh: "首页", en: "Home" },
+  devices: { zh: "设备", en: "Devices" },
+  settings: { zh: "设置", en: "Settings" },
+  quit: { zh: "退出", en: "Quit" },
+  refresh: { zh: "立即刷新", en: "Refresh now" },
+  connected: { zh: "已连接", en: "Connected" },
+  disconnected: { zh: "未连接", en: "Not connected" },
+  noBattery: { zh: "未上报电量", en: "No battery reported" },
+  noDevices: { zh: "没有已配对的蓝牙耳机", en: "No paired Bluetooth devices" },
+  noDevicesHint: { zh: "在 Windows 设置里配对耳机后，它会出现在这里。", en: "Pair a device in Windows settings and it shows up here." },
+  noBluetooth: { zh: "此电脑的蓝牙不可用或已关闭", en: "Bluetooth is off or not available on this computer" },
+  reading: { zh: "正在读取设备…", en: "Reading devices…" },
+  left: { zh: "左耳", en: "Left" },
+  right: { zh: "右耳", en: "Right" },
+  battery: { zh: "电池", en: "Battery" },
+  diagnose: { zh: "复制诊断信息", en: "Copy diagnostics" },
+  diagnoseHint: {
+    zh: "电量显示不对时，把 Windows 记录的每台设备的全部属性复制出来发给我，就能看出电量存在了哪里。",
+    en: "When a charge looks wrong, copy what Windows keeps of every device in full, and it says where the charge was kept.",
+  },
+  restart: { zh: "重启 EarBuddy", en: "Restart EarBuddy" },
+  trayIcon: { zh: "托盘图标", en: "Tray icon" },
+  percent: { zh: "百分比", en: "Percent" },
+  bar: { zh: "电量条", en: "Bar" },
+  signal: { zh: "信号塔", en: "Signal" },
+  whichBattery: { zh: "显示哪块电量", en: "Which battery" },
+  lowest: { zh: "最低", en: "Lowest" },
+  average: { zh: "平均", en: "Average" },
+  followDevice: { zh: "跟随的设备", en: "Device to follow" },
+  automaticDevice: { zh: "自动（连着的那台）", en: "Automatic (what is connected)" },
+  refreshInterval: { zh: "刷新间隔", en: "Refresh interval" },
+  refreshIntervalHint: { zh: "读的是 Windows 自己记下的电量，不会唤醒耳机。", en: "It reads what Windows already keeps and never wakes a device." },
+  off: { zh: "不提醒", en: "Off" },
+  lowWarning: { zh: "低电量提醒", en: "Low battery warning" },
+  windowsNotify: { zh: "同时发 Windows 通知", en: "Also send a Windows notification" },
+  motion: { zh: "界面动效", en: "Animate the interface" },
+  motionHint: {
+    zh: "换页和选项滑动时的短过渡；关闭后完全静止，Windows 里关掉动画效果时也一样。",
+    en: "A short transition as the page or a choice changes; off, nothing moves, nor when Windows' own animations are off.",
+  },
+  showAtStart: { zh: "启动时打开窗口", en: "Open the window at start" },
+  showAtStartHint: { zh: "关闭后，启动时只出现在托盘里。", en: "Off: it starts in the tray alone." },
+  audioOnlyHint: { zh: "鼠标、键盘这类不显示。", en: "A mouse or a keyboard is left out." },
+  openAtLoginHint: { zh: "登录 Windows 时自己启动。", en: "It starts itself when you sign in to Windows." },
+  openUnavailableHint: { zh: "安装后才可以设置。", en: "(available once the app is installed)" },
+  reset: { zh: "恢复默认", en: "Reset to defaults" },
+  settingsSub: { zh: "改了就存，托盘图标立刻跟着变。", en: "Saved as you change it; the tray's icon follows at once." },
+  updatedLine: { zh: "状态记于 {time} · 每 {n} 秒读取", en: "Noted {time} · reads every {n} s" },
+  keptIn: { zh: "电量记在", en: "Charge kept in" },
+  services: { zh: "有的服务", en: "Its services" },
+  instance: { zh: "设备节点", en: "Device node" },
+  lastConnected: { zh: "上次连接", en: "Last connected" },
+  never: { zh: "从未", en: "Never" },
+  audioOnly: { zh: "仅显示耳机等音频设备", en: "Show audio devices only" },
+  lowBattery: { zh: "耳机电量偏低", en: "Earbud battery is low" },
+  notNotedYet: {
+    zh: "通常要连上并播放几秒声音后才会出现；把耳机放回充电盒再取出，有时也有用。",
+    en: "It usually appears after a few seconds of sound; putting the earbuds back in their case and out again can help too.",
+  },
+  everySeconds: { zh: "每 {n} 秒", en: "Every {n} s" },
+  openAtLogin: { zh: "开机自动启动", en: "Open at login" },
+  noPermission: { zh: "Windows 没有允许这个应用发送通知。", en: "Windows does not let this app notify." },
+  batteryHint: {
+    zh: "只有耳机已连接并且向 Windows 上报电量时才会显示百分比。",
+    en: "A percentage shows only while a device is connected and reports its battery to Windows.",
+  },
+  // A connection, in a color and a word.
+  noLink: { zh: "没有连接的耳机", en: "No earbuds connected" },
+  waitingCharge: { zh: "已连接，等待电量", en: "Connected, waiting for charge" },
+  linkBad: { zh: "已连接，电量低于提醒线", en: "Connected, charge under the line" },
+  linkWarn: { zh: "已连接，电量偏低", en: "Connected, charge is low" },
+  // Settings.
+  appearance: { zh: "外观", en: "Appearance" },
+  appearanceHint: { zh: "界面的深浅。跟随系统时，Windows 换外观，这里也跟着换。", en: "Light or dark. On Follow system, it changes when Windows does." },
+  followSystem: { zh: "跟随系统", en: "Follow system" },
+  light: { zh: "浅色", en: "Light" },
+  dark: { zh: "深色", en: "Dark" },
+  followDeviceHint: { zh: "选“自动”时，是当前连着、会上报电量的那一台。", en: "Automatic is what is connected and reports a charge." },
+  trayIconSection: { zh: "托盘图标", en: "Tray icon" },
+  style: { zh: "样式", en: "Style" },
+  readSection: { zh: "读取", en: "Reading" },
+  readEvery: { zh: "多久读一次", en: "How often to read" },
+  startup: { zh: "启动", en: "Startup" },
+  lookSection: { zh: "语言与外观", en: "Language and appearance" },
+  language: { zh: "界面语言", en: "Language" },
+  languageHint: { zh: "界面上的文字用哪种语言。跟随系统时，Windows 换语言，这里也跟着换。", en: "The words of the interface. On Follow system, it changes when Windows does." },
+  // Each language is named in itself, so someone who reads no Chinese finds it.
+  chinese: { zh: "简体中文", en: "简体中文" },
+  english: { zh: "English", en: "English" },
+  trayPreviewTitle: { zh: "深色和浅色任务栏上各档电量的样子", en: "How each charge looks on a dark and on a light taskbar" },
+  trayPreviewNote: { zh: "现在显示的是{source}那一块。", en: "It shows the {source} charge now." },
+  previewTurnsRed: { zh: "{n}% 变红", en: "{n}% turns red" },
+  previewNoReading: { zh: "连着，没读数", en: "Connected, no reading" },
+  lowShort: { zh: "偏低", en: "Low" },
+  belowLine: { zh: "低于提醒线", en: "Below the line" },
+  noReading: { zh: "还没有读到", en: "No reading yet" },
+  notifyAllowed: { zh: "已获允许", en: "Allowed" },
+  notifyOnceHint: { zh: "到达提醒线时发一条，充上电或断开后才会再次提醒。", en: "One when it reaches the line; it can warn again after a charge or a disconnect." },
+  warningLine: { zh: "提醒线", en: "Warning line" },
+  warningLineHint: { zh: "最低的那块电量降到这条线，托盘图标变红。", en: "When the lowest charge comes down to this line, the tray icon turns red." },
+  audioOnlyShort: { zh: "只看音频设备", en: "Audio devices only" },
+  repo: { zh: "GitHub 仓库", en: "GitHub repository" },
+  license: { zh: "MIT 许可", en: "MIT license" },
+  // Home.
+  noEarbuds: { zh: "还没有耳机", en: "No earbuds yet" },
+  noEarbudsLede: { zh: "在 Windows 里配对耳机并连上，它就会出现在这里，电量每 {n} 秒读一次。", en: "Pair earbuds in Windows and connect them, and they show up here; the charge is read every {n} s." },
+  pairedNote: { zh: "配对过但暂时没连着的耳机，会列在“设备”里。", en: "Earbuds that are paired and away for now are listed under Devices." },
+  rescan: { zh: "重新扫描", en: "Rescan" },
+  readDone: { zh: "已读取", en: "Read" },
+  whatItReads: { zh: "EarBuddy 读的是什么", en: "What EarBuddy reads" },
+  wherePair: { zh: "在哪里配对", en: "Where to pair" },
+  wherePairText: { zh: "Windows 设置里的“蓝牙和其他设备”。", en: "Bluetooth and devices, in Windows Settings." },
+  readWhere: { zh: "读哪里", en: "What is read" },
+  readWhereText: { zh: "Windows 自己记下的电量，不向耳机发送指令。", en: "The charge Windows keeps itself; no command goes to the earbuds." },
+  readHowOftenText: { zh: "每 {n} 秒一次，耳机休眠时也不去打扰它。", en: "Every {n} s, and a sleeping earbud is left alone." },
+  supported: { zh: "支持哪些", en: "What is supported" },
+  supportedText: { zh: "会上报电量的蓝牙耳机，经典蓝牙和低功耗蓝牙都行。", en: "Bluetooth earbuds that report a charge, over Classic and LE alike." },
+  ledeWaiting: {
+    zh: "耳机连着，但 Windows 还没有记下它的电量。把耳机放回充电盒再取出，或者播放几秒声音，通常就会读到。",
+    en: "The earbuds are connected, but Windows has not noted a charge yet. Putting them back in the case and out again, or playing a few seconds of sound, usually does it.",
+  },
+  ledeBelow: { zh: "{part}只剩 {level}%，已经低于 {threshold}% 的提醒线。", en: "{part} has {level}% left, under the {threshold}% line." },
+  ledeLow: { zh: "{part} {level}% 是最低的一块电量，再降一些就该充电了。", en: "{part} at {level}% is the lowest charge; a little lower and it is time to charge." },
+  ledeFine: { zh: "{part} {level}% 是最低的一块电量，降到 {threshold}% 时会提醒。", en: "{part} at {level}% is the lowest charge; it warns at {threshold}%." },
+  ledePlain: { zh: "{part} {level}% 是最低的一块电量。低电量提醒关着。", en: "{part} at {level}% is the lowest charge. The low battery warning is off." },
+  chargeFrom: { zh: "电量从哪里读", en: "Where the charge comes from" },
+  howTold: { zh: "怎么判断已连接", en: "How a connection is told" },
+  address: { zh: "设备地址", en: "Device address" },
+  diagnoseNote: { zh: "读数不对时，把这台电脑上每台设备的属性复制出来，方便排查。", en: "When a reading looks wrong, copy the properties of every device on this computer to look into it." },
+  stillNothing: { zh: "等了一会儿还是没有？把这台电脑上每台设备的属性复制出来，方便排查。", en: "Still nothing after a while? Copy the properties of every device on this computer to look into it." },
+  copiedShort: { zh: "已复制到剪贴板", en: "Copied to the clipboard" },
+  // Devices.
+  pairedCount: { zh: "配对过 {n} 台", en: "{n} paired" },
+  pairedEarbuds: { zh: "这台电脑配对过的耳机", en: "Earbuds paired with this computer" },
+  devicesLede: { zh: "读的是 Windows 记下的电量，不向耳机发指令，不会唤醒耳机，也不耗它的电。", en: "It reads the charge Windows keeps; no command goes to the earbuds, so they are never woken and spend nothing on it." },
+  readDetail: { zh: "{name} 的读取详情", en: "How {name} is read" },
+  thisReading: { zh: "这次读到的", en: "What was read" },
+  readingKept: { zh: "Windows 把它的电量记在{where}，每 {n} 秒读一次。", en: "Windows keeps its charge in {where} and it is read every {n} s." },
+  now: { zh: "现在", en: "Now" },
+  reportsWhenConnected: { zh: "连上后若上报电量，会显示在这里", en: "Its charge shows here once it reports one" },
+  diagnoseDetailNote: {
+    zh: "显示不对时，可以复制这台电脑上每台设备的全部属性，交给排查的人。",
+    en: "When a reading looks wrong, copy what Windows keeps of every device on this computer and hand it to whoever looks into it.",
+  },
+  colDevice: { zh: "设备", en: "Device" },
+  colState: { zh: "状态", en: "State" },
+  colCharge: { zh: "电量", en: "Charge" },
+  ledeAway: { zh: "耳机现在没有连着。上次连接 {time}。", en: "The earbuds are not connected now. Last connected {time}." },
+  readAgain: { zh: "重新读取", en: "Read again" },
+  copyFailedShort: { zh: "没能复制", en: "Not copied" },
+  resetTitle: { zh: "恢复默认设置", en: "Reset to defaults" },
+  // The sidebar's card, where the words have to be short.
+  sideEmpty: { zh: "在 Windows 里配对耳机后，它会出现在这里。", en: "Pair earbuds in Windows and they show up here." },
+  noReadingShort: { zh: "还没有读到电量。把耳机放回充电盒再取出，通常会读到。", en: "No charge read yet. Putting the earbuds back in the case and out again usually does it." },
+  waitingShort: { zh: "等待电量", en: "Waiting for charge" },
+  // The tray preview.
+  darkTaskbar: { zh: "深色任务栏", en: "Dark taskbar" },
+  lightTaskbar: { zh: "浅色任务栏", en: "Light taskbar" },
+} as const;
+
+/** `strings[key]` in the app's language, `{n}` and `{ms}` filled in from `values`. */
+export function s(key: keyof typeof strings, values?: Record<string, string | number>): string {
+  const entry = strings[key];
+  let text: string = zh() ? entry.zh : entry.en;
+  for (const [name, value] of Object.entries(values ?? {})) text = text.replaceAll(`{${name}}`, String(value));
+  return text;
+}

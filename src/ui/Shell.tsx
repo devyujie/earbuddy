@@ -1,0 +1,261 @@
+import { Image, effect, signal, token, untracked, type Accessor, type ViewRef } from "nsh";
+import { Button as Pressable } from "nsh/base";
+import { Bluetooth } from "earbuddy-native";
+import { s } from "../lib/i18n";
+import { page, type Page } from "../state/app";
+import { motion } from "../state/appearance";
+import { batteryText, earbuds, linkOf, monitor, timeText } from "../state/monitor";
+import { settings } from "../state/settings";
+import { Devices } from "./Devices";
+import { Home } from "./Home";
+import { paneEdge } from "./glass";
+import { Icon, SLIDE, Status, Text, View, type IconName } from "./kit";
+import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
+import { SettingsPage } from "./SettingsPage";
+
+/** The pages, and what stands for each in the navigation. */
+const NAV: readonly (readonly [Page, "home" | "devices" | "settings", IconName])[] = [
+  ["home", "home", "home"],
+  ["devices", "devices", "bluetooth"],
+  ["settings", "settings", "settings"],
+];
+
+/** An item of the navigation: how tall it is, and how far one is from the next. */
+const ITEM = 36;
+const STEP = ITEM + 2;
+
+/** The corner of anything the size of a row of the sidebar: enough to soften it, not a pill. */
+const ROW_RADIUS = 6;
+
+/**
+ * The window: a title bar dragged by, a sidebar fixed at the left, and the
+ * page as a sheet of paper beside it that scrolls on its own. Over glass the
+ * sidebar is a pane of it and the paper covers what is left; flat, the two
+ * are parted by a hairline.
+ */
+export function Shell() {
+  return (
+    <View class="flex-1 flex-col overflow-hidden text-foreground" style={{ backgroundColor: token(GLASS ? "glass" : "frame") }}>
+      <TitleBar />
+      <View class={`min-h-0 flex-1 flex-row ${GLASS ? "gap-2 px-2 pb-2 pt-1" : ""}`}>
+        <Sidebar />
+        <Paper />
+      </View>
+    </View>
+  );
+}
+
+/** The bar at the top: the app's mark and name, and room for the system's own controls at its right end. */
+function TitleBar() {
+  return (
+    <View class="h-11 shrink-0 flex-row items-center gap-2 pl-4" style={{ paddingRight: 150 }} desktop={{ windowDrag: true }}>
+      <View class="h-[18px] w-[18px] items-center justify-center rounded-[5px] bg-foreground">
+        <Mark />
+      </View>
+      <Text class="text-sm font-medium leading-5">{s("appName")}</Text>
+    </View>
+  );
+}
+
+/** The app's mark: one earbud, as its icon draws it, filled with the paper's color on ink, its knob showing the ink through. */
+function Mark() {
+  const svg = () =>
+    `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16"><circle cx="7.3" cy="6.1" r="4.5" fill="${token("background")}"/><circle cx="6.8" cy="5.5" r="1.6" fill="${token("foreground")}"/><rect x="8.5" y="9.2" width="2.7" height="5.2" rx="1.35" fill="${token("background")}"/></svg>`,
+    )}`;
+  return <Image src={svg()} style={{ width: 12, height: 12 }} />;
+}
+
+/** The sidebar: the three pages, with a lens under the one shown, and at its foot what the tray follows now. */
+function Sidebar() {
+  let lens: ViewRef | null = null;
+  let seen = false;
+  // The lens moves once the page has: it slides from the page it was under.
+  effect(() => {
+    page();
+    if (seen && motion()) lens?.animateLayout(SLIDE);
+    seen = true;
+  });
+  const lensStyle = () => {
+    const at = NAV.findIndex(([name]) => name === page());
+    return GLASS
+      ? { top: at * STEP, height: ITEM, borderRadius: ROW_RADIUS, backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` }
+      : { top: at * STEP, height: ITEM, borderRadius: ROW_RADIUS, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("input")}` };
+  };
+  return (
+    <View
+      class={`flex w-[208px] shrink-0 flex-col ${GLASS ? "rounded-lg p-2" : "border-r border-border pb-3 pl-2 pr-2 pt-1"}`}
+      style={GLASS ? { backgroundColor: token("sidebar-glass"), boxShadow: paneEdge("edge", "rim") } : undefined}
+    >
+      <View class="relative flex-col" style={{ gap: 2 }}>
+        <View ref={(node) => (lens = node)} class="absolute left-0 right-0" style={lensStyle()} />
+        {NAV.map(([name, label, glyph]) => (
+          <Item page={name} label={s(label)} glyph={glyph} />
+        ))}
+      </View>
+      <View class="min-h-2 flex-1" />
+      <DeviceCard />
+    </View>
+  );
+}
+
+/** One page of the navigation: a lens under the page shown, and its name in medium. */
+function Item(props: { page: Page; label: string; glyph: IconName }) {
+  const current = () => page() === props.page;
+  const ink = () => (current() ? token("foreground") : token("muted-foreground"));
+  return (
+    <Pressable
+      onPress={() => page.set(props.page)}
+      selected={current()}
+      role="tab"
+      accessibilityLabel={props.label}
+      class="relative h-9 flex-row items-center gap-2.5 rounded-md pl-[13px]"
+      style={{ cursor: "pointer", borderRadius: ROW_RADIUS }}
+    >
+      <Icon name={props.glyph} color={ink()} />
+      <View class="relative flex-row">
+        <Text class="invisible text-sm font-medium leading-5">{props.label}</Text>
+        <Text class={`absolute left-0 top-0 text-sm leading-5 ${current() ? "font-medium" : ""}`} style={{ color: ink() }}>
+          {props.label}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** At the foot of the sidebar: the device the tray follows, its connection in a color and a word, and its charge; a press reads again. */
+function DeviceCard() {
+  const status = monitor.tray;
+  const device = () => status().device;
+  // Until the first reading arrives, there is no saying that nothing is connected.
+  const read = () => monitor.snapshot().scannedAt !== null;
+  const link = () => (read() ? linkOf(device(), settings().lowThreshold, true) : { tone: "none" as const, text: s("reading") });
+  const refreshing = signal(false);
+  const refresh = async () => {
+    refreshing.set(true);
+    try {
+      await Bluetooth.refresh();
+    } catch (error) {
+      console.warn("refresh:", error);
+    } finally {
+      refreshing.set(false);
+    }
+  };
+  const summary = (): string => {
+    const now = device();
+    if (!read()) return "";
+    if (now === null) return s("sideEmpty");
+    if (now.connected !== true) return `${s("lastConnected")} ${timeText(now.lastConnected)}`;
+    return earbuds(now).length > 0 ? batteryText(now) : s("noReadingShort");
+  };
+  return (
+    <View
+      class={`flex-col ${GLASS ? "rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-0.5 pl-0.5 pr-0.5 pt-3"}`}
+      style={GLASS ? { backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` } : undefined}
+    >
+      <View class="flex-row items-center justify-between gap-2">
+        <Status tone={() => link().tone} text={() => link().text} />
+        <Pressable
+          onPress={() => void refresh()}
+          busy={refreshing()}
+          accessibilityLabel={s("refresh")}
+          class="h-7 w-7 shrink-0 items-center justify-center active:opacity-70"
+          style={{ borderRadius: 999, ...(GLASS ? { backgroundColor: token("field-glass-active") } : {}) }}
+        >
+          <View class="h-[15px] w-[15px]" style={{ animationName: refreshing() ? "spin" : "none", animationDuration: "0.7s", animationIterationCount: "infinite" }}>
+            <Icon name="refresh" color={token("muted-foreground")} size={15} />
+          </View>
+        </Pressable>
+      </View>
+      <If when={device() !== null}>
+        <Text class="mt-1 truncate text-sm font-medium leading-5">{device()?.name ?? ""}</Text>
+      </If>
+      <If when={summary() !== ""}>
+        <Text class={`text-muted-foreground ${device() === null ? "text-[13px] leading-[18px]" : "text-xs leading-4"}`}>{summary()}</Text>
+      </If>
+    </View>
+  );
+}
+
+/**
+ * The page as a sheet of paper. When the page changes, the old one stays
+ * where it was and fades out while the new one fades in: nothing between
+ * them is ever bare, so the paper never flashes. With motion off, the page
+ * changes at once.
+ */
+function Paper() {
+  const shown = signal<Page>(page());
+  const ghost = signal<Page | null>(null);
+  // True while a change is at its first frame: the old page whole and the new one not yet drawn.
+  const switching = signal(false);
+  let gone: number | undefined;
+  effect(() => {
+    const next = page();
+    untracked(() => {
+      const old = shown();
+      if (old === next) return;
+      shown.set(next);
+      if (gone !== undefined) clearTimeout(gone);
+      if (!motion()) {
+        ghost.set(null);
+        switching.set(false);
+        return;
+      }
+      ghost.set(old);
+      // Both pages stand at their starts for the frame that shows them; the change runs from the next one.
+      if (!switching()) {
+        switching.set(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => switching.set(false)));
+      }
+      gone = setTimeout(() => ghost.set(null), FADE_OUT_MS + 80);
+    });
+  });
+  const paperStyle = () =>
+    GLASS
+      ? { borderRadius: 8, backgroundColor: token("pane"), boxShadow: paneEdge("edge") }
+      : { backgroundColor: token("background") };
+  const fresh = () => ({
+    opacity: switching() ? 0 : 1,
+    transitionProperty: "opacity",
+    transitionDuration: motion() ? FADE_IN_MS : 0,
+    transitionTimingFunction: CURVES.out,
+  });
+  const leaving = () => ({
+    opacity: switching() ? 1 : 0,
+    pointerEvents: "none" as const,
+    transitionProperty: "opacity",
+    transitionDuration: FADE_OUT_MS,
+    transitionTimingFunction: "ease-in" as const,
+  });
+  return (
+    <View class="relative min-w-0 flex-1 overflow-hidden" style={paperStyle()}>
+      <View class="absolute bottom-0 left-0 right-0 top-0 flex-col" style={fresh()}>
+        <Body of={shown} />
+      </View>
+      <If when={ghost()}>
+        {(old) => (
+          <View class="absolute bottom-0 left-0 right-0 top-0 flex-col" style={leaving()}>
+            <Body of={old} />
+          </View>
+        )}
+      </If>
+    </View>
+  );
+}
+
+/** One page's content, as `of` names it. */
+function Body(props: { of: Accessor<Page> }) {
+  return (
+    <View class="flex-1 flex-col">
+      <If when={props.of() === "home"}>
+        <Home />
+      </If>
+      <If when={props.of() === "devices"}>
+        <Devices />
+      </If>
+      <If when={props.of() === "settings"}>
+        <SettingsPage />
+      </If>
+    </View>
+  );
+}

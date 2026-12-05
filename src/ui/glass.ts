@@ -1,0 +1,54 @@
+import { token, type ViewStyle } from "nsh";
+import { GLASS } from "./material";
+
+/**
+ * Glisse's material on nsh. Windows frosts the whole window (the system's
+ * Acrylic, behind everything the app draws); these add what Glisse layers on
+ * top: a thin tint, a line of light at the edge, half a pixel of outline and
+ * a small drop. Nothing here blurs per view: the material already did, and a
+ * blur per control would cost the GPU for what it shows.
+ *
+ * Without the material (Windows 10) the same views are flat sheets with a
+ * hairline: the design's other mode.
+ */
+
+/** A control's corner, in points: a pill over glass, six on paper alone. (A style, where a class of the component's own would win over a class of the app's.) */
+export const CONTROL_RADIUS = GLASS ? 999 : 6;
+
+/** A filled control's shape: a pill over glass, six points on paper alone. */
+export const PILL_CLASS = GLASS ? "rounded-full" : "rounded-md";
+
+/** A field's shape and boundary: the pill, and on paper alone a hairline. */
+export const FIELD_CLASS = GLASS ? "rounded-full" : "rounded-md border border-input";
+
+/** The tint of a field: a button, a control's track, a drop-down. */
+export function fieldStyle(): ViewStyle {
+  if (!GLASS) return { backgroundColor: token("field-solid"), borderRadius: CONTROL_RADIUS, borderColor: token("input") };
+  return {
+    backgroundColor: token("field-glass"),
+    borderRadius: CONTROL_RADIUS,
+    boxShadow: `inset 0 4px 10px ${token("field-inner")}, inset 0 0.5px 0 ${token("rim")}, 0 0 0 0.5px ${token("field-outline")}, 1.5px 0 0 -0.5px ${token("field-shade")}, -1.5px 0 0 -0.5px ${token("field-shade")}, 0 1px 3px ${token("drop")}`,
+  };
+}
+
+/** The one filled action on a page: ink in the light, dark grey with a bright edge in the dark. */
+export function filledStyle(): ViewStyle {
+  return GLASS
+    ? { backgroundColor: token("fill"), borderRadius: CONTROL_RADIUS, boxShadow: `inset 0 0 0 0.5px ${token("fill-edge")}, inset 0 0.5px 0 ${token("fill-halo")}, 0 1px 3px ${token("drop")}` }
+    : { backgroundColor: token("fill"), borderRadius: CONTROL_RADIUS };
+}
+
+/** The tokens of the two lines a pane of glass has: its outline, and the light along its top. */
+type EdgeToken = "edge" | "edge-strong" | "lens-edge";
+type RimToken = "rim" | "";
+
+/** The edges of a pane of glass (`strong` is its outline token, `rim` the light along its top); `""` flat. */
+export function paneEdge(strong: EdgeToken, rim: RimToken = ""): string {
+  if (!GLASS) return "";
+  return `inset 0 0 0 0.5px ${token(strong)}, ${rim ? `inset 0 1px 0 ${token("rim")}, ` : ""}0 1px 3px ${token("drop")}`;
+}
+
+/** The boundary of a control on paper alone: a hairline's color and nothing over glass. */
+export function fieldBorder(): ViewStyle {
+  return GLASS ? {} : { borderWidth: 1, borderColor: token("input") };
+}

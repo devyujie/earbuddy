@@ -1,0 +1,561 @@
+//! What Windows knows of the paired Bluetooth devices, read from its device
+//! properties. It is passive: nothing here talks to the radio, so a reading
+//! costs a fraction of a millisecond and never wakes a device.
+//!
+//! Windows keeps a device in more than one node, and where it keeps a charge
+//! differs by what the device is and by the Windows: on the device's own
+//! node, or on a node of its hands-free profile, under one key or another.
+//! Every node on the machine that names a device is read, under every key a
+//! charge is known to be kept in, and each device says what was read of it,
+//! for a report from a machine where a reading looks wrong.
+
+use std::cmp::Reverse;
+use std::collections::HashMap;
+use std::time::Instant;
+
+use crate::model::{Battery, BatterySource, ConnectedBy, Device, Snapshot, Transport};
+use crate::win32::{
+    describe, filetime_to_unix, key, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
+    DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME,
+    DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME,
+    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_PROBLEM_CODE,
+    DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID, GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH,
+    CM_PROB_PHANTOM, Property,
+};
+
+/// A class of device's major class: audio and video are 4, peripherals 5.
+pub fn major_class(class_of_device: u32) -> u32 {
+    (class_of_device >> 8) & 0x1F
+}
+
+/// The keys a Bluetooth device's charge is known to be kept under, the
+/// fullest first: where two tell of it, the first is listened to.
+const CHARGE_KEYS: [DEVPROPKEY; 4] =
+    [DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY_FIRST];
+/// What each of those is, as a report names it, and where it makes the charge be from.
+const CHARGE_NAMES: [(&str, BatterySource); 4] = [
+    ("bluetooth {1040AD65-9CBC-4C66-8D10-4DCE150ACB05} 2", BatterySource::Device),
+    ("hands-free {104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2", BatterySource::HandsFree),
+    ("hid {104EA375-3209-4873-8AA4-414A67EFE990} 2", BatterySource::Other),
+    ("first {1040AD65-B4C1-4EB5-9A80-EE0A0BF0177B} 2", BatterySource::Other),
+];
+
+/// The enumerators of the nodes that name a Bluetooth device: its own and its
+/// profiles' (`BTHENUM`), its hands-free ones (`BTHHFENUM`), and the Low
+/// Energy ones.
+const NODE_ENUMERATORS: [&str; 4] = ["BTHENUM", "BTHHFENUM", "BTHLE", "BTHLEDEVICE"];
+
+fn u32_of(node: &DeviceNode<'_>, key: &DEVPROPKEY) -> Option<u32> {
+    match node.property(key) {
+        Some(Property::U32(value)) => Some(value),
+        _ => None,
+    }
+}
+
+fn is_address(text: &str) -> bool {
+    text.len() == 12 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The address of the device a Bluetooth device node is for, when it is a
+/// device of its own (`BTHENUM\DEV_…`, `BTHLEDEVICE\DEV_…`) and not one of
+/// its services or the radio's.
+fn device_address(instance_id: &str) -> Option<String> {
+    let (bus, rest) = instance_id.split_once('\\')?;
+    if bus != "BTHENUM" && bus != "BTHLEDEVICE" {
+        return None;
+    }
+    let segment = rest.split('\\').next()?;
+    segment.strip_prefix("DEV_").filter(|address| is_address(address)).map(str::to_owned)
+}
+
+/// The address of the device any node naming one is for: in a device's own
+/// (`…\DEV_AABBCCDDEEFF\7&…`) after `DEV_`, and at the end of a service's or
+/// an interface's (`…\7&3025E752&0&AABBCCDDEEFF_C00000000`).
+fn address_in(instance_id: &str) -> Option<String> {
+    let own = instance_id
+        .split('\\')
+        .find_map(|segment| segment.strip_prefix("DEV_").and_then(|rest| rest.split('_').next()).filter(|address| is_address(address)));
+    let address = own.or_else(|| instance_id.rsplit('\\').next()?.rsplit('&').next()?.split('_').next())?;
+    is_address(address).then(|| address.to_ascii_uppercase())
+}
+
+/// What a node that names a device is for, by how its instance id begins;
+/// `"device"` for the device's own.
+fn service_of(instance_id: &str) -> &'static str {
+    if instance_id.starts_with("BTHHFENUM") {
+        return "hands-free";
+    }
+    let second = instance_id.split('\\').nth(1).unwrap_or_default();
+    let id = second.trim_start_matches('{').get(..8).unwrap_or_default().to_ascii_lowercase();
+    if second.starts_with("DEV_") {
+        return "device";
+    }
+    if !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return "other";
+    }
+    match id.as_str() {
+        "0000110a" | "0000110b" => "audio",
+        "0000110c" | "0000110e" | "0000110f" => "avrcp",
+        "0000111e" | "0000111f" => "hands-free",
+        "00001101" => "serial",
+        _ => "other",
+    }
+}
+
+/// `AABBCCDDEEFF` as `AA:BB:CC:DD:EE:FF`.
+fn pretty_address(address: &str) -> String {
+    address.as_bytes().chunks(2).map(|pair| String::from_utf8_lossy(pair)).collect::<Vec<_>>().join(":")
+}
+
+/// The charges a property holds, one per battery, in order, as they are; a
+/// battery the device itself does not know reads `0`, and is left out of
+/// `batteries_of`.
+fn charges(property: &Property) -> Vec<u32> {
+    // "80" or "80%": where a charge is kept as text.
+    let from_text = |text: &str| -> Vec<u32> {
+        text.split(|c: char| !c.is_ascii_digit()).filter(|part| !part.is_empty()).filter_map(|part| part.parse().ok()).collect()
+    };
+    match property {
+        Property::Bytes(bytes) => bytes.iter().map(|&b| u32::from(b)).collect(),
+        Property::U32(value) => vec![*value],
+        Property::Signed(value) => vec![u32::try_from(*value).unwrap_or(0)],
+        Property::String(text) => from_text(text),
+        Property::Strings(texts) => texts.iter().flat_map(|text| from_text(text)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The batteries of charges read on the device's own node, whose names came
+/// with them, in the order they came; `0` and more than `100` are no reading.
+fn batteries_of(levels: &[u32], names: Option<&[String]>) -> Vec<Battery> {
+    // The names go with the percentages by position; where there are not as
+    // many of them, the battery is left unnamed.
+    let names = names.filter(|names| names.len() == levels.len());
+    levels
+        .iter()
+        .enumerate()
+        .filter(|(_, level)| (1..=100).contains(*level))
+        .map(|(at, level)| Battery::new(names.and_then(|names| names.get(at).cloned()), *level))
+        .collect()
+}
+
+/// What one node keeps of its device's charge, under one key.
+struct Kept {
+    key: usize,
+    levels: Vec<u32>,
+    names: Option<Vec<String>>,
+    node: String,
+    raw: String,
+}
+
+/// What the nodes on the machine that name one device said, joined up.
+#[derive(Default)]
+struct Nodes {
+    count: usize,
+    /// What they are for, each kind once ("audio", "hands-free").
+    kinds: Vec<&'static str>,
+    /// The first of them, for the report.
+    first: Vec<String>,
+    kept: Vec<Kept>,
+}
+
+impl Nodes {
+    /// The charges read of it, under the fullest key that holds any.
+    fn charge(&self) -> Option<&Kept> {
+        let read: Vec<&Kept> = self.kept.iter().filter(|kept| batteries_of(&kept.levels, kept.names.as_deref()).len() > 0).collect();
+        read.into_iter().min_by_key(|kept| (Reverse(kept.levels.len()), kept.key))
+    }
+}
+
+/// Whether a device is connected, and how that was told. A charge is no
+/// evidence: a node keeps the last one it heard after the connection that
+/// heard it is gone.
+fn connection(transport: Transport, container: Option<bool>, sounds: usize, present: bool, problem: Option<u32>) -> (Option<bool>, ConnectedBy) {
+    match transport {
+        // A switched-off LE device is kept as a phantom, problem 45.
+        Transport::Le if present && problem != Some(CM_PROB_PHANTOM) => (Some(true), ConnectedBy::Present),
+        Transport::Le => (Some(false), ConnectedBy::Nothing),
+        // What Windows says of the earbuds as a whole, or what a connection
+        // leaves: the sound endpoints, which go when it ends.
+        _ if container == Some(true) => (Some(true), ConnectedBy::Container),
+        _ if sounds > 0 => (Some(true), ConnectedBy::Sound),
+        _ => (Some(false), ConnectedBy::Nothing),
+    }
+}
+
+/// Reads every paired Bluetooth device once.
+pub fn scan() -> Snapshot {
+    let started = Instant::now();
+    // The sound endpoints on the machine now, by the physical device they
+    // belong to: a Classic audio device has them while it is connected and
+    // loses them when it disconnects.
+    let mut sounds_of: HashMap<String, usize> = HashMap::new();
+    with_devices_in(&GUID_DEVCLASS_AUDIOENDPOINT, true, |endpoint| {
+        if let Some(Property::Guid(id)) = endpoint.property(&DEVPKEY_PNP_CONTAINER_ID) {
+            *sounds_of.entry(id.to_hex()).or_default() += 1;
+        }
+        None::<()>
+    });
+
+    // Every node on the machine that names a Bluetooth device, by the device.
+    let mut nodes_of: HashMap<String, Nodes> = HashMap::new();
+    for enumerator in NODE_ENUMERATORS {
+        with_enumerated(enumerator, true, |node| -> Option<()> {
+            let instance_id = node.instance_id()?;
+            let address = node
+                .property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS)
+                .and_then(|property| property.as_str().map(str::to_owned))
+                .or_else(|| address_in(&instance_id))?;
+            let address = address.trim().to_ascii_uppercase();
+            if !is_address(&address) {
+                return None;
+            }
+            let kind = service_of(&instance_id);
+            let nodes = nodes_of.entry(address).or_default();
+            nodes.count += 1;
+            if nodes.first.len() < 12 {
+                nodes.first.push(format!("{instance_id}  [{kind}]"));
+            }
+            if kind != "device" && kind != "other" && !nodes.kinds.contains(&kind) {
+                nodes.kinds.push(kind);
+            }
+            for (key, property_key) in CHARGE_KEYS.iter().enumerate() {
+                let Some((ty, buffer)) = node.property_raw(property_key) else { continue };
+                let names = (key == 0)
+                    .then(|| node.property(&DEVPKEY_BLUETOOTH_BATTERY_NAME))
+                    .and_then(|property| match property {
+                        Some(Property::Strings(names)) => Some(names),
+                        _ => None,
+                    });
+                let levels = Property::parse(ty, &buffer).map(|property| charges(&property)).unwrap_or_default();
+                nodes.kept.push(Kept { key, levels, names, node: instance_id.clone(), raw: describe(ty, &buffer) });
+            }
+            None
+        });
+    }
+
+    let mut bluetooth_available = false;
+    let mut devices = with_devices_in(&GUID_DEVCLASS_BLUETOOTH, false, |node| {
+        bluetooth_available = true;
+        let instance_id = node.instance_id()?;
+        let id = device_address(&instance_id)?;
+        let transport = if instance_id.starts_with("BTHLEDEVICE") { Transport::Le } else { Transport::Classic };
+        let address = match node.property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS) {
+            Some(Property::String(found)) if is_address(found.trim()) => found.trim().to_ascii_uppercase(),
+            _ => id.to_ascii_uppercase(),
+        };
+        let text = |key: &DEVPROPKEY| node.property(key).and_then(|p| p.as_str().map(str::to_owned)).filter(|text| !text.trim().is_empty());
+        // Its own name, else the one the person gave it, else its address:
+        // the kind of device ("Bluetooth Device") tells two earbuds apart not at all.
+        let name = text(&DEVPKEY_NAME).or_else(|| text(&DEVPKEY_DEVICE_FRIENDLY_NAME)).unwrap_or_else(|| address.clone());
+        let class_of_device = u32_of(&node, &DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE);
+        let is_audio = class_of_device.is_none_or(|class| major_class(class) == 4);
+        let container = match node.property(&DEVPKEY_PNP_CONTAINER_ID) {
+            Some(Property::Guid(id)) => Some(id.to_hex()),
+            _ => None,
+        };
+        let problem = u32_of(&node, &DEVPKEY_DEVICE_PROBLEM_CODE).filter(|code| *code != 0);
+        let is_present = matches!(node.property(&DEVPKEY_DEVICE_IS_PRESENT), Some(Property::Boolean(true)));
+        let last_connected = match node.property(&DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
+            Some(Property::Filetime(time)) if time != 0 => Some(filetime_to_unix(time)),
+            _ => None,
+        };
+
+        let nodes = nodes_of.remove(&address).unwrap_or_default();
+        // Whether Windows says of the earbuds, all their nodes together, that
+        // they are connected: it says nothing of the kind on some Windows.
+        let connected_whole = match node.property(&DEVPKEY_CONTAINER_IS_CONNECTED) {
+            Some(Property::Boolean(said)) => Some(said),
+            _ => None,
+        };
+        let sounds = container.as_ref().and_then(|id| sounds_of.get(id)).copied().unwrap_or(0);
+        let (connected, connected_by) = connection(transport, connected_whole, sounds, is_present, problem);
+        // What was kept of its charge is its charge only while it is
+        // connected: a node keeps the last one it heard beyond the connection
+        // that heard it.
+        let charge = nodes.charge();
+        let (batteries, battery_source, lowest) = match (connected, charge) {
+            (Some(true), Some(kept)) => {
+                let batteries = batteries_of(&kept.levels, kept.names.as_deref());
+                let lowest = batteries.iter().map(|battery| battery.level).min();
+                (batteries, CHARGE_NAMES[kept.key].1, lowest)
+            }
+            _ => (Vec::new(), BatterySource::None, None),
+        };
+        let reports_battery = !batteries.is_empty();
+
+        // What was read of it, for a report: plain, and in the words of Windows.
+        let mut report = vec![
+            format!("node {instance_id}: present={is_present} problem={}", problem.map(|code| code.to_string()).unwrap_or_else(|| "none".into())),
+            format!("class of device: {}", class_of_device.map(|class| format!("{class:#08x}")).unwrap_or_else(|| "none".into())),
+            format!("container: {}", container.as_deref().unwrap_or("none")),
+            format!("connected as a whole, as Windows says: {}", connected_whole.map(|said| said.to_string()).unwrap_or_else(|| "not said".into())),
+            format!("sound endpoints in its container: {sounds}"),
+            format!("nodes on the machine naming it: {}{}", nodes.count, nodes.kinds.iter().map(|kind| format!(" {kind}")).collect::<String>()),
+        ];
+        report.extend(nodes.first.iter().map(|line| format!("  {line}")));
+        if nodes.kept.is_empty() {
+            report.push(format!(
+                "charge: none of these on any node: {}",
+                CHARGE_NAMES.iter().map(|(name, _)| *name).collect::<Vec<_>>().join("; ")
+            ));
+        } else {
+            // The key listened to is marked, and said to be of an earlier
+            // connection where the device is not connected.
+            let kept_then = if connected == Some(true) { "" } else { " (kept from an earlier connection: the device is not connected now)" };
+            report.extend(nodes.kept.iter().map(|kept| {
+                let listened = Some(kept.key) == charge.map(|kept| kept.key);
+                format!("charge{} {} = {} on {}{}", if listened { "*" } else { "" }, CHARGE_NAMES[kept.key].0, kept.raw, kept.node, if listened { kept_then } else { "" })
+            }));
+        }
+
+        Some(Device {
+            id,
+            name,
+            address: pretty_address(&address),
+            transport,
+            is_audio,
+            connected,
+            connected_by,
+            reports_battery,
+            battery_source,
+            batteries,
+            lowest,
+            last_connected,
+            class_of_device,
+            instance_id,
+            services: nodes.kinds.iter().map(|kind| kind.to_string()).collect(),
+            report,
+        })
+    });
+    // Audio first, then what is connected, then by name.
+    devices.sort_by(|a, b| {
+        b.is_audio.cmp(&a.is_audio).then_with(|| (a.connected == Some(true)).cmp(&(b.connected == Some(true))).reverse()).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Snapshot { devices, bluetooth_available, scanned_at: None, scan_ms: Some(started.elapsed().as_secs_f32() * 1000.0), windows: windows_version() }
+}
+
+/// The most nodes of one device the report reads in full.
+const REPORTED_NODES: usize = 24;
+
+/// Everything Windows says of the paired devices, as the text of a report
+/// from a machine where a reading looks wrong: what a reading reads of each,
+/// then what every node that names it keeps under every key a report knows
+/// to ask for. It reads far more than a reading does, so it is made when
+/// asked for, and never with the readings.
+pub fn diagnose() -> String {
+    let snapshot = scan();
+    let mut lines = vec![
+        format!("EarBuddy report · Windows {} · read in {} ms", snapshot.windows.as_deref().unwrap_or("unknown"), snapshot.scan_ms.map(|ms| ms.round().to_string()).unwrap_or_else(|| "?".into())),
+        format!("bluetooth available: {}", snapshot.bluetooth_available),
+        format!("devices: {}", snapshot.devices.len()),
+    ];
+    for device in &snapshot.devices {
+        let transport = if matches!(device.transport, Transport::Le) { "Bluetooth LE" } else { "Bluetooth Classic" };
+        lines.push(String::new());
+        lines.push(format!("== {} ({}, {}{})", device.name, device.address, transport, if device.is_audio { ", audio" } else { "" }));
+        lines.extend(device.report.iter().cloned());
+        lines.extend(read_in_full(device));
+    }
+    lines.join("\n")
+}
+
+/// The keys a report asks of a node: those Windows documents, those a charge
+/// is known to be kept under, and the first ids of each set those are in,
+/// where one more may be. Windows lists none of a node's keys by itself.
+fn report_keys() -> Vec<(&'static str, DEVPROPKEY)> {
+    let mut keys: Vec<(&'static str, DEVPROPKEY)> = crate::devkeys::DOCUMENTED.iter().copied().collect();
+    keys.extend(CHARGE_NAMES.iter().enumerate().map(|(at, (name, _))| (*name, CHARGE_KEYS[at])));
+    let sets = [DEVPKEY_BLUETOOTH_DEVICE_ADDRESS.fmtid, CHARGE_KEYS[0].fmtid, CHARGE_KEYS[1].fmtid, CHARGE_KEYS[2].fmtid, CHARGE_KEYS[3].fmtid];
+    for set in sets {
+        for pid in 1..=64 {
+            keys.push(("", key(set, pid)));
+        }
+    }
+    // The first of each key keeps its name: a documented one, then a charge's.
+    let mut seen: HashMap<(u32, u16, u16, [u8; 8], u32), ()> = HashMap::new();
+    keys.into_iter().filter(|(_, key)| seen.insert((key.fmtid.Data1, key.fmtid.Data2, key.fmtid.Data3, key.fmtid.Data4, key.pid), ()).is_none()).collect()
+}
+
+/// What the nodes that name the device keep, each node under its id.
+fn read_in_full(device: &Device) -> Vec<String> {
+    let address = device.id.trim().to_ascii_uppercase();
+    let keys = report_keys();
+    let mut lines: Vec<String> = Vec::new();
+    let mut read = 0usize;
+    let mut say = |node: &DeviceNode<'_>, instance_id: String| {
+        read += 1;
+        if read > REPORTED_NODES {
+            return;
+        }
+        lines.push(format!("properties of {instance_id}:"));
+        let mut said: Vec<String> = keys
+            .iter()
+            .filter_map(|(name, key)| {
+                let (ty, bytes) = node.property_raw(key)?;
+                let named = if name.is_empty() { String::new() } else { format!("   [{name}]") };
+                Some(format!("  {} {}: {}{}", key.fmtid.to_hex(), key.pid, said(ty, &bytes), named))
+            })
+            .collect();
+        if said.is_empty() {
+            said.push("  (none of the keys a report asks for)".into());
+        }
+        lines.extend(said);
+    };
+    // Its own node, among all the Bluetooth devices, on the machine or remembered.
+    with_devices_in(&GUID_DEVCLASS_BLUETOOTH, false, |node| -> Option<()> {
+        let instance_id = node.instance_id()?;
+        if instance_id == device.instance_id {
+            say(&node, instance_id);
+        }
+        None
+    });
+    // The nodes of its profiles and interfaces, on the machine now.
+    for enumerator in NODE_ENUMERATORS {
+        with_enumerated(enumerator, true, |node| -> Option<()> {
+            let instance_id = node.instance_id()?;
+            let found = node
+                .property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS)
+                .and_then(|property| property.as_str().map(str::to_owned))
+                .or_else(|| address_in(&instance_id))?;
+            if found.trim().to_ascii_uppercase() == address && instance_id != device.instance_id {
+                say(&node, instance_id);
+            }
+            None
+        });
+    }
+    if read > REPORTED_NODES {
+        lines.push(format!("  … and {} more nodes", read - REPORTED_NODES));
+    }
+    lines
+}
+
+/// A property as a line of a report says it: in words where it reads as
+/// something, as its type and bytes where it does not.
+fn said(ty: DEVPROPTYPE, buffer: &[u8]) -> String {
+    let line = |text: &str| text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(96).collect::<String>();
+    match Property::parse(ty, buffer) {
+        Some(Property::String(text)) => format!("\"{}\"", line(&text)),
+        Some(Property::Strings(texts)) => texts.iter().map(|text| format!("\"{}\"", line(text))).collect::<Vec<_>>().join(", "),
+        Some(Property::U32(number)) => number.to_string(),
+        Some(Property::Signed(number)) => number.to_string(),
+        Some(Property::Boolean(value)) => value.to_string(),
+        Some(Property::Filetime(time)) => format!("filetime {time}"),
+        Some(Property::Guid(id)) => id.to_hex(),
+        _ => describe(ty, buffer),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_address_of_a_device_node() {
+        assert_eq!(device_address("BTHENUM\\DEV_A1B2C3D4E5F6\\7&3025E752&0&BLUETOOTHDEVICE_A1B2C3D4E5F6").as_deref(), Some("A1B2C3D4E5F6"));
+        assert_eq!(device_address("BTHLEDEVICE\\DEV_001122334455\\7&1&2").as_deref(), Some("001122334455"));
+        // A service of a device, the radio's driver and an unrelated device.
+        assert_eq!(device_address("BTHENUM\\{0000110C-0000-1000-8000-00805F9B34FB}_VID&0001\\7&0&A1B2C3D4E5F6_C00000000"), None);
+        assert_eq!(device_address("BTH\\MS_BTHBRB\\6&1&1"), None);
+        assert_eq!(device_address("USB\\VID_0BDA&PID_4853\\0"), None);
+    }
+
+    #[test]
+    fn names_the_device_of_any_of_its_nodes() {
+        // The device's own.
+        assert_eq!(address_in("BTHENUM\\DEV_A1B2C3D4E5F6\\7&3025E752&0&BLUETOOTHDEVICE_A1B2C3D4E5F6").as_deref(), Some("A1B2C3D4E5F6"));
+        assert_eq!(address_in("BTHLEDEVICE\\DEV_001122334455\\7&1&2").as_deref(), Some("001122334455"));
+        // A service's: the address ends the instance, before its flags.
+        assert_eq!(address_in("BTHENUM\\{0000110C-0005-1000-8000-00805F9B34FB}_LOCALMFG&005D\\7&3025E752&0&A1B2C3D4E5F6_C00000000").as_deref(), Some("A1B2C3D4E5F6"));
+        assert_eq!(address_in("BTHENUM\\{0000111E-0000-1000-8000-00805F9B34FB}_VID&000105D6_PID&000A\\7&3025E752&0&6A7B8C9D0E1F_C00000000").as_deref(), Some("6A7B8C9D0E1F"));
+        // What has no address of a device in it.
+        assert_eq!(address_in("BTHHFENUM\\BTHHFPAUDIO\\8&A75D9FD&5&97"), None);
+        assert_eq!(address_in("BTH\\MS_BTHBRB\\6&1&1"), None);
+        assert_eq!(address_in("BTHENUM\\{0000110C-0000-1000-8000-00805F9B34FB}_VID&0001\\7&0&ZZZZZZZZZZZZ_C00000000"), None);
+        assert_eq!(address_in("USB\\VID_0BDA&PID_4853\\0"), None);
+    }
+
+    #[test]
+    fn says_what_a_node_is_for() {
+        assert_eq!(service_of("BTHENUM\\DEV_A1B2C3D4E5F6\\7&3025E752&0&BLUETOOTHDEVICE_A1B2C3D4E5F6"), "device");
+        assert_eq!(service_of("BTHENUM\\{0000110B-0000-1000-8000-00805F9B34FB}_LOCALMFG&005D\\7&3025E752&0&A1B2C3D4E5F6_C00000000"), "audio");
+        assert_eq!(service_of("BTHENUM\\{0000110C-0000-1000-8000-00805F9B34FB}_LOCALMFG&005D\\7&3025E752&0&A1B2C3D4E5F6_C00000000"), "avrcp");
+        assert_eq!(service_of("BTHENUM\\{0000111E-0000-1000-8000-00805F9B34FB}_VID&000105D6_PID&000A\\7&3025E752&0&6A7B8C9D0E1F_C00000000"), "hands-free");
+        assert_eq!(service_of("BTHENUM\\{00001101-0000-1000-8000-00805F9B34FB}_VID&000105D6_PID&000A\\7&1AD807C&0&6A7B8C9D0E1F_C00000000"), "serial");
+        assert_eq!(service_of("BTHENUM\\{FE010000-1234-5678-ABCD-00805F9B34FB}_VID&000105D6_PID&000A\\7&3025E60&0&6A7B8C9D0E1F_C00000000"), "other");
+        assert_eq!(service_of("BTHHFENUM\\BTHHFPAUDIO\\8&A75D9FD&5&97"), "hands-free");
+        assert_eq!(service_of("BTHLEDEVICE\\DEV_001122334455\\7&1&2"), "device");
+    }
+
+    #[test]
+    fn writes_an_address_for_people() {
+        assert_eq!(pretty_address("A1B2C3D4E5F6"), "A1:B2:C3:D4:E5:F6");
+    }
+
+    #[test]
+    fn sorts_roles_by_name_and_position() {
+        assert_eq!(Battery::new(Some("Left".into()), 50).role, crate::model::BatteryRole::Left);
+        assert_eq!(Battery::new(Some("右耳".into()), 50).role, crate::model::BatteryRole::Right);
+        assert_eq!(Battery::new(Some("Charging Case".into()), 50).role, crate::model::BatteryRole::Case);
+        assert_eq!(Battery::new(None, 50).role, crate::model::BatteryRole::Unnamed);
+    }
+
+    #[test]
+    fn takes_audio_as_major_class_four() {
+        // 0x240404: a wearable headset with the rendering service.
+        assert_eq!(major_class(0x240404), 4);
+        assert_eq!(major_class(0x002580), 5);
+    }
+
+    #[test]
+    fn reads_a_charge_however_it_is_kept() {
+        assert_eq!(charges(&Property::Bytes(vec![80, 90, 100])), [80, 90, 100]);
+        assert_eq!(charges(&Property::Bytes(vec![80])), [80]);
+        assert_eq!(charges(&Property::U32(75)), [75]);
+        assert_eq!(charges(&Property::Signed(75)), [75]);
+        assert_eq!(charges(&Property::String("80%".into())), [80]);
+        assert_eq!(charges(&Property::String("no charge said".into())), Vec::<u32>::new());
+        assert_eq!(charges(&Property::Strings(vec!["Left: 80%".into(), "Right 75%".into()])), [80, 75]);
+        assert_eq!(charges(&Property::Boolean(true)), Vec::<u32>::new());
+        // A battery the device itself does not know reads 0: it is no reading, and its name goes with it.
+        let names = vec!["Left".to_owned(), "Right".to_owned(), "Case".to_owned()];
+        assert_eq!(batteries_of(&[80, 0, 100], Some(&names)).iter().map(|battery| (battery.name.clone(), battery.level)).collect::<Vec<_>>(), [(Some("Left".into()), 80), (Some("Case".into()), 100)]);
+        // Names that are not as many as charges name nothing.
+        assert_eq!(batteries_of(&[80, 75], Some(&names[..1])).iter().map(|battery| battery.name.clone()).collect::<Vec<_>>(), [None, None]);
+        assert!(batteries_of(&[0, 101], None).is_empty());
+    }
+
+    fn kept(key: usize, levels: &[u8], node: &str) -> Kept {
+        Kept { key, levels: levels.iter().map(|&level| u32::from(level)).collect(), names: None, node: node.into(), raw: String::new() }
+    }
+
+    #[test]
+    fn listens_to_the_fullest_key_that_says_a_charge() {
+        let mut nodes = Nodes::default();
+        assert!(nodes.charge().is_none());
+        nodes.kept = vec![kept(1, &[80], "hands-free"), kept(0, &[80, 90, 100], "own")];
+        assert_eq!(nodes.charge().map(|kept| (kept.key, kept.node.as_str())), Some((0, "own")), "the list that says the most");
+        // One charge each: the first key in the order of the keys, not the first read.
+        nodes.kept = vec![kept(3, &[80], "first"), kept(1, &[80], "hands-free")];
+        assert_eq!(nodes.charge().map(|kept| (kept.key, kept.node.as_str())), Some((1, "hands-free")));
+        // A key that is there and says nothing is passed over.
+        nodes.kept = vec![kept(0, &[0], "own"), kept(1, &[], "hands-free")];
+        assert!(nodes.charge().is_none());
+    }
+
+    #[test]
+    fn tells_a_connection_by_what_says_it() {
+        use crate::model::ConnectedBy::{Container, Nothing, Present, Sound};
+        // A pair of earbuds that is away: no sound, and nothing said of them as a whole.
+        assert_eq!(connection(Transport::Classic, None, 0, true, None), (Some(false), Nothing));
+        // Connected, with its sound endpoints: what a connection leaves.
+        assert_eq!(connection(Transport::Classic, None, 2, true, None), (Some(true), Sound));
+        // Where Windows says of the earbuds as a whole, that is heard before what they have.
+        assert_eq!(connection(Transport::Classic, Some(true), 0, true, None), (Some(true), Container));
+        assert_eq!(connection(Transport::Classic, Some(false), 0, true, None), (Some(false), Nothing));
+        // An LE device is connected while its node is there and is not a phantom.
+        assert_eq!(connection(Transport::Le, None, 0, true, None), (Some(true), Present));
+        assert_eq!(connection(Transport::Le, None, 0, true, Some(CM_PROB_PHANTOM)), (Some(false), Nothing));
+        assert_eq!(connection(Transport::Le, None, 0, false, None), (Some(false), Nothing));
+    }
+}

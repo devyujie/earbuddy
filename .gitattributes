@@ -1,0 +1,7 @@
+# 文本文件在仓库里和工作区里都用 LF 换行，不看各人的 git 设置。
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.exe binary
+*.zip binary

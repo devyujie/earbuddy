@@ -1,0 +1,261 @@
+import { effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
+import { Bluetooth, type Battery, type Desktop, type Device, type Snapshot } from "earbuddy-native";
+import type { TrayState } from "../lib/trayIcons";
+import { s } from "../lib/i18n";
+import { settings, type LevelSource, type Settings } from "./settings";
+
+type Role = "left" | "right" | "case" | "unnamed";
+
+/**
+ * The batteries of a device that are an earbud's: every one but the charging
+ * case's. What is left in the case is no use while the earbuds are out of
+ * it, and beside theirs it only hides which earbud is lower.
+ */
+export function earbuds(device: Device): Battery[] {
+  return device.batteries.filter((battery) => battery.role !== "case");
+}
+
+/** The lowest of a device's earbuds' charges; `null` when none is reported. */
+export function lowestOf(device: Device): number | null {
+  const levels = earbuds(device).map((battery) => battery.level);
+  return levels.length === 0 ? null : Math.min(...levels);
+}
+
+/** What a battery is called: the app's word for its part, else the device's own name. */
+export function roleLabel(role: Role, name: string | null | undefined): string {
+  if (role === "left") return s("left");
+  if (role === "right") return s("right");
+  return name ?? s("battery");
+}
+
+/** One battery as text: "左耳 80%". */
+export function batteryLabel(name: string | null | undefined, role: Role, level: number): string {
+  return `${roleLabel(role, name)} ${level}%`;
+}
+
+/** A device's charge as text: "左耳 80% · 右耳 75%". */
+export function batteryText(device: Device): string {
+  if (device.connected !== true) return s("disconnected");
+  const list = earbuds(device);
+  if (!device.reportsBattery || list.length === 0) return s("noBattery");
+  return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
+}
+
+/** A moment as "MM-DD HH:mm"; the word for never without one. */
+export function timeText(seconds: number | null | undefined): string {
+  if (seconds == null) return s("never");
+  const date = new Date(seconds * 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** The charge of `device` that `source` names; `null` when it reports none. */
+export function levelOf(device: Device, source: LevelSource): number | null {
+  const batteries = earbuds(device);
+  if (batteries.length === 0) return null;
+  const ofRole = (role: "left" | "right") => batteries.find((battery) => battery.role === role)?.level ?? batteries[0].level;
+  const levels = batteries.map((battery) => battery.level);
+  switch (source) {
+    case "left":
+      return ofRole("left");
+    case "right":
+      return ofRole("right");
+    case "average":
+      return Math.round(levels.reduce((sum, level) => sum + level, 0) / levels.length);
+    default:
+      return Math.min(...levels);
+  }
+}
+
+/** How a charge stands: enough, low, under the line, or not read. */
+export type LevelState = "ok" | "warn" | "bad" | "none";
+
+/**
+ * The two lines a charge is read against: red at `bad` and under, amber up
+ * to `warn`. With the warning off they are 15 and 30: colored still, and
+ * nothing is sent.
+ */
+export function lines(threshold: number): { bad: number; warn: number } {
+  return threshold > 0 ? { bad: threshold, warn: threshold + 10 } : { bad: 15, warn: 30 };
+}
+
+/** How a charge stands against the lines. */
+export function stateOf(level: number | null, threshold: number): LevelState {
+  if (level === null) return "none";
+  const { bad, warn } = lines(threshold);
+  return level <= bad ? "bad" : level <= warn ? "warn" : "ok";
+}
+
+/**
+ * A device's connection in a color and a word; the word says what the color
+ * only suggests. `short` picks the words that fit the sidebar's width.
+ */
+export function linkOf(device: Device | null, threshold: number, short = false): { tone: LevelState; text: string } {
+  if (device === null) return { tone: "none", text: s("noLink") };
+  if (device.connected !== true) return { tone: "none", text: s("disconnected") };
+  const batteries = earbuds(device);
+  if (batteries.length === 0) return { tone: "warn", text: short ? s("waitingShort") : s("waitingCharge") };
+  const states = batteries.map((battery) => stateOf(battery.level, threshold));
+  if (states.includes("bad")) return { tone: "bad", text: short ? s("belowLine") : s("linkBad") };
+  if (states.includes("warn")) return { tone: "warn", text: short ? s("lowShort") : s("linkWarn") };
+  return { tone: "ok", text: s("connected") };
+}
+
+/** A moment as "HH:mm". */
+export function clockText(seconds: number | null | undefined): string {
+  if (seconds == null) return "--:--";
+  const date = new Date(seconds * 1000);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** What the tray shows, decided from the devices and the settings. */
+export interface TrayStatus {
+  state: TrayState;
+  level: number | null;
+  device: Device | null;
+  /** What the pointer resting on the icon reads after the app's name; empty while nothing is read. */
+  tooltip: string;
+}
+
+/** Shown before the first reading arrives: no device missing, and nothing claimed. */
+const WAITING: TrayStatus = { state: "waiting", level: null, device: null, tooltip: "" };
+
+/** `read` is false until Rust has read the devices once. */
+export function trayStatus(devices: Device[], config: Settings, read = true): TrayStatus {
+  if (!read) return WAITING;
+  const pinned = config.pinnedDevice ? devices.find((device) => device.id === config.pinnedDevice) : undefined;
+  const connected = devices.filter((device) => device.connected === true);
+  // The device the user chose, else what is connected and says its charge,
+  // else what is connected, else the first there is.
+  const device = pinned ?? connected.find((item) => lowestOf(item) !== null) ?? connected[0] ?? devices[0] ?? null;
+  if (!device) return { state: "none", level: null, device: null, tooltip: s("noDevices") };
+  if (device.connected !== true) return { state: "away", level: null, device, tooltip: `${device.name} · ${s("disconnected")}` };
+  const level = levelOf(device, config.source);
+  if (level === null) return { state: "unknown", level: null, device, tooltip: `${device.name} · ${s("noBattery")}` };
+  return { state: "level", level, device, tooltip: `${device.name} · ${batteryText(device)}` };
+}
+
+/** The icon's color on the taskbar: the taskbar's own text, or red when the charge warns. */
+export function trayColor(status: TrayStatus, config: Settings, light: boolean): string {
+  if (status.state === "level" && status.level !== null && config.lowThreshold > 0 && status.level <= config.lowThreshold) return light ? "#d92b2b" : "#ff6b6b";
+  return light ? "#1b1d22" : "#f4f5f7";
+}
+
+/** Everything the app shows, derived from the readings: empty until Rust's first reading arrives. */
+export interface Monitor {
+  /** What Windows reports; it reads again when the devices change. */
+  snapshot: Accessor<Snapshot>;
+  /** The devices the user wants shown, audio first. */
+  devices: Accessor<Device[]>;
+  /** What the tray shows. */
+  tray: Accessor<TrayStatus>;
+  /** Whether the taskbar is light, as Windows has it now. */
+  taskbarLight: Accessor<boolean>;
+}
+
+/** What Rust read, once it answered: its readings, shared by all that shows them. */
+let read: { snapshot: Accessor<Snapshot>; desktop: Accessor<Desktop> } | null = null;
+/** Counts the moment Rust answered, for what was made before it to read it from then on. */
+const linked = signal(0);
+
+/** Shown before the first reading: no devices, and nothing the matter. */
+const NOTHING_YET: Snapshot = { devices: [], bluetoothAvailable: true, scannedAt: null, scanMs: null };
+
+const snapshot: Accessor<Snapshot> = () => {
+  linked();
+  return read ? read.snapshot() : NOTHING_YET;
+};
+
+// Plain functions, not memos: each is read in the reactive expression that
+// needs it, which tracks the readings it touched, and a handful of devices
+// takes nothing to filter.
+const devices: Accessor<Device[]> = () => {
+  const list = snapshot().devices;
+  return settings().audioOnly ? list.filter((device) => device.isAudio) : list;
+};
+
+/** The app's monitor, started by the app root. */
+export const monitor: Monitor = {
+  snapshot,
+  devices,
+  tray: () => trayStatus(devices(), settings(), read !== null),
+  taskbarLight: () => {
+    linked();
+    return read ? read.desktop().taskbarLight : false;
+  },
+};
+
+let started = false;
+
+/**
+ * Starts reading the devices and keeps the readings coming. Call it once,
+ * while the app renders; the accessors of `monitor` fill in when Rust has
+ * read the devices the first time.
+ */
+export function startMonitor(): void {
+  // Rust reads at the interval the user chose, and again when they change it.
+  effect(() => Bluetooth.setInterval(settings().intervalSeconds));
+  if (started) return;
+  started = true;
+  void (async () => {
+    try {
+      const devicesRead = await Bluetooth.devices();
+      const desktop = await Bluetooth.desktop();
+      read = { snapshot: devicesRead, desktop };
+      linked.update((count) => count + 1);
+    } catch (error) {
+      console.error("monitor:", error);
+    }
+  })();
+}
+
+/** Whether Windows lets the app show notifications, as far as it has said. */
+export const notifyPermission = signal<NotificationPermission>("default");
+
+/** Asks Windows whether it lets the app notify, without prompting. */
+export async function checkNotifyPermission(): Promise<void> {
+  try {
+    notifyPermission.set(await Notifications.permission());
+  } catch {
+    notifyPermission.set("unavailable");
+  }
+}
+
+/** Asks the user to let the app notify (from a press, which the system wants). */
+export async function requestNotifyPermission(): Promise<void> {
+  try {
+    notifyPermission.set(await Notifications.requestPermission());
+  } catch {
+    notifyPermission.set("unavailable");
+  }
+}
+
+/** Posts a Windows notification when a device's charge has fallen to the
+ * threshold or under, once until it charges past it or goes away. */
+export function watchLowBattery(): void {
+  const warned = new Set<string>();
+  effect(() => {
+    const config = settings();
+    if (!config.lowNotify || config.lowThreshold <= 0) return;
+    for (const device of monitor.devices()) {
+      const lowest = lowestOf(device);
+      const low = device.connected === true && lowest !== null && lowest <= config.lowThreshold;
+      if (!low) {
+        warned.delete(device.id);
+        continue;
+      }
+      if (warned.has(device.id)) continue;
+      warned.add(device.id);
+      void postLowBattery(device);
+    }
+  });
+}
+
+async function postLowBattery(device: Device): Promise<void> {
+  if (notifyPermission() !== "granted") return;
+  try {
+    await Notifications.show({ id: `low-${device.id}`, title: `${s("appName")} · ${s("lowBattery")}`, body: batteryText(device) });
+  } catch (error) {
+    console.warn("notification:", error);
+  }
+}

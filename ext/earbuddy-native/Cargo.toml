@@ -1,0 +1,11 @@
+[package]
+name = "earbuddy-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = { version = "0.8.1", features = ["svg"] }
+png = "0.18"

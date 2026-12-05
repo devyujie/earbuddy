@@ -1,0 +1,58 @@
+# A tag `v<version>` (v1.1.0 for nsh.json's "version") builds the installer,
+# tests first, and publishes a GitHub Release with:
+#   EarBuddy-Setup-<version>.exe        the installer (Inno Setup)
+#   EarBuddy-<version>-win-portable.zip the same app without an installer
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install nsh
+        run: irm https://nsh.dev/install.ps1 | iex
+        shell: pwsh
+
+      # The runner's image has Inno Setup 6; installed only where it is missing.
+      - name: Inno Setup 6
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+        shell: pwsh
+
+      - name: The tag names the app's version
+        run: |
+          $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "The tag ${{ github.ref_name }} is not v$version, the version in nsh.json" }
+          "version=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+        shell: pwsh
+
+      - name: Tests pass
+        run: nsh test
+
+      - name: The installer
+        run: ./scripts/build-installer.ps1 -Out dist
+        shell: pwsh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EarBuddy-${{ env.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: The Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: EarBuddy ${{ env.version }}
+          files: dist/*
+          generate_release_notes: true
