@@ -21,7 +21,11 @@ jobs:
     runs-on: windows-latest
     # nsh compiles its own desktop runtime from source, beside the app's crate:
     # a run with nothing cached yet takes about 40 minutes.
-    timeout-minutes: 75
+    timeout-minutes: 90
+    env:
+      # The nsh the app is developed with, the one the README names. A newer one is taken on on purpose:
+      # change it here and in the README together, after everything passes locally with it.
+      NSH_VERSION: v0.8.1
     steps:
       - uses: actions/checkout@v7
 
@@ -29,8 +33,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       # What was compiled is kept for the runs that follow, and is rebuilt only where the Rust changed.
+      # A stored cache is never overwritten, so the prefix is raised by hand when a new one should be stored in full.
       - uses: Swatinem/rust-cache@v2
         with:
+          prefix-key: v1-rust
           workspaces: ext/earbuddy-native -> target
           # A run that fails keeps what it compiled: the next one spends its time on what failed.
           cache-on-failure: true

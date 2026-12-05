@@ -43,7 +43,7 @@ Chinese on the first row, English on the second; the first three light, the last
 
 ### Requirements
 
-- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `irm https://nsh.dev/install.ps1 | iex`, then open a new terminal.
+- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal. CI installs the same one.
 - Stable Rust with the MSVC host.
 - Visual Studio 2022 Build Tools with "Desktop development with C++".
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php), to build the installer.

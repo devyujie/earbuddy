@@ -43,7 +43,7 @@
 
 ### 环境
 
-- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。
+- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。CI 装的也是这一版。
 - Rust 稳定版，MSVC 宿主。
 - Visual Studio 2022 生成工具，勾选“使用 C++ 的桌面开发”。
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php)，生成安装包时需要。
