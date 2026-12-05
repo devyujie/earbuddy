@@ -6,8 +6,9 @@
   const REPO = "https://github.com/devyujie/earbuddy";
   const VERSION = "1.1.0";
   // 五档模拟数据。真应用里这些都来自 Windows 记下的设备属性。parts 是一块块电量，充电盒的只有设备上报了才有。
-  const NODE = "BTHENUM\\DEV_A1B2C3D4E5F6\\7&3025E752&0&BLUETOOTHDEVICE_A1B2C3D4E5F6";
-  const AIRPLUS = { name: "AirPlus Pro", address: "A1:B2:C3:D4:E5:F6", kept: "免提通话记录里", told: "它的声音设备正在使用", node: NODE };
+  // 地址和设备节点都是编的占位值，不是哪一台真机。
+  const NODE = "BTHENUM\\DEV_AABBCCDDEEFF\\7&1A2B3C4D&0&BLUETOOTHDEVICE_AABBCCDDEEFF";
+  const AIRPLUS = { name: "AirPlus Pro", address: "AA:BB:CC:DD:EE:FF", kept: "免提通话记录里", told: "它的声音设备正在使用", node: NODE };
   const SONY = { name: "Sony WF-1000XM5", address: "10:2B:C9:3E:7A:51", kept: "设备自己的节点里", told: "Windows 说它作为整体已连接", node: "BTHLEDEVICE\\DEV_102BC93E7A51\\7&1A2B3C4D&0" };
   const SAMPLES = {
     normal: { ...AIRPLUS, parts: [["左耳", 62], ["右耳", 58], ["充电盒", 74]] },
@@ -16,7 +17,7 @@
     silent: { ...AIRPLUS, parts: [] },
     empty: null,
   };
-  const OTHER = { name: "iKF-R1", address: "6A:7B:8C:9D:0E:1F", last: "12月3日 21:14" };
+  const OTHER = { name: "iKF-R1", address: "11:22:33:44:55:66", last: "12月3日 21:14" };
   const DEFAULTS = { tray: "percent", source: "lowest", lang: "system", device: "auto", interval: 5, threshold: 20, notify: true, login: true, openAtStart: true, audioOnly: true, close: "hide" };
   const SET = { ...DEFAULTS };
   const SOURCE_NAME = { lowest: "最低的", left: "左耳", right: "右耳", case: "充电盒", average: "平均" };
@@ -131,9 +132,11 @@
   }
 
   // ============ 外框 ============
+  /** 一枚透镜的层：药丸、磨砂、着色、边缘的光、一道斜的高光。它排在文字的下面：磨的是它背后的画面，文字盖在玻璃上，是清楚的。 */
+  const LENS = () => `<span class="lens" aria-hidden="true"><span class="pill"></span><span class="frost"></span><span class="tint"></span><span class="edge"></span><span class="spec"></span></span>`;
   function shell(content) {
     const d = device();
-    const nav = NAV.map(([id, label, ico]) => `<button type="button" class="navitem${state.p === id ? " sel" : ""}" data-nav="${id}"${state.p === id ? ' aria-current="page"' : ""}>${icon(ico)}${lab(label)}</button>`).join("");
+    const nav = NAV.map(([id, label, ico]) => `<button type="button" class="opt navitem${state.p === id ? " sel" : ""}" data-nav="${id}"${state.p === id ? ' aria-current="page"' : ""}><span class="bend">${icon(ico)}${lab(label)}</span></button>`).join("");
     let detail;
     if (!d) detail = '<p class="empty">在 Windows 里配对耳机后，它会出现在这里。</p>';
     else if (!d.parts.length) detail = '<p class="sum">还没有读到电量。把耳机放回充电盒再取出，通常会读到。</p>';
@@ -144,7 +147,7 @@
       </header>
       <div class="body">
         <aside class="sidebar">
-          <nav class="nav" aria-label="页面"><span class="lens" data-flip="lens"></span>${nav}</nav>
+          <nav class="nav" aria-label="页面" data-lens="nav">${LENS()}${nav}</nav>
           <div class="device">
             <div class="top">${status(link())}<button type="button" class="btn icon" data-act="refresh" aria-label="立即读取" title="立即读取">${icon("refresh", 15)}</button></div>
             ${d ? `<p class="name">${d.name}</p>${detail}` : detail}
@@ -282,15 +285,24 @@
     const current = key === "theme" ? state.theme : SET[key];
     const buttons = options.map(([value, label, ico]) => {
       const on = String(current) === String(value);
-      return `<button type="button" class="${on ? "sel" : ""}" aria-pressed="${on}" data-val="${value}">${ico ? trayIcon(ico, 62) : ""}${lab(label)}</button>`;
+      return `<button type="button" class="opt seg-opt${on ? " sel" : ""}" aria-pressed="${on}" data-val="${value}"><span class="bend">${ico ? trayIcon(ico, 62) : ""}${lab(label)}</span></button>`;
     }).join("");
-    return `<div class="seg" data-key="${key}" data-flip="seg:${key}" role="group" aria-label="${SEG_LABEL[key] || key}"><span class="thumb"></span>${buttons}</div>`;
+    return `<div class="seg" data-key="${key}" data-lens="seg:${key}" role="group" aria-label="${SEG_LABEL[key] || key}">${LENS()}${buttons}</div>`;
   }
-  const sw = (key, label) => `<button type="button" class="switch" role="switch" aria-checked="${SET[key]}" aria-label="${label}" data-toggle="${key}"></button>`;
+  /** 开关：一层轨道，一颗钮。钮有两层：实白的，和途中才显出来的透明玻璃。 */
+  const sw = (key, label) => `<button type="button" class="switch" role="switch" aria-checked="${SET[key]}" aria-label="${label}" data-toggle="${key}"><span class="track"></span><span class="knob"><span class="solid"></span><span class="live"></span></span></button>`;
+  const DEVICES = [["auto", "自动（连着的那台）"], ["AirPlus Pro", "AirPlus Pro"], ["iKF-R1", "iKF-R1"]];
+  /** 下拉：一枚清玻璃的按钮和它的列表。列表从按钮里鼓出来，两者之间先拉出一段细颈（留 12 像素给它）。 */
+  function pick() {
+    const chosen = DEVICES.find(([value]) => value === SET.device) || DEVICES[0];
+    return `<div class="select">
+          <button type="button" class="btn" aria-haspopup="listbox" aria-expanded="false" aria-label="跟随的设备：${chosen[1]}"><span class="value">${chosen[1]}</span>${icon("chevron", 16).replace('class="i"', 'class="i chev"')}</button>
+          <div class="pop"><span class="neck"></span><div class="list"><ul role="listbox" aria-label="跟随的设备">${DEVICES.map(([value, label], i) => `<li role="option" aria-selected="${value === chosen[0]}" data-pick="${value}" style="--i:${i}">${label}</li>`).join("")}</ul></div></div>
+        </div>`;
+  }
   function settings() {
     const cols = samples();
     const cell = (dark, col) => `<span class="head"><span class="strip ${dark ? "dark" : "light"}">${trayIcon(SET.tray, col.level, col.kind)}</span></span>`;
-    const devices_ = [["auto", "自动（当前连着的那台）"], ["AirPlus Pro", "AirPlus Pro"], ["iKF-R1", "iKF-R1"]].map(([value, label]) => `<option value="${value}"${SET.device === value ? " selected" : ""}>${label}</option>`).join("");
     return `<h1>设置</h1>
       <p class="lede">改动立即生效并保存。</p>
       <div class="section"><h2>托盘图标</h2><div class="rows">
@@ -299,7 +311,7 @@
         <div class="row"><div class="text"><b>样式</b></div><div class="control">${seg("tray", [["percent", "百分比", "percent"], ["bar", "电量条", "bar"], ["signal", "信号塔", "signal"]])}</div></div>
         <div class="row"><div class="text"><b>显示哪块电量</b></div><div class="control">${seg("source", [["lowest", "最低的"], ["left", "左耳"], ["right", "右耳"], ["case", "充电盒"], ["average", "平均"]])}</div></div>
         <div class="row"><div class="text"><b>跟随的设备</b><span>选“自动”时，是当前连着、会上报电量的那一台。</span></div>
-          <div class="control"><div class="select"><select aria-label="跟随的设备" data-set="device">${devices_}</select>${icon("chevron")}</div></div></div>
+          <div class="control">${pick()}</div></div></div>
       </div></div>
       <div class="section"><h2>读取</h2><div class="rows">
         <div class="row"><div class="text"><b>多久读一次</b><span>读的是 Windows 自己记下的电量，不会唤醒耳机。</span></div><div class="control">${seg("interval", [[2, "2 秒"], [5, "5 秒"], [10, "10 秒"], [30, "30 秒"], [60, "1 分钟"], [120, "2 分钟"]])}</div></div>
@@ -312,7 +324,7 @@
       <div class="section"><h2>语言与外观</h2><div class="rows">
         <div class="row"><div class="text"><b>界面语言</b><span>界面上的文字用哪种语言。跟随系统时，Windows 换语言，这里也跟着换。</span></div><div class="control">${seg("lang", [["system", "跟随系统"], ["zh", "简体中文"], ["en", "English"]])}</div></div>
         <div class="row"><div class="text"><b>外观</b><span>界面的深浅。跟随系统时，Windows 换外观，这里也跟着换。</span></div><div class="control">${seg("theme", [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}</div></div>
-        <div class="row"><div class="text"><b>界面动效</b><span>换页和选项滑动时的短过渡；关闭后完全静止。</span></div><div class="control"><button type="button" class="switch" role="switch" aria-checked="${state.motion}" aria-label="界面动效" data-toggle="motion"></button></div></div>
+        <div class="row"><div class="text"><b>界面动效</b><span>换页、透镜、按钮和下拉的弹簧过渡；关闭后完全静止。</span></div><div class="control">${sw("motion", "界面动效").replace(`aria-checked="${SET.motion}"`, `aria-checked="${state.motion}"`)}</div></div>
       </div></div>
       <div class="section"><h2>窗口</h2><div class="rows">
         <div class="row"><div class="text"><b>关闭按钮</b><span>选“关闭主界面”时，点 × 只收起窗口，EarBuddy 继续在托盘里工作；选“退出”则结束程序。</span></div><div class="control">${seg("close", [["hide", "关闭主界面"], ["quit", "退出"]])}</div></div>
@@ -346,27 +358,358 @@
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
-  // ============ 渲染和动效 ============
-  /** 把会移动的两样东西（侧栏的透镜、分段控件的拇指）放到选中的那一项上；有旧位置时用一条弹簧滑过去。 */
-  function place(animate) {
-    const move = animate && state.motion;
-    win.querySelectorAll(".seg").forEach((piece) => {
-      const thumb = piece.querySelector(".thumb");
-      const chosen = piece.querySelector('[aria-pressed="true"]');
-      if (!thumb || !chosen) return;
-      const old = before.get(piece.dataset.flip);
-      thumb.style.width = chosen.offsetWidth + "px";
-      thumb.style.transform = `translateX(${chosen.offsetLeft}px)`;
-      if (move && old) thumb.animate([{ transform: old.t, width: old.w + "px" }, { transform: thumb.style.transform, width: thumb.style.width }], { duration: 520, easing: SPRING });
-    });
-    const lens = win.querySelector(".lens");
-    const current = win.querySelector('.nav [aria-current="page"]');
-    if (!lens || !current) return;
-    const old = before.get("lens");
-    lens.style.height = current.offsetHeight + "px";
-    lens.style.transform = `translate(${current.offsetLeft}px, ${current.offsetTop}px)`;
-    if (move && old) lens.animate([{ transform: old.t, height: old.h + "px" }, { transform: lens.style.transform, height: lens.style.height }], { duration: 520, easing: SPRING });
+  // ============ 弹簧：只在有东西在动的时候跑 ============
+  // 一条弹簧由两个数定下来：响应时间（秒）是它一整个自由的周期，阻尼比决定它荡不荡——1 刚好不荡，0.42 会冲过头两成多。
+  // CSS 里的 linear() 缓动（--ease-*）就是这几条弹簧的采样。
+  function spring(response, zeta) {
+    const w0 = (2 * Math.PI) / response;
+    return { k: w0 * w0, c: 2 * zeta * w0 };
   }
+  const TRAVEL = spring(0.42, 0.72); // 透镜从一项荡到另一项
+  const JELLY = spring(0.5, 0.5); // 透镜大小的回弹
+  const FADE = spring(0.28, 1); // 药丸和玻璃之间的切换
+  const KNOB = spring(0.45, 0.62); // 开关的钮
+  /** 一条弹簧走一步：value 追着 target，speed 是它此刻的速度。 */
+  function run(part, value, speed, target, dt) {
+    const push = -part.k * (value - target) - part.c * speed;
+    return [value + (speed + push * dt) * dt, speed + push * dt];
+  }
+  const movers = new Set();
+  let frame = 0;
+  let last = 0;
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0;
+    const dt = Math.min(0.032, last ? (now - last) / 1000 : 0.016);
+    last = now;
+    for (const mover of [...movers]) if (!mover(dt)) movers.delete(mover);
+    if (movers.size) frame = requestAnimationFrame(tick);
+    else last = 0;
+  }
+  /** 玻璃在动：材质是液态玻璃，动效开着。否则一切直接到位。 */
+  const springing = () => state.motion && state.glass;
+
+  // ============ 会走的透镜：侧栏选中的行、分段控件选中的段 ============
+  const lenses = new Map();
+  let held = null;
+  let lensHandled = false;
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+  function drawLens(at) {
+    at.lens.style.width = at.w + "px";
+    at.lens.style.height = at.h + "px";
+    at.lens.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.sx}, ${at.sy})`;
+    at.lens.style.setProperty("--live", at.live.toFixed(3));
+    // 透镜盖住的那一行，文字以透镜的中心放大一成，颜色读成选中的那一种：盖住多少变多少，透镜落回药丸时文字回到原样。
+    const cx = at.x + at.w / 2;
+    const cy = at.y + at.h / 2;
+    for (const row of at.items) {
+      // 盖住多少，只按透镜走的那条轴算：竖着走的透镜（侧栏）横着盖满整行，横着走的（分段控件）竖着盖满整段。
+      const [from, span, lens, reach] = at.sideways ? [row.x, row.w, at.x, at.w] : [row.y, row.h, at.y, at.h];
+      const cover = clamp((Math.min(from + span, lens + reach) - Math.max(from, lens)) / span, 0, 1);
+      const pull = cover * at.live;
+      row.item.style.setProperty("--bx", ((row.x + row.w / 2 - cx) * 0.1 * pull).toFixed(2) + "px");
+      row.item.style.setProperty("--by", ((row.y + row.h / 2 - cy) * 0.1 * pull).toFixed(2) + "px");
+      row.item.style.setProperty("--bs", (1 + 0.1 * pull).toFixed(4));
+      row.item.style.setProperty("--bc", cover.toFixed(3));
+    }
+  }
+  function stepLens(at, dt) {
+    // 动效或材质在中途被关掉：直接到位。
+    if (!springing()) {
+      [at.x, at.y, at.w, at.h] = [at.tx, at.ty, at.tw, at.th];
+      at.live = 0;
+      at.sx = at.sy = 1;
+      at.held = false;
+      at.box.classList.remove("moving");
+      drawLens(at);
+      return false;
+    }
+    [at.x, at.vx] = run(TRAVEL, at.x, at.vx, at.tx, dt);
+    [at.y, at.vy] = run(TRAVEL, at.y, at.vy, at.ty, dt);
+    [at.w, at.vw] = run(TRAVEL, at.w, at.vw, at.tw, dt);
+    [at.h, at.vh] = run(TRAVEL, at.h, at.vh, at.th, dt);
+    [at.sx, at.vsx] = run(JELLY, at.sx, at.vsx, at.held ? 1.05 : 1, dt);
+    [at.sy, at.vsy] = run(JELLY, at.sy, at.vsy, at.held ? 1.12 : 1, dt);
+    // 到位了就不再是“走着”：玻璃淡去，药丸回来，透镜回到文字的下面。
+    const still = !at.held && [at.x - at.tx, at.y - at.ty, at.w - at.tw, at.h - at.th].every((gap) => Math.abs(gap) < 0.35) && [at.vx, at.vy, at.vw, at.vh].every((speed) => Math.abs(speed) < 24);
+    [at.live, at.vlive] = run(FADE, at.live, at.vlive, !still ? 1 : 0, dt);
+    if (still && at.live < 0.03) at.box.classList.remove("moving");
+    drawLens(at);
+    if (!(still && at.live < 0.004 && Math.abs(at.sx - 1) < 0.004 && Math.abs(at.sy - 1) < 0.004)) return true;
+    // 停下前把最后一点点误差抹平：药丸正好落在那一项上，文字不发虚。
+    [at.x, at.y, at.w, at.h] = [at.tx, at.ty, at.tw, at.th];
+    at.live = 0;
+    at.sx = at.sy = 1;
+    at.box.classList.remove("moving");
+    drawLens(at);
+    return false;
+  }
+  /** 按住时透镜追着指针：横向的分段控件沿轨道走，竖向的侧栏沿列表走，都不出界。`w`、`h` 是按下的那一项的大小。 */
+  function aimLens(at, px, py) {
+    at.tw = at.press.w;
+    at.th = at.press.h;
+    if (at.sideways) {
+      at.tx = clamp(px - at.tw / 2, 0, at.box.clientWidth - at.tw);
+      at.ty = 2;
+    } else {
+      at.tx = 0;
+      at.ty = clamp(py - at.th / 2, 0, at.box.clientHeight - at.th);
+    }
+  }
+  /** 让透镜停到 `item` 那一项上。 */
+  function restLens(at, item) {
+    at.tw = item.offsetWidth;
+    at.th = item.offsetHeight;
+    at.tx = item.offsetLeft;
+    at.ty = item.offsetTop;
+  }
+  /** 重画之后把每枚透镜接上：从上一枚的位置接着荡，或者直接放好。 */
+  function mountLenses(animate) {
+    // 上一枚的弹簧不再走：它的层已经不在了。
+    for (const old of lenses.values()) movers.delete(old.step);
+    lenses.clear();
+    held = null;
+    win.querySelectorAll("[data-lens]").forEach((box) => {
+      const chosen = box.querySelector(":scope > button.opt.sel");
+      const lens = box.querySelector(":scope > .lens");
+      if (!chosen || !lens) return;
+      const items = [...box.querySelectorAll(":scope > button.opt")].map((item) => ({ item, x: item.offsetLeft, y: item.offsetTop, w: item.offsetWidth, h: item.offsetHeight }));
+      const at = { box, lens, x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0, sx: 1, sy: 1, vsx: 0, vsy: 0, live: 0, vlive: 0, held: false, press: null,
+        sideways: items[1] ? items[1].y === items[0].y : true, // 各项排在同一行上（分段控件）才横着走；侧栏是竖着的一列
+        items };
+      at.step = (dt) => stepLens(at, dt);
+      restLens(at, chosen);
+      const saved = animate && springing() ? before.get(box.dataset.lens) : null;
+      const movedAway = saved && [saved.x - at.tx, saved.y - at.ty, saved.w - at.tw, saved.h - at.th].some((gap) => Math.abs(gap) > 1);
+      if (movedAway) {
+        // 从上一项动身：药丸隐去，玻璃先顺着走的方向胀一下（14%）、横着收一点（6%），再荡过去。
+        [at.x, at.y, at.w, at.h] = [saved.x, saved.y, saved.w, saved.h];
+        [at.sx, at.sy] = at.sideways ? [1.14, 0.94] : [0.94, 1.14];
+        box.classList.add("moving");
+        movers.add(at.step);
+      } else [at.x, at.y, at.w, at.h] = [at.tx, at.ty, at.tw, at.th];
+      lenses.set(box.dataset.lens, at);
+      drawLens(at);
+    });
+    wake();
+  }
+  /** 选中一项：侧栏换页，分段控件改设置。两者都会重画，透镜从记下的位置接着荡。 */
+  function choose(button) {
+    if (button.dataset.nav) {
+      state.p = button.dataset.nav;
+      render();
+    } else if (button.dataset.val !== undefined) {
+      const key = button.closest(".seg").dataset.key;
+      const raw = button.dataset.val;
+      if (key === "theme") state.theme = raw;
+      else SET[key] = /^\d+$/.test(raw) ? Number(raw) : raw;
+      render();
+    }
+  }
+  document.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Element)) return;
+    lensHandled = false;
+    const button = event.target.closest("[data-lens] > button.opt");
+    if (button && springing()) {
+      const box = button.closest("[data-lens]");
+      const at = lenses.get(box.dataset.lens);
+      if (!at) return;
+      at.held = true;
+      at.press = { w: button.offsetWidth, h: button.offsetHeight };
+      const rect = box.getBoundingClientRect();
+      aimLens(at, event.clientX - rect.left, event.clientY - rect.top);
+      box.classList.add("moving");
+      held = { at, button, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+      box.setPointerCapture(event.pointerId);
+      movers.add(at.step);
+      wake();
+      return;
+    }
+    const piece = event.target.closest(".switch[data-toggle]");
+    if (piece && knobs.has(piece)) {
+      drag = { piece, pointer: event.pointerId, x: event.clientX, from: knobs.get(piece).x, moved: false };
+      piece.setPointerCapture(event.pointerId);
+      return;
+    }
+    const btn = event.target.closest(".btn:not(.filled)");
+    if (btn) {
+      pull = { btn, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+      btn.setPointerCapture(event.pointerId);
+      btn.classList.remove("gel");
+    }
+  });
+  let drag = null;
+  let pull = null;
+  document.addEventListener("pointermove", (event) => {
+    if (held && event.pointerId === held.pointer) {
+      const rect = held.at.box.getBoundingClientRect();
+      aimLens(held.at, event.clientX - rect.left, event.clientY - rect.top);
+      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 4) held.moved = true;
+      wake();
+    }
+    if (drag && event.pointerId === drag.pointer) {
+      const at = knobs.get(drag.piece);
+      at.x = clamp(drag.from + event.clientX - drag.x, 0, KNOB_TRAVEL);
+      if (Math.abs(event.clientX - drag.x) > 5) drag.moved = true;
+      drawKnob(at);
+    }
+    if (pull && event.pointerId === pull.pointer) {
+      const dx = event.clientX - pull.x;
+      const dy = event.clientY - pull.y;
+      const reach = Math.min(28, Math.hypot(dx, dy)); // 橡皮筋：最多只当拖了 28 像素
+      if (reach < 4) return;
+      const stretch = reach / 28;
+      const style = pull.btn.style;
+      pull.btn.classList.add("pull");
+      const share = reach / (Math.hypot(dx, dy) || 1); // 顺着拉的方向只跟出去三分之一
+      style.setProperty("--tx", (dx * 0.32 * share).toFixed(1) + "px");
+      style.setProperty("--ty", (dy * 0.32 * share).toFixed(1) + "px");
+      style.setProperty("--ra", (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1) + "deg");
+      style.setProperty("--sx", (1 + 0.24 * stretch).toFixed(3));
+      style.setProperty("--sy", (1 - 0.15 * stretch).toFixed(3));
+      style.setProperty("--s", "1");
+      pull.stretched = true;
+    }
+  });
+  /** 松开按钮：去掉拉扯，让它像胶一样荡回来。 */
+  function letGo() {
+    const btn = pull.btn;
+    const style = btn.style;
+    btn.classList.remove("pull");
+    if (pull.stretched) {
+      ["--tx", "--ty", "--ra"].forEach((name) => style.setProperty(name, name === "--ra" ? "0deg" : "0px"));
+      style.setProperty("--sx", "1");
+      style.setProperty("--sy", "1");
+      btn.classList.add("gel");
+      btn.addEventListener("transitionend", () => btn.classList.remove("gel"), { once: true });
+    }
+    style.removeProperty("--s");
+    pull = null;
+  }
+  function pointerEnd(event) {
+    if (held && event.pointerId === held.pointer) {
+      const at = held.at;
+      at.held = false;
+      at.press = null;
+      // 松手的地方是哪一项，透镜就落到哪一项，那就是选中的；落在外面，它回到原来选中的那一项。
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      const item = under instanceof Element ? under.closest("[data-lens] > button.opt") : null;
+      const chosen = item && item.closest("[data-lens]") === at.box ? item : at.box.querySelector("button.opt.sel");
+      restLens(at, chosen);
+      movers.add(at.step);
+      wake();
+      if (item && item.closest("[data-lens]") === at.box) {
+        lensHandled = true;
+        choose(item);
+      }
+      held = null;
+    }
+    if (drag && event.pointerId === drag.pointer) {
+      const at = knobs.get(drag.piece);
+      const was = drag.piece.getAttribute("aria-checked") === "true";
+      setSwitch(drag.piece, drag.moved ? at.x > KNOB_TRAVEL / 2 : !was, true);
+      drag = null;
+    }
+    if (pull && event.pointerId === pull.pointer) letGo();
+  }
+  document.addEventListener("pointerup", pointerEnd);
+  document.addEventListener("pointercancel", pointerEnd);
+
+  // ============ 开关：钮在途中胀成透镜 ============
+  const KNOB_TRAVEL = 18;
+  const knobs = new Map();
+  function drawKnob(at) {
+    const p = clamp(at.x / KNOB_TRAVEL, 0, 1);
+    const mid = Math.pow(4 * p * (1 - p), 0.8); // 两头是 0，中间是 1
+    at.knob.style.setProperty("--kx", at.x.toFixed(2) + "px");
+    at.knob.style.setProperty("--ks", (1 + 0.55 * mid).toFixed(3));
+    at.knob.style.setProperty("--kl", mid.toFixed(3));
+  }
+  function stepKnob(at, dt) {
+    [at.x, at.vx] = run(KNOB, at.x, at.vx, at.tx, dt);
+    // 停下来之前把最后一点点误差抹平：停在端口上，文字不发虚。
+    const going = Math.abs(at.x - at.tx) > 0.05 || Math.abs(at.vx) > 3;
+    if (!going) at.x = at.tx;
+    drawKnob(at);
+    return going;
+  }
+  function setSwitch(piece, on, animate) {
+    const key = piece.dataset.toggle;
+    if (key === "motion") {
+      state.motion = on;
+      document.documentElement.dataset.motion = state.motion ? "on" : "off";
+      syncBar();
+    } else SET[key] = on;
+    piece.setAttribute("aria-checked", String(on));
+    const at = knobs.get(piece);
+    at.tx = on ? KNOB_TRAVEL : 0;
+    if (animate && springing()) {
+      movers.add(at.step);
+      wake();
+    } else {
+      at.x = at.tx;
+      at.vx = 0;
+      drawKnob(at);
+    }
+  }
+  function mountKnobs() {
+    knobs.clear();
+    drag = null;
+    win.querySelectorAll(".switch[data-toggle]").forEach((piece) => {
+      const at = { piece, knob: piece.querySelector(".knob"), x: 0, vx: 0, tx: 0 };
+      at.step = (dt) => stepKnob(at, dt);
+      at.tx = at.x = piece.getAttribute("aria-checked") === "true" ? KNOB_TRAVEL : 0;
+      knobs.set(piece, at);
+      drawKnob(at);
+    });
+  }
+
+  // ============ 下拉：列表从按钮里鼓出来 ============
+  let openBox = null;
+  function openSelect(box) {
+    box.classList.remove("closing");
+    box.classList.add("open");
+    box.querySelector(".btn").setAttribute("aria-expanded", "true");
+    openBox = box;
+  }
+  function closeSelect() {
+    if (!openBox) return;
+    const box = openBox;
+    openBox = null;
+    box.classList.remove("open");
+    box.querySelector(".btn").setAttribute("aria-expanded", "false");
+    if (springing()) box.querySelector(".list").addEventListener("animationend", () => box.classList.remove("closing"), { once: true });
+    else box.classList.remove("closing");
+    box.classList.add("closing");
+  }
+  function pickDevice(value) {
+    SET.device = value;
+    const box = win.querySelector(".select");
+    const label = DEVICES.find(([item]) => item === value)[1];
+    box.querySelector(".value").textContent = label;
+    box.querySelector(".btn").setAttribute("aria-label", "跟随的设备：" + label);
+    box.querySelectorAll("[data-pick]").forEach((item) => item.setAttribute("aria-selected", String(item.dataset.pick === value)));
+  }
+
+  // ============ 桌面壁纸：一张平涂的风景，隔着玻璃看会化开 ============
+  function wall(dark) {
+    const sky = dark ? ["#080c26", "#271d55", "#52306c"] : ["#8fb8ff", "#ffc7a8", "#ff9e86"];
+    const ridge = dark ? ["#35357a", "#23255c", "#11133a"] : ["#c08fd0", "#8a6fcf", "#4d4fa8"];
+    const glow = dark ? "#8f7bd8" : "#ffb469";
+    const dots = dark ? [[120, 90, 1.6], [210, 40, 1.1], [330, 150, 1.4], [470, 60, 1.1], [620, 180, 1.6], [760, 70, 1.2], [900, 40, 1.2], [1320, 90, 1.7], [1450, 200, 1.2], [1540, 50, 1.4], [40, 200, 1.4], [250, 260, 1.1], [1400, 330, 1.2], [1040, 130, 1.3]] : [];
+    const stars = dots.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("");
+    const far = "M0 590 C130 520 210 640 330 580 C430 530 480 470 580 560 C660 630 700 620 790 560 C880 500 930 480 1010 560 C1090 640 1150 640 1240 570 C1330 500 1400 560 1480 600 C1540 630 1580 610 1600 600 V1000 H0 Z";
+    const mid = "M0 710 C120 650 220 720 330 680 C440 640 520 600 620 670 C720 740 800 700 900 650 C1000 600 1080 640 1180 700 C1280 760 1380 700 1480 660 C1540 640 1580 660 1600 670 V1000 H0 Z";
+    const near = "M0 850 C140 790 260 860 400 820 C540 780 640 760 760 820 C880 880 1000 830 1120 800 C1240 770 1360 840 1480 830 C1540 825 1580 815 1600 810 V1000 H0 Z";
+    const moon = dark ? '<circle cx="1010" cy="540" r="40" fill="#f4f0e2"/>' : '<circle cx="1010" cy="540" r="78" fill="#fff3c9"/>';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="0.62" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="${glow}" stop-opacity="0.6"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#k)"/><circle cx="1010" cy="540" r="320" fill="url(#g)"/>${moon}<g fill="#ffffff" opacity="${dark ? 0.9 : 1}">${stars}</g><path d="${far}" fill="${ridge[0]}"/><path d="${mid}" fill="${ridge[1]}"/><path d="${near}" fill="${ridge[2]}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  // ============ 渲染 ============
   /** 换页：旧的一页留在原地淡出，新的一页淡入。两层都不带背景，纸面不会闪。 */
   function crossfade(ghost) {
     if (!ghost) return;
@@ -376,6 +719,11 @@
     const leaving = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in", fill: "forwards" });
     leaving.onfinish = () => ghost.remove();
     win.querySelector("#content").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: EASE_OUT });
+  }
+  /** 记下透镜现在在哪，重画后它们从那里接着荡。 */
+  function remember() {
+    before.clear();
+    lenses.forEach((at, id) => before.set(id, { x: at.x, y: at.y, w: at.w, h: at.h }));
   }
   function render(animate = true) {
     const root = document.documentElement;
@@ -388,9 +736,7 @@
       ghost.classList.add("ghost");
       ghost.style.top = -oldPane.scrollTop + "px";
     }
-    // 记下会移动的东西现在在哪。
-    before.clear();
-    win.querySelectorAll("[data-flip]").forEach((el) => before.set(el.dataset.flip, { t: el.style.transform, w: el.offsetWidth, h: el.offsetHeight }));
+    remember();
     shownPage = state.p;
     root.dataset.mode = mode();
     root.dataset.motion = state.motion ? "on" : "off";
@@ -399,10 +745,9 @@
     win.innerHTML = shell(PAGES[state.p]());
     win.querySelector(".page").scrollTop = stick;
     syncBar();
-    requestAnimationFrame(() => {
-      place(animate);
-      crossfade(ghost);
-    });
+    mountLenses(animate);
+    mountKnobs();
+    requestAnimationFrame(() => crossfade(ghost));
   }
 
   // ============ 看图用的那一排 ============
@@ -439,15 +784,22 @@
       if (el.classList.contains("icon")) el.querySelector("svg").animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 700, iterations: 2 });
       else el.textContent = "已读取";
       setTimeout(render, 1400);
-    } else if (act === "licences" || act === "licences-close") {
-      state.licences = act === "licences";
+    } else if (act === "licences") {
+      state.licences = true;
       render();
+    } else if (act === "licences-close") {
+      // 关得比开得快：面板缩一点、淡去，暗下去的页面跟着亮回来。
+      state.licences = false;
+      if (springing()) {
+        win.classList.add("closing");
+        setTimeout(render, 210);
+      } else render();
     }
   }
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.licences) {
-      state.licences = false;
-      render();
+    if (event.key === "Escape" && (state.licences || openBox)) {
+      if (state.licences) doAct({ dataset: { act: "licences-close" } });
+      else closeSelect();
     }
   });
 
@@ -455,6 +807,11 @@
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    // 透镜和开关由指针按下、松开那一套管；这里只接键盘触发的。
+    if (lensHandled && target.closest("[data-lens]")) {
+      lensHandled = false;
+      return;
+    }
     const barToggle = target.closest(".bar [data-bar]");
     if (barToggle) {
       const key = barToggle.dataset.bar;
@@ -462,37 +819,31 @@
       render();
       return;
     }
-    const nav = target.closest("[data-nav]");
-    if (nav) {
-      state.p = nav.dataset.nav;
-      render();
+    const option = target.closest(".pop [data-pick]");
+    if (option) {
+      pickDevice(option.dataset.pick);
+      closeSelect();
       return;
     }
-    const segButton = target.closest(".seg [data-val]");
-    if (segButton) {
-      const key = segButton.closest(".seg").dataset.key;
-      const raw = segButton.dataset.val;
-      if (key === "theme") state.theme = raw;
-      else SET[key] = /^\d+$/.test(raw) ? Number(raw) : raw;
-      render();
+    const trigger = target.closest(".select > .btn");
+    if (trigger) {
+      if (openBox) closeSelect();
+      else openSelect(trigger.closest(".select"));
       return;
     }
-    const toggle = target.closest("[data-toggle]");
+    if (openBox && !target.closest(".select")) closeSelect();
+    const toggle = target.closest(".switch[data-toggle]");
     if (toggle) {
-      const key = toggle.dataset.toggle;
-      if (key === "motion") state.motion = !state.motion;
-      else SET[key] = !SET[key];
-      render();
+      if (event.detail === 0) setSwitch(toggle, toggle.getAttribute("aria-checked") !== "true", true);
+      return;
+    }
+    // 材质是纯色或者动效关着时，透镜不经过指针那一套，选中还是走点击。
+    if (target.closest("[data-lens] > button.opt") && !springing()) {
+      choose(target.closest("[data-lens] > button.opt"));
       return;
     }
     const act = target.closest("[data-act]");
     if (act) doAct(act);
-  });
-  document.addEventListener("change", (event) => {
-    const pick = event.target instanceof Element ? event.target.closest("select[data-set]") : null;
-    if (!pick) return;
-    SET[pick.dataset.set] = pick.value;
-    render();
   });
 
   // ============ 启动：地址栏 ?p=home&s=normal&bar=0&glass=0&motion=0&theme=dark ============
@@ -503,10 +854,32 @@
   if (params.has("motion")) state.motion = params.get("motion") !== "0";
   if (["system", "light", "dark"].includes(params.get("theme"))) state.theme = params.get("theme");
   if (params.get("bar") === "0") bar.classList.add("off");
+  if (params.has("open")) state.openAtLoad = true;
   buildBar();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (state.theme === "system") render(false);
   });
   render(false);
-  document.fonts.ready.then(() => place(false));
+  document.fonts.ready.then(() => render(false));
+  // 看图用：?open=1 直接把下拉展开，?hold=seg:tray（或 nav）让一枚透镜停在玻璃的状态（两段之间、亮着），方便截图。等字体齐了再摆，免得随后的重画把它冲掉。
+  if (params.has("open")) setTimeout(() => openSelect(win.querySelector(".select")), 350);
+  if (params.get("hold")) {
+    document.fonts.ready.then(() => setTimeout(() => {
+      const box = win.querySelector(`[data-lens="${params.get("hold")}"]`);
+      if (!box) return;
+      const at = lenses.get(box.dataset.lens);
+      const items = [...box.querySelectorAll("button.opt")];
+      at.held = true;
+      at.press = { w: items[1].offsetWidth, h: items[1].offsetHeight };
+      at.tw = at.press.w;
+      at.th = at.press.h;
+      const far = items[items.length - 1];
+      at.tx = at.sideways ? (items[1].offsetLeft + far.offsetLeft) / 2 : items[1].offsetLeft;
+      at.ty = at.sideways ? 2 : (items[1].offsetTop + far.offsetTop) / 2;
+      at.live = 1;
+      box.classList.add("moving");
+      movers.add(at.step);
+      wake();
+    }, 350));
+  }
 })();

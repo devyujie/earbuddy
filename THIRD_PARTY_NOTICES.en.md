@@ -4,11 +4,11 @@ English · [中文](THIRD_PARTY_NOTICES.md)
 
 EarBuddy's own code is released under the MIT license; the full text is in [LICENSE](LICENSE). The repository also carries the third-party content below. Each keeps its own license and copyright and is not covered by EarBuddy's MIT license.
 
-## `.agents/skills/glisse`
+## `.agents/skills/liquid-glass-ui`
 
-- Source: the `skills/glisse` directory of [0kzh/glisse](https://github.com/0kzh/glisse), taken from the main branch on 2026-12-05, the files unchanged, with the upstream license file attached.
-- Use: the rules for the Liquid Glass material and its controls. The values of EarBuddy's window and controls follow it; see [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md).
-- License: MIT, Copyright (c) 2026 Kelvin Zhang. The full text is in [.agents/skills/glisse/LICENSE](.agents/skills/glisse/LICENSE).
+- Source: the nine control pages of [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)), fetched on 2026-12-06 and kept as they were, with the upstream license file attached.
+- Use: the Liquid Glass material, its controls and their values, which EarBuddy's window and controls follow. The values EarBuddy uses are in [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md).
+- License: MIT, Copyright (c) 2026 Bilal Abdullah Gürşen. The full text is in [.agents/skills/liquid-glass-ui/LICENSE](.agents/skills/liquid-glass-ui/LICENSE).
 
 ## The other ten skills under `.agents/skills/`
 
@@ -22,7 +22,7 @@ The full MIT license text that applies to the two above:
 ```text
 MIT License
 
-Copyright (c) 2026 Kelvin Zhang
+Copyright (c) 2026 Bilal Abdullah Gürşen
 Copyright (c) 2026 Emil Kowalski
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -4,11 +4,11 @@
 
 EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。仓库里还带着下面这些第三方内容，它们保留各自的许可证和版权，不在 EarBuddy 的 MIT 许可范围内。
 
-## `.agents/skills/glisse`
+## `.agents/skills/liquid-glass-ui`
 
-- 来源：[0kzh/glisse](https://github.com/0kzh/glisse) 的 `skills/glisse` 目录，取自 2026-12-05 的主分支，文件没有改动，另附上游的许可文件。
-- 用途：Liquid Glass 材质和控件的实现规则。EarBuddy 的窗体和控件取值照它来，见 [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md)。
-- 许可：MIT，Copyright (c) 2026 Kelvin Zhang。全文见 [.agents/skills/glisse/LICENSE](.agents/skills/glisse/LICENSE)。
+- 来源：[Liquid Glass UI](https://liquidglass.onemorethink.dev/docs)（[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)）的九个控件文档页，2026-12-06 抓取，原样保存，另附上游的许可文件。
+- 用途：Liquid Glass 材质和控件的做法与取值，EarBuddy 的窗体和控件照它来。用到的取值记在 [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md)。
+- 许可：MIT，Copyright (c) 2026 Bilal Abdullah Gürşen。全文见 [.agents/skills/liquid-glass-ui/LICENSE](.agents/skills/liquid-glass-ui/LICENSE)。
 
 ## `.agents/skills/` 下其余十个 skill
 
@@ -22,7 +22,7 @@ EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。�
 ```text
 MIT License
 
-Copyright (c) 2026 Kelvin Zhang
+Copyright (c) 2026 Bilal Abdullah Gürşen
 Copyright (c) 2026 Emil Kowalski
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

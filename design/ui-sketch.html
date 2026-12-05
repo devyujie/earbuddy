@@ -10,11 +10,12 @@
     ?p=home&s=normal&bar=0&glass=0&motion=0&theme=dark
   脚本在同目录的 ui-sketch.js。
 
-  设计依据（原文都保存在仓库的 docs/design 里）：
-  - 内容：Vercel 设计规范。单色打底，4 像素间距刻度，靠排版和间距分层。电量画成圆环，照 Windows 自己的蓝牙电量面板。
-  - 窗体和控件：苹果 Liquid Glass，按 Glisse 的做法和取值。一层薄薄的着色、不重的模糊、
-    边缘一圈光、半像素描边、一点投影。按钮是胶囊，分段控件的拇指是一枚透镜，侧栏本身是一块玻璃。
-  - 动效：只在说明一次变化时动。换页是新旧两页交叉淡入淡出，侧栏的透镜滑过去。
+  设计依据（原文都保存在仓库里）：
+  - 内容：Vercel 设计规范（docs/design/vercel-design.md）。单色打底，4 像素间距刻度，靠排版和间距分层。电量画成圆环，照 Windows 自己的蓝牙电量面板。
+  - 窗体和控件：Liquid Glass UI（liquidglass.onemorethink.dev）的做法和取值（.agents/skills/liquid-glass-ui/reference）。侧栏选中的行和分段控件选中的段是一枚会走的玻璃透镜，
+    停下时是一枚平的药丸；按钮是清玻璃，指针放上去鼓起来，按住能拉、松手荡回来；开关的钮途中胀成透镜；
+    下拉的列表从按钮里鼓出来；侧栏本身是一块玻璃。
+  - 动效：只在说明一次变化时动，全是弹簧，静止时什么都不画。换页是新旧两页交叉淡入淡出，透镜荡过去。
 
   颜色：界面本身是单色的。绿、黄、红只给状态（已连接、偏低、低于提醒线），每一种都配着文字，
   不靠颜色单独传达信息。
@@ -33,8 +34,8 @@
     --spring: cubic-bezier(0.34, 1.28, 0.64, 1);
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   }
-  /* 浅色外观。--lg-* 是 Glisse 的名字和取值；--lg-field-outline 从 0.06 提到 0.1，
-     因为内容是实底的白纸，玻璃按钮后面没有东西可折射，描边要清楚一点才找得到。 */
+  /* 浅色外观。--lg-* 是窗体和侧栏的玻璃；控件的玻璃是下面那组。
+     EarBuddy 的内容区是实底的纸，玻璃后面没有东西可折射，所以清玻璃按钮的描边比参考里略清楚一点。 */
   :root, :root[data-mode="light"] {
     color-scheme: light;
     --bg: #ffffff; --bg-2: #fafafa; --ink: #171717; --ink-2: #4d4d4d; --ink-3: #a1a1a1;
@@ -45,22 +46,32 @@
     --none-mark: #a1a1a1; --none-text: #4d4d4d;
     --ok-fill: #34c759;
     --fill: #171717; --fill-ink: #ffffff; --fill-edge: rgb(0 0 0 / 0.14); --fill-halo: rgb(255 255 255 / 0.24);
+    /* 窗体和侧栏的玻璃。 */
     --lg-glass: rgb(255 255 255 / 0.52);
     --lg-sidebar-glass: rgb(227 226 225 / 0.55);
-    --lg-field-glass: rgb(252 252 252 / 0.5);
-    --lg-field-glass-active: rgb(236 236 240 / 0.8);
-    --lg-field-outline: rgb(0 0 0 / 0.1);
-    --lg-field-shade: rgb(0 0 0 / 0.08);
-    --lg-field-inner: rgb(0 0 0 / 0.018);
     --lg-edge: rgb(0 0 0 / 0.08);
     --lg-edge-strong: rgb(0 0 0 / 0.16);
     --lg-drop: rgb(0 0 0 / 0.06);
-    --lg-segment-track: rgb(118 118 128 / 0.12);
-    --lg-segment-thumb: rgb(255 255 255);
     --lg-rim: rgb(255 255 255 / 0.5);
-    --lg-lens: rgb(255 255 255 / 0.66);
-    --lg-lens-edge: rgb(255 255 255 / 0.75);
-    --lg-lens-drop: rgb(0 0 0 / 0.12);
+    /* 控件的玻璃，取值见 docs/design/liquid-glass-and-motion.md。
+       透镜停下时是一枚平的白色药丸；走动时是透明的玻璃：磨砂、一层淡着色、边缘一圈光、里头是放大了一点的文字。 */
+    --lens-pill: #ffffff;
+    --lens-pill-line: rgb(0 0 0 / 0.07);
+    --lens-pill-shade: rgb(0 0 0 / 0.14);
+    --lens-clear: rgb(255 255 255 / 0.3);
+    --lens-hi: rgb(255 255 255 / 0.9);
+    --lens-lo: rgb(0 0 0 / 0.06);
+    --lens-line: rgb(0 0 0 / 0.1);
+    --lens-shade: rgb(0 0 0 / 0.2);
+    --btn-glass: rgb(255 255 255 / 0.6);
+    --seg-track: rgb(118 118 128 / 0.1);
+    --sw-off: rgb(120 120 128 / 0.26);
+    --surf-tint: rgb(255 255 255 / 0.6);
+    --surf-line: rgb(0 0 0 / 0.1);
+    --card-tint: rgb(255 255 255 / 0.85);
+    --card-line: transparent;
+    --card-shade: rgb(0 0 0 / 0.1);
+    --knob-live: rgb(255 255 255 / 0.5);
     --pane: rgb(255 255 255 / 0.84);
     --halo: rgb(255 255 255 / 0.7);
     --window-ring: rgb(0 0 0 / 0.1);
@@ -77,23 +88,39 @@
     --fill: #323236; --fill-ink: #f2f2f2; --fill-edge: rgb(255 255 255 / 0.14); --fill-halo: rgb(255 255 255 / 0.16);
     --lg-glass: rgb(30 30 33 / 0.6);
     --lg-sidebar-glass: rgb(14 14 16 / 0.6);
-    --lg-field-glass: rgb(110 110 110 / 0.35);
-    --lg-field-glass-active: rgb(150 150 150 / 0.4);
-    --lg-field-outline: rgb(0 0 0 / 0.2);
-    --lg-field-shade: rgb(0 0 0 / 0.2);
-    --lg-field-inner: transparent;
     --lg-edge: rgb(255 255 255 / 0.08);
     --lg-edge-strong: rgb(255 255 255 / 0.18);
     --lg-drop: transparent;
-    --lg-segment-track: rgb(255 255 255 / 0.07);
-    --lg-segment-thumb: rgb(235 235 245 / 0.3);
     --lg-rim: rgb(255 255 255 / 0.16);
-    --lg-lens: rgb(255 255 255 / 0.17);
-    --lg-lens-edge: rgb(255 255 255 / 0.2);
-    --lg-lens-drop: transparent;
+    /* 控件的玻璃，深色：药丸是中性灰 700，磨砂的面是六成的黑，边缘一圈白的高光。 */
+    --lens-pill: #404040;
+    --lens-pill-line: rgb(255 255 255 / 0.08);
+    --lens-pill-shade: rgb(0 0 0 / 0.45);
+    --lens-clear: rgb(255 255 255 / 0.1);
+    --lens-hi: rgb(255 255 255 / 0.34);
+    --lens-lo: rgb(0 0 0 / 0.3);
+    --lens-line: rgb(255 255 255 / 0.14);
+    --lens-shade: rgb(0 0 0 / 0.55);
+    --btn-glass: rgb(64 64 68 / 0.55);
+    --seg-track: rgb(255 255 255 / 0.07);
+    --sw-off: rgb(120 120 128 / 0.36);
+    --surf-tint: rgb(0 0 0 / 0.6);
+    --surf-line: rgb(255 255 255 / 0.12);
+    --card-tint: rgb(28 28 30 / 0.62);
+    --card-line: rgb(255 255 255 / 0.1);
+    --card-shade: rgb(0 0 0 / 0.4);
+    --knob-live: rgb(255 255 255 / 0.26);
     --pane: rgb(6 6 6 / 0.84);
     --halo: rgb(255 255 255 / 0.16);
     --window-ring: rgb(0 0 0 / 0.5);
+  }
+
+  :root {
+    /* 弹簧缓动，写成 CSS 的 linear()：每条后面注着它的响应时间（秒）和阻尼比。JS 里的弹簧用同样的两个数。 */
+    --ease-swell: linear(0, 0.021 1.67%, 0.079 3.33%, 0.165 5%, 0.271 6.67%, 0.39 8.33%, 0.515 10%, 0.639 11.67%, 0.757 13.33%, 0.867 15%, 0.963 16.67%, 1.046 18.33%, 1.113 20%, 1.165 21.67%, 1.201 23.33%, 1.224 25%, 1.233 26.67%, 1.231 28.33%, 1.221 30%, 1.202 31.67%, 1.179 33.33%, 1.152 35%, 1.123 36.67%, 1.094 38.33%, 1.066 40%, 1.039 41.67%, 1.016 43.33%, 0.995 45%, 0.978 46.67%, 0.965 48.33%, 0.955 50%, 0.949 51.67%, 0.946 53.33%, 0.946 55%, 0.947 56.67%, 0.951 58.33%, 0.956 60%, 0.962 61.67%, 0.969 63.33%, 0.976 65%, 0.982 66.67%, 0.989 68.33%, 0.995 70%, 1 71.67%, 1.004 73.33%, 1.007 75%, 1.01 76.67%, 1.011 78.33%, 1.012 80%, 1.013 81.67%, 1.012 83.33%, 1.012 85%, 1.011 86.67%, 1.009 88.33%, 1.008 90%, 1.006 91.67%, 1.005 93.33%, 1.003 95%, 1.002 96.67%, 1 98.33%, 0.999 100%); /* 0.42 秒，阻尼比 0.42：按钮鼓起，冲过头 23% */
+    --ease-settle: linear(0, 0.014 1.67%, 0.052 3.33%, 0.107 5%, 0.174 6.67%, 0.249 8.33%, 0.327 10%, 0.407 11.67%, 0.486 13.33%, 0.561 15%, 0.632 16.67%, 0.698 18.33%, 0.757 20%, 0.81 21.67%, 0.857 23.33%, 0.897 25%, 0.932 26.67%, 0.96 28.33%, 0.984 30%, 1.003 31.67%, 1.018 33.33%, 1.029 35%, 1.037 36.67%, 1.042 38.33%, 1.045 40%, 1.046 41.67%, 1.046 43.33%, 1.044 45%, 1.042 46.67%, 1.039 48.33%, 1.035 50%, 1.032 51.67%, 1.028 53.33%, 1.024 55%, 1.021 56.67%, 1.018 58.33%, 1.014 60%, 1.012 61.67%, 1.009 63.33%, 1.007 65%, 1.005 66.67%, 1.003 68.33%, 1.002 70%, 1.001 71.67%, 1 73.33%, 0.999 75%, 0.999 76.67%, 0.998 78.33%, 0.998 80%, 0.998 81.67%, 0.998 83.33%, 0.998 85%, 0.998 86.67%, 0.998 88.33%, 0.998 90%, 0.998 91.67%, 0.999 93.33%, 0.999 95%, 0.999 96.67%, 0.999 98.33%, 0.999 100%); /* 0.45 秒，阻尼比 0.7：透镜落定、面板落定 */
+    --ease-gel: linear(0, 0.029 1.67%, 0.108 3.33%, 0.224 5%, 0.367 6.67%, 0.522 8.33%, 0.681 10%, 0.832 11.67%, 0.97 13.33%, 1.088 15%, 1.183 16.67%, 1.253 18.33%, 1.297 20%, 1.319 21.67%, 1.319 23.33%, 1.301 25%, 1.269 26.67%, 1.227 28.33%, 1.179 30%, 1.128 31.67%, 1.078 33.33%, 1.031 35%, 0.99 36.67%, 0.955 38.33%, 0.929 40%, 0.911 41.67%, 0.9 43.33%, 0.897 45%, 0.9 46.67%, 0.908 48.33%, 0.92 50%, 0.935 51.67%, 0.951 53.33%, 0.967 55%, 0.983 56.67%, 0.997 58.33%, 1.009 60%, 1.019 61.67%, 1.026 63.33%, 1.031 65%, 1.033 66.67%, 1.033 68.33%, 1.031 70%, 1.028 71.67%, 1.023 73.33%, 1.018 75%, 1.013 76.67%, 1.008 78.33%, 1.003 80%, 0.999 81.67%, 0.995 83.33%, 0.993 85%, 0.991 86.67%, 0.99 88.33%, 0.989 90%, 0.99 91.67%, 0.991 93.33%, 0.992 95%, 0.993 96.67%, 0.995 98.33%, 0.997 100%); /* 0.55 秒，阻尼比 0.34：拉过之后像胶一样荡回来 */
+    --ease-soft: linear(0, 0.014 1.67%, 0.049 3.33%, 0.1 5%, 0.16 6.67%, 0.225 8.33%, 0.293 10%, 0.36 11.67%, 0.426 13.33%, 0.488 15%, 0.547 16.67%, 0.601 18.33%, 0.651 20%, 0.696 21.67%, 0.736 23.33%, 0.773 25%, 0.805 26.67%, 0.834 28.33%, 0.859 30%, 0.88 31.67%, 0.899 33.33%, 0.916 35%, 0.93 36.67%, 0.942 38.33%, 0.952 40%, 0.961 41.67%, 0.968 43.33%, 0.974 45%, 0.979 46.67%, 0.983 48.33%, 0.987 50%, 0.99 51.67%, 0.992 53.33%, 0.994 55%, 0.996 56.67%, 0.997 58.33%, 0.998 60%, 0.999 61.67%, 0.999 63.33%, 1 65%, 1 66.67%, 1 68.33%, 1 70%, 1.001 71.67%, 1.001 73.33%, 1.001 75%, 1.001 76.67%, 1.001 78.33%, 1.001 80%, 1.001 81.67%, 1.001 83.33%, 1 85%, 1 86.67%, 1 88.33%, 1 90%, 1 91.67%, 1 93.33%, 1 95%, 1 96.67%, 1 98.33%, 1 100%); /* 0.36 s，阻尼比 0.92：颜色和淡入淡出 */
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -136,7 +163,7 @@
 
   /* ---------- 窗体 ---------- */
   .window { position: relative; display: flex; flex-direction: column; width: 1040px; height: 720px; overflow: hidden; border-radius: var(--radius); }
-  /* 玻璃：隔着一层磨砂看桌面。实现时照 Glisse 的材质做，见 docs/design/liquid-glass-and-motion.md。 */
+  /* 玻璃：隔着一层磨砂看桌面。实现时窗体用系统的材质，见 docs/design/liquid-glass-and-motion.md。 */
   .window.glass { background: var(--lg-glass); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); box-shadow: inset 0 0 0 0.5px var(--lg-edge-strong), inset 0 1px 0 var(--halo), 0 0 0 1px var(--window-ring), 0 32px 70px -30px rgb(0 0 0 / 0.45); }
   .window.solid { background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 32px 70px -36px rgb(0 0 0 / 0.35); }
 
@@ -158,18 +185,18 @@
   .window.glass .sidebar { background: var(--lg-sidebar-glass); box-shadow: inset 0 0 0 0.5px var(--lg-edge), inset 0 1px 0 var(--lg-rim), 0 1px 3px var(--lg-drop); }
   .window.solid .sidebar { padding: 8px 12px 12px; border-right: 1px solid var(--line); border-radius: 0; }
   .nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
-  /* 选中那一行：玻璃里的一枚透镜，圆角不大；换页时透镜滑过去。 */
-  .lens { position: absolute; left: 0; top: 0; width: 100%; height: 36px; border-radius: 6px; pointer-events: none; will-change: transform, height; }
-  .window.glass .lens { background: var(--lg-lens); -webkit-backdrop-filter: blur(10px) brightness(1.12) saturate(1.6); backdrop-filter: blur(10px) brightness(1.12) saturate(1.6); box-shadow: inset 0 0 0 0.5px var(--lg-lens-edge), inset 0 1px 1px var(--lg-rim), 0 1px 2px var(--lg-drop), 0 8px 24px -10px var(--lg-lens-drop); }
-  .window.solid .lens { border-radius: 6px; background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--input); }
-  .navitem { position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 13px; text-align: left; color: var(--ink-2); transition: color 0.15s var(--ease-out); border-radius: 6px; }
-  .navitem svg.i { opacity: 0.8; }
-  .navitem:hover, .navitem.sel { color: var(--ink); }
-  .navitem.sel svg.i { opacity: 1; }
+  /* 选中那一行是一枚会走的透镜：它的层在下面“控件”一节，换页时它从这一行荡到那一行。 */
+  .window.glass .nav .opt, .window.glass .nav > .lens { border-radius: 8px; }
+  .opt.navitem > .bend { gap: 10px; }
+  .opt.navitem { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 13px; text-align: left; color: var(--ink-2); border-radius: 6px; transition: color 0.15s var(--ease-out); }
+  .opt.navitem svg.i { opacity: 0.8; }
+  .opt.navitem:hover, .opt.navitem.sel { color: var(--ink); }
+  .opt.navitem.sel svg.i { opacity: 1; }
+  .window.solid .lens > .pill { border-radius: 6px; }
 
-  /* 侧栏底部：当前连着的那台耳机，连接状态和电量。 */
-  .device { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding: 12px 10px 10px; border-radius: 10px; }
-  .window.glass .device { background: var(--lg-lens); -webkit-backdrop-filter: blur(10px) brightness(1.08) saturate(1.5); backdrop-filter: blur(10px) brightness(1.08) saturate(1.5); box-shadow: inset 0 0 0 0.5px var(--lg-lens-edge), inset 0 1px 1px var(--lg-rim), 0 1px 2px var(--lg-drop); }
+  /* 侧栏底部：当前连着的那台耳机，连接状态和电量。一块磨砂的卡片：不鼓起，没有光，只有一片软投影。 */
+  .device { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding: 12px 10px 10px; border-radius: 12px; }
+  .window.glass .device { background: var(--card-tint); -webkit-backdrop-filter: blur(3px) saturate(1.5); backdrop-filter: blur(3px) saturate(1.5); box-shadow: inset 0 0 0 0.5px var(--card-line), 0 2px 8px -2px var(--card-shade); }
   .window.solid .device { margin-top: auto; padding: 12px 2px 2px; border-top: 1px solid var(--line); border-radius: 0; }
   .device .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .device .name { font-size: 14px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -208,9 +235,18 @@
   .foot a, .foot .link { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); }
   .foot .link { font: inherit; cursor: pointer; }
 
-  /* ---------- 开源许可的弹窗：一层暗下去的底，中间一张卡片 ---------- */
+  /* ---------- 开源许可的弹窗：页面暗下去并等着，中间升起一块磨砂玻璃（盖在页面上的面和下拉的列表是同一种）。它从小一点涨到稍微过头再落定，只淡入和放大，不滑动。 ---------- */
   .modal-backdrop { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.3); }
-  .modal-card { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: 520px; padding: 20px; border-radius: 14px; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 0.5px var(--lg-edge), 0 20px 50px rgb(0 0 0 / 0.25); }
+  .modal-card { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: 520px; padding: 20px; border-radius: 18px; color: var(--ink); background: var(--surf-tint); -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: inset 0 0 0 0.5px var(--surf-line), 0 20px 50px -12px var(--lens-shade); }
+  .window.glass .modal-card { animation: pane-in 0.48s var(--ease-settle) both; }
+  .window.glass .modal-backdrop { animation: fade-in 0.2s ease-out both; }
+  .window.glass.closing .modal-card { animation: pane-out 0.2s ease-in both; }
+  .window.glass.closing .modal-backdrop { animation: fade-out 0.2s ease-in both; }
+  .window.solid .modal-card { background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgb(0 0 0 / 0.25); animation: none; }
+  @keyframes pane-in { from { opacity: 0; scale: 0.92; } }
+  @keyframes pane-out { to { opacity: 0; scale: 0.96; } }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes fade-out { to { opacity: 0; } }
   .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .modal-head h2 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.02em; }
   .lic-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
@@ -272,51 +308,107 @@
   .preview .head { font-size: 13px; line-height: 18px; color: var(--ink-2); }
   .preview .strip { height: 28px; }
 
-  /* ---------- 液态玻璃控件 ---------- */
-  /* 字段玻璃：按钮、分段控件的轨道、下拉框共用这一层材质。按下立刻亮起来，松开再淡回去。 */
-  .glass .btn, .glass .select, .glass .seg { -webkit-backdrop-filter: blur(3px) saturate(1.95); backdrop-filter: blur(3px) saturate(1.95); box-shadow: inset 0 4px 10px var(--lg-field-inner), inset 0 0.5px 0 var(--lg-rim), 0 0 0 0.5px var(--lg-field-outline), 1.5px 0 0 -0.5px var(--lg-field-shade), -1.5px 0 0 -0.5px var(--lg-field-shade), 0 1px 3px var(--lg-drop); }
-  .glass .btn, .glass .select { background: var(--lg-field-glass); }
-  .glass .seg { background-image: linear-gradient(var(--lg-segment-track), var(--lg-segment-track)), linear-gradient(var(--lg-field-glass), var(--lg-field-glass)); }
+  /* ---------- 控件的玻璃 ---------- */
+  /* 三种材质，取值和出处见 docs/design/liquid-glass-and-motion.md。动的只有 transform 和 opacity：静止时什么也不画。
+     透镜（侧栏选中的行、分段控件选中的段）是一叠层，排在文字的下面：停下时只见“药丸”；换选项时药丸隐去，磨砂、着色和边缘的光显出来，
+       它荡到新的选项上再落回药丸。它盖住的那一行，文字放大一成、读成选中的颜色，看起来是被玻璃折了一下。 */
+  .lens { position: absolute; left: 0; top: 0; overflow: hidden; pointer-events: none; will-change: transform; transform-origin: center; }
+  .lens > span { position: absolute; inset: 0; border-radius: inherit; }
+  .window.glass .lens > .pill { background: var(--lens-pill); box-shadow: inset 0 0 0 0.5px var(--lens-pill-line), 0 1px 2px var(--lens-pill-shade); opacity: calc(1 - var(--live, 0)); }
+  .window.glass .lens > .frost { -webkit-backdrop-filter: blur(3px) saturate(1.4) brightness(1.04); backdrop-filter: blur(3px) saturate(1.4) brightness(1.04); opacity: var(--live, 0); }
+  .window.glass .lens > .tint { background: var(--lens-clear); opacity: var(--live, 0); }
+  .window.glass .lens > .edge { box-shadow: inset 0 0 0 0.5px var(--lens-line), inset 1.5px 0 0 -1px var(--lens-hi), inset 0 1px 0 var(--lens-hi), inset -1.5px 0 0 -1px var(--lens-lo), inset 0 -1px 0 var(--lens-lo), 0 2px 5px var(--lens-shade), 0 10px 24px -10px var(--lens-shade); opacity: var(--live, 0); }
+  .window.glass .lens > .spec { background: linear-gradient(135deg, var(--lens-hi), transparent 30%, transparent 70%, var(--lens-lo)); opacity: calc(var(--live, 0) * 0.7); }
+  .window.solid .lens { overflow: visible; }
+  .window.solid .lens > .pill { background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--input); }
+  .window.solid .lens > :not(.pill) { display: none; }
+  [data-lens] > button.opt, .switch { -webkit-user-select: none; user-select: none; }
+  /* 一行文字连着图标是“可折”的一块：透镜盖住它时，它挪向透镜的中心并放大（--bx、--by、--bs），
+     颜色从没选中的过渡到选中的（--bc 是盖住的比例）。 */
+  .opt > .bend { display: inline-flex; align-items: center; gap: 6px; transform: translate(var(--bx, 0px), var(--by, 0px)) scale(var(--bs, 1)); }
+  [data-lens].moving > .opt, [data-lens].moving > .opt:hover, [data-lens].moving > .opt.sel { color: color-mix(in srgb, var(--ink), var(--ink-2) calc((1 - var(--bc, 0)) * 100%)); transition: none; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; user-select: none; transition: transform 0.4s var(--spring), background-color 0.2s ease, filter 0.2s ease; }
+  /* 按钮：清玻璃。六成的着色、3 像素的磨砂、上缘一圈光、半像素的描边、一点投影。
+     指针放上去它鼓起来（阻尼比 0.42 的弹簧），按下缩一点；按住拖动它跟着走一段、顺着拉的方向拉长，松手像胶一样荡回来。
+     所有形变合成在一个 transform 里，由几个变量拼出来。 */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; user-select: none; touch-action: none;
+    background: var(--btn-glass); -webkit-backdrop-filter: blur(3px) saturate(1.4); backdrop-filter: blur(3px) saturate(1.4);
+    box-shadow: inset 0 0 0 0.5px var(--lens-line), inset 0 0.5px 0 var(--lens-hi), inset 0 -1px 0 var(--lens-lo), 0 1px 2px var(--lens-pill-shade), 0 6px 16px -10px var(--lens-shade);
+    --s: 1;
+    transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--ra, 0deg)) scale(calc(var(--s) * var(--sx, 1)), calc(var(--s) * var(--sy, 1))) rotate(calc(-1 * var(--ra, 0deg)));
+    transform-origin: center;
+    transition: transform 0.85s var(--ease-swell), box-shadow 0.3s var(--ease-soft); }
+  .btn:hover { --s: 1.05; box-shadow: inset 0 0 0 0.5px var(--lens-line), inset 0 0.5px 0 var(--lens-hi), inset 0 -1px 0 var(--lens-lo), 0 2px 4px var(--lens-pill-shade), 0 12px 24px -10px var(--lens-shade); }
+  .btn:active, .btn.pressed { --s: 0.96; }
+  .btn.pull { transition: box-shadow 0.3s var(--ease-soft); }
+  .btn.gel { transition: transform 1.3s var(--ease-gel), box-shadow 0.3s var(--ease-soft); }
   .btn.small { height: 28px; padding: 0 12px; }
-  .btn.icon { width: 28px; padding: 0; }
-  .btn:active { transform: scale(0.97); }
-  .glass .btn:hover, .glass .btn:active { background: var(--lg-field-glass-active); transition-duration: 0s, 0.4s, 0.2s; }
-  .solid .btn, .solid .select { border: 1px solid var(--input); background: var(--bg); }
-  .solid .btn { border-radius: 6px; }
-  .solid .btn:hover { background: var(--bg-2); }
+  .btn.icon { width: 28px; height: 28px; padding: 0; }
   /* 主操作是一枚实心按钮。深色下用一层深灰加一圈亮边，不用刺眼的白。 */
-  .btn.filled { color: var(--fill-ink); background: var(--fill); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 0.5px var(--fill-edge), inset 0 0.5px 0 var(--fill-halo), 0 1px 3px var(--lg-drop); }
+  .btn.filled { color: var(--fill-ink); background: var(--fill); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 0.5px var(--fill-edge), inset 0 0.5px 0 var(--fill-halo), 0 1px 3px var(--lens-pill-shade); }
   .btn.filled:hover { filter: brightness(1.1); }
-  .solid .btn.filled { border-color: var(--fill); }
+  .window.solid .btn { background: var(--bg); border: 1px solid var(--input); border-radius: 6px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .window.solid .btn:hover { background: var(--bg-2); }
+  .window.solid .btn.filled { border-color: var(--fill); box-shadow: none; }
 
-  /* 分段控件：选中的那段下面是一枚拇指，换选项时它滑过去。 */
-  .seg { position: relative; display: inline-flex; align-items: stretch; height: 32px; padding: 2px; border-radius: 999px; }
-  .seg .thumb { position: absolute; top: 2px; left: 0; width: 0; border-radius: 999px; pointer-events: none; will-change: transform, width; }
-  .glass .seg .thumb { background: var(--lg-segment-thumb); -webkit-backdrop-filter: blur(2px) brightness(1.15) saturate(1.5); backdrop-filter: blur(2px) brightness(1.15) saturate(1.5); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14), 0 3px 8px rgb(0 0 0 / 0.06); }
-  .window.solid .seg { background: var(--bg); box-shadow: inset 0 0 0 1px var(--input); border-radius: 6px; }
-  .window.solid .seg .thumb { background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line); }
-  .seg:has(button:active) .thumb { filter: brightness(1.06); }
-  .seg button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 10px; border-radius: 999px; font-size: 13px; line-height: 18px; color: var(--ink); white-space: nowrap; }
+  /* 分段控件：一枚淡淡着色的胶囊轨道，选中的那段是一枚透镜，换选项时它荡过去。 */
+  .seg { position: relative; display: inline-flex; align-items: stretch; height: 32px; padding: 2px; border-radius: 999px; background: var(--seg-track); }
+  .seg .lens { border-radius: 999px; }
+  .seg .opt { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+  button.seg-opt { position: relative; z-index: 1; color: var(--ink-2); border-radius: 999px; transition: color 0.15s var(--ease-out); }
+  button.seg-opt:hover, button.seg-opt.sel { color: var(--ink); }
   .seg .tray-icon { width: 14px; height: 14px; }
+  .seg .tray-icon:not(.red) { color: inherit; }
+  .window.solid .seg { background: var(--bg); box-shadow: inset 0 0 0 1px var(--input); border-radius: 8px; }
+  .window.solid .seg .lens { border-radius: 6px; }
 
-  /* 下拉框：同一层玻璃，右边一枚箭头。展开后的列表由系统画。 */
-  .select { position: relative; display: inline-flex; align-items: center; height: 32px; border-radius: 999px; }
-  .window.solid .select { border-radius: 6px; }
-  .select select { appearance: none; -webkit-appearance: none; height: 100%; min-width: 132px; padding: 0 32px 0 14px; border: 0; border-radius: inherit; background: transparent; font-size: 13px; line-height: 18px; font-weight: 500; cursor: pointer; }
-  .select select option { color: #171717; background: #fff; }
-  .select svg.i { position: absolute; right: 12px; color: var(--ink-2); pointer-events: none; }
+  /* 下拉：按钮是清玻璃，右边一枚箭头。展开时列表从整个按钮里鼓出来，两者之间先拉出一段细颈，细颈变细、断开，
+     按钮和列表都顿一下，选项一个接一个到齐（间距 30 毫秒）。收起是倒着放一遍，更快。列表和弹窗之间留 12 像素给细颈。 */
+  .select { position: relative; display: inline-flex; }
+  .select .btn { gap: 8px; }
+  .select .chev { transition: rotate 0.3s var(--ease-soft); }
+  .select.open .chev { rotate: 180deg; }
+  .pop { position: absolute; top: calc(100% + 12px); right: 0; z-index: 6; min-width: 100%; visibility: hidden; pointer-events: none; }
+  .select.open .pop, .select.closing .pop { visibility: visible; pointer-events: auto; }
+  .pop .list { transform-origin: 50% 0; padding: 4px; border-radius: 14px; background: var(--surf-tint); -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5); box-shadow: inset 0 0 0 0.5px var(--surf-line), 0 12px 32px -8px var(--lens-shade); }
+  .pop .neck { position: absolute; left: 50%; top: -12px; width: 12px; height: 12px; margin-left: -6px; border-radius: 999px; background: var(--surf-tint); transform-origin: 50% 0; opacity: 0; }
+  .pop ul { margin: 0; padding: 0; list-style: none; }
+  .pop li { padding: 6px 10px; border-radius: 9px; font-size: 13px; line-height: 18px; white-space: nowrap; cursor: pointer; color: var(--ink); opacity: 0; }
+  .window.glass .pop li:hover { background: var(--seg-track); }
+  .pop li[aria-selected="true"] { font-weight: 500; }
+  .window.solid .pop li[aria-selected="true"] { background: var(--bg-2); }
+  .window.solid .pop .list { background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 12px 32px -8px rgb(0 0 0 / 0.25); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .window.solid .pop .neck { display: none; }
+  .window.solid .select .list, .window.solid .select .btn, .window.solid .pop li { animation: none; }
+  .window.solid .pop li, :root[data-motion="off"] .pop li { opacity: 1; }
+  .select.open .list { animation: list-open 0.42s var(--ease-settle) both; }
+  .select.open .neck { animation: neck-open 0.42s both; }
+  .select.open .btn { animation: jolt 0.42s var(--ease-settle) both; }
+  .select.open li { animation: arrive 0.26s var(--ease-settle) both; animation-delay: calc(0.12s + var(--i) * 0.03s); }
+  .select.closing .list { animation: list-close 0.26s var(--ease-soft) both; }
+  .select.closing .neck { animation: neck-close 0.26s both; }
+  .select.closing .btn { animation: jolt 0.26s var(--ease-settle) both; }
+  .select.closing li { animation: leave 0.14s ease-in both; animation-delay: calc(var(--i) * 0.02s); }
+  @keyframes list-open { 0% { opacity: 0; transform: scale(0.74, 0.06); } 16% { opacity: 1; } 48% { transform: scale(1.05, 1.1) translateY(2px); } 62% { transform: scale(0.99, 0.97) translateY(-1px); } 100% { opacity: 1; transform: none; } }
+  @keyframes neck-open { 0% { opacity: 0; transform: scaleY(0) scaleX(1); } 22% { opacity: 1; } 46% { opacity: 1; transform: scaleY(1) scaleX(1); } 60% { opacity: 0.85; transform: scaleY(1) scaleX(0.12); } 70%, 100% { opacity: 0; transform: scaleY(1) scaleX(0); } }
+  @keyframes jolt { 0% { transform: none; } 46% { transform: translateY(1px) scale(0.985, 0.94); } 66% { transform: translateY(-1px) scale(1.01, 1.04); } 100% { transform: none; } }
+  @keyframes arrive { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+  @keyframes list-close { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.74, 0.06); } }
+  @keyframes neck-close { 0% { opacity: 0; transform: scaleY(0.6) scaleX(0.2); } 30% { opacity: 1; transform: scaleY(1) scaleX(0.6); } 100% { opacity: 0; transform: scaleY(0) scaleX(0.3); } }
+  @keyframes leave { to { opacity: 0; } }
 
-  /* 开关：轨道上浮着一颗白钮，打开时轨道变绿，按下时轻轻缩小。 */
-  .switch { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; transition: transform 0.4s var(--spring); }
-  .switch::before { content: ""; position: absolute; inset: 4px; border-radius: 999px; background: rgb(118 118 128 / 0.24); box-shadow: inset 0 0 0 1px var(--lg-rim); transition: background-color 0.25s var(--ease-out); }
-  .switch[aria-checked="true"]::before { background: var(--ok-fill); }
-  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.05); transition: transform 0.42s var(--spring); }
-  .switch[aria-checked="true"]::after { transform: translateX(16px); }
-  .switch:active { transform: scale(0.95); }
-  .window.solid .switch::before { background: var(--bg); box-shadow: inset 0 0 0 1px var(--input); }
-  .window.solid .switch[aria-checked="true"]::before { background: var(--ok-fill); box-shadow: none; }
+  /* 开关：轨道 46 × 28，钮 22，走 18。钮在途中胀成一枚透明的透镜（最大 1.55 倍，离两边的端点越远越大），停下时是白的；
+     按住拖动它跟着指针走，松手落向近的那一头。 */
+  .switch { position: relative; flex: none; width: 46px; height: 28px; padding: 0; border-radius: 999px; touch-action: none; }
+  .switch .track { position: absolute; inset: 0; border-radius: inherit; background: var(--sw-off); transition: background-color 0.25s var(--ease-soft); }
+  .switch .track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.5px var(--lens-pill-line); }
+  .switch[aria-checked="true"] .track { background: var(--ok-fill); }
+  .switch .knob { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; transform: translateX(var(--kx, 0px)) scale(var(--ks, 1)); will-change: transform; }
+  .switch .knob > span { position: absolute; inset: 0; border-radius: inherit; }
+  .switch .knob > .solid { background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04); opacity: calc(1 - var(--kl, 0)); }
+  .window.glass .switch .knob > .live { background: var(--knob-live); -webkit-backdrop-filter: blur(2px) saturate(1.4); backdrop-filter: blur(2px) saturate(1.4); box-shadow: inset 0 0 0 0.5px var(--lens-line), inset 0 1px 0 var(--lens-hi), inset 0 -1px 0 var(--lens-lo), 0 6px 14px -4px var(--lens-shade); opacity: var(--kl, 0); }
+  .window.solid .switch .track { background: var(--bg); box-shadow: inset 0 0 0 1px var(--input); }
+  .window.solid .switch[aria-checked="true"] .track { background: var(--ok-fill); box-shadow: none; }
 
   /* ---------- 任务栏的一小截（设置页预览用） ---------- */
   .tray-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; color: inherit; }
