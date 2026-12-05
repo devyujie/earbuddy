@@ -1,5 +1,7 @@
 # 第三方内容声明
 
+[English](THIRD_PARTY_NOTICES.en.md) · 中文
+
 EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。仓库里还带着下面这些第三方内容，它们保留各自的许可证和版权，不在 EarBuddy 的 MIT 许可范围内。
 
 ## `.agents/skills/glisse`
@@ -47,17 +49,17 @@ SOFTWARE.
 - 来源：[Noun Project](https://thenounproject.com) 上的两个图标，取用日期 2026-12-05：
   - [airpods pro](https://thenounproject.com/icon/airpods-pro-6389827)，作者 [Jerry Cannary](https://thenounproject.com/creator/clashingparadox)。
   - [pods pro case](https://thenounproject.com/icon/pods-pro-case-7167894)，作者 [Abbidzart](https://thenounproject.com/creator/abbidzart/)。
-- 用途：应用首页电量圆环里的图形，设计稿 `design/ui-sketch.html` 里也画着同样的。`src/ui/glyphs.ts` 内嵌了它们的路径。耳机图标画着两只耳机，左上一只、右下一只：左耳、右耳的环各取一只，一对耳机是两只都画。充电盒图标整个用在充电盒的环里。
-- 改动：路径改写成绝对坐标，保留两位小数，去掉了文件末尾的署名文字。形状没有改，和 Noun Project 的原文件在浏览器里逐像素比对过，一致。
-- 许可：[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，版权归两位作者。这个许可要求署名：应用设置页的最后一行写着，仓库里也记在下面。全文保存在 [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt)。
+- 用途：应用首页电量圆环里的图形，设计稿 `design/ui-sketch.html` 里也画着同样的。`src/lib/marks.ts` 内嵌了它们的路径，`src/ui/glyphs.ts` 把它们画成环里的图形。耳机图标画着两只耳机，左上一只、右下一只：左耳、右耳的环各取一只，一对耳机是两只都画。充电盒图标整个用在充电盒的环里。左上那一只还用在三处：托盘图标在没有读数时的状态图形、窗口标题栏的标记、应用图标（`assets/mark.svg` 和由它渲染的 `assets/icon.png`，它立在一块电池里）。
+- 改动：路径改写成绝对坐标，保留两位小数，去掉了文件末尾的署名文字。形状没有改，和 Noun Project 的原文件在浏览器里逐像素比对过，一致。标题栏的标记只取每条路径的第一圈轮廓（12 像素画不下镂空）；托盘图标和应用图标把它缩放、摆在各自的位置上。电池、底板和渐变是项目自己画的，不属于这两个图标。
+- 许可：[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，版权归两位作者。这个许可要求署名：应用设置页底部的“开源许可”弹窗里写着（`src/lib/credits.ts`），仓库里也记在下面。全文保存在 [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt)。
 - 署名（照 [Noun Project 的署名格式](https://help.thenounproject.com/hc/en-us/articles/200509928-How-do-I-give-creators-credit-in-my-work)）：
   - “airpods pro” icon by Jerry Cannary, from Noun Project, CC BY 3.0.
   - “pods pro case” icon by Abbidzart, from Noun Project, CC BY 3.0.
 
 ## Lucide 图标
 
-- 来源：[lucide-icons/lucide](https://github.com/lucide-icons/lucide)，`src/ui/icons.ts` 里内嵌了八个图标的路径：`house`、`bluetooth`、`settings-2`、`refresh-cw`、`chevron-down`、`check`、`copy`、`arrow-up-right`，路径按 Lucide 的原样，只在 24 × 24 的画布里换颜色显示。
-- 许可：ISC，Copyright (c) 2026 Lucide Icons and Contributors。其中 `chevron-down`、`check`、`arrow-up-right` 出自 Feather 项目，适用 MIT，Copyright (c) 2013-present Cole Bemis。上游许可全文保存在 [docs/licenses/Lucide-LICENSE](docs/licenses/Lucide-LICENSE)。
+- 来源：[lucide-icons/lucide](https://github.com/lucide-icons/lucide)，`src/ui/icons.ts` 里内嵌了十一个图标的路径：`house`、`bluetooth`、`settings-2`、`refresh-cw`、`chevron-down`、`check`、`copy`、`arrow-up-right`、`minus`、`square`、`x`，路径按 Lucide 的原样，只在 24 × 24 的画布里换颜色显示。其中 `chevron-down`、`check`、`arrow-up-right` 出自 Feather 项目，适用 MIT，Copyright (c) 2013-present Cole Bemis。
+- 许可：ISC，Copyright (c) 2026 Lucide Icons and Contributors。上游许可全文保存在 [docs/licenses/Lucide-LICENSE](docs/licenses/Lucide-LICENSE)。
 
 ISC 许可全文：
 
@@ -83,12 +85,3 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 - 来源：<https://vercel.com/design.md>（`vercel-brand-guidelines`，版本 2.3.0），2026-12-05 抓取，全文原样保存。
 - 版权归 Vercel Inc.，适用 Vercel 自己的条款。EarBuddy 没有这份文档的再许可授权，仓库里留一份是为了让设计规范和代码放在一起查阅。Vercel 或其权利人提出要求时，会把它换成规则摘要并链接原文。
-
-## 文档写法参考的 `ra-人话`
-
-- 不在仓库里。[Pluviobyte/rnskill](https://github.com/Pluviobyte/rnskill) 的 `ra-人话`，作者雪踏乌云，许可 CC BY-NC 4.0。
-- README 和 `docs/` 的中文写法照它来。要在自己的电脑上用：
-
-```sh
-npx skills add Pluviobyte/rnskill -g --skill ra-人话
-```
