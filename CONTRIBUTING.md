@@ -23,7 +23,7 @@
 - 间距用 4 像素刻度。颜色只给有含义的状态，每一种都配一句文字说明。
 - 界面文字一条中文配一条英文，占位符两边一样；取文字的调用放在渲染或函数里，文字跟着语言切换。
 - 充电盒的电量只在设备上报时显示：遍历 `device.batteries`；只在耳机之间比较用 `earbuds(device)`，取充电盒用 `caseOf(device)`。
-- 玻璃只用在窗体和控件上，内容区保持实底。界面改动先改设计稿 `design/ui-sketch.html`，取值以 [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md) 为准。
+- 玻璃只用在窗体和控件上，内容区保持实底。界面改动先改设计稿 `design/ui-sketch.html`。
 - 新增第三方内容时，同步 `src/lib/credits.ts`（应用里“开源许可”弹窗的内容）和两份 `THIRD_PARTY_NOTICES`。
 - 应用图标由 `scripts/make-icon.cjs` 和 `scripts/render-icon.ps1` 生成：换图标就改脚本，再依序运行。
 - `.agents/skills/` 下新增 skill 时，许可信息记进 `THIRD_PARTY_NOTICES`。

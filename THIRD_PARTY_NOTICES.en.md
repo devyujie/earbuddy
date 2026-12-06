@@ -4,25 +4,18 @@ English · [中文](THIRD_PARTY_NOTICES.md)
 
 EarBuddy's own code is released under the MIT license; the full text is in [LICENSE](LICENSE). The repository also carries the third-party content below. Each keeps its own license and copyright and is not covered by EarBuddy's MIT license.
 
-## `.agents/skills/liquid-glass-ui`
-
-- Source: the nine control pages of [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)), fetched on 2026-12-06 and kept as they were, with the upstream license file attached.
-- Use: the Liquid Glass material, its controls and their values, which EarBuddy's window and controls follow. The values EarBuddy uses are in [docs/design/liquid-glass-and-motion.md](docs/design/liquid-glass-and-motion.md).
-- License: MIT, Copyright (c) 2026 Bilal Abdullah Gürşen. The full text is in [.agents/skills/liquid-glass-ui/LICENSE](.agents/skills/liquid-glass-ui/LICENSE).
-
-## The other ten skills under `.agents/skills/`
+## The ten skills under `.agents/skills/`
 
 - Source: [emilkowalski/skills](https://github.com/emilkowalski/skills), installed with `npx skills add emilkowalski/skills`; the commit hash is recorded in [skills-lock.json](skills-lock.json).
 - List: `apple-design`, `emil-design-eng`, `animation-vocabulary`, `animation-performance`, `find-animation-opportunities`, `improve-animations`, `remove-animations`, `review-animations`, `fix-layout-shift`, `break-ui`.
 - Use: interface polish, choosing and reviewing motion, layout shift, trying the interface with extreme data.
 - License: MIT, Copyright (c) 2026 Emil Kowalski.
 
-The full MIT license text that applies to the two above:
+The full MIT license text that applies:
 
 ```text
 MIT License
 
-Copyright (c) 2026 Bilal Abdullah Gürşen
 Copyright (c) 2026 Emil Kowalski
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

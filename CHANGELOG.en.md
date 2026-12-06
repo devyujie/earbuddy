@@ -10,7 +10,7 @@ The changes before 1.1.0 is released are kept here; on release the heading becom
 
 ### Changed
 
-- The interface was redone after the [design sketch](design/ui-sketch.html): a fixed sidebar at the left, the content scrolling on its own. The content follows the Vercel design rules; the window and its controls follow Liquid Glass. The settings page is rows of capsule controls.
+- The interface was redone after the [design sketch](design/ui-sketch.html): a fixed sidebar at the left, the content scrolling on its own. The content follows the Vercel design rules. The settings page is rows of capsule controls.
 - The charge on Home is drawn as rings: a grey track, a colored arc, and the battery's mark inside the ring. One ring for the left earbud and one for the right. The old charge bars are gone.
 - Switching pages no longer flickers: each page keeps a layer of its own and stays mounted; the old one fades out and the new one fades in from blank.
 - The charging case's charge shows only when the device reports it: Home has one more ring, and the charge text, the lowest charge, the state color and the low battery warning all count it; "Which battery" in the settings has "Case". When the device does not report the case, the interface has no case.

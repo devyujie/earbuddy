@@ -2,7 +2,6 @@
   第三方文档，原样保存，没有改动。版权归 Vercel Inc.，不属于本项目的 MIT 许可范围。
   来源：https://vercel.com/design.md（name: vercel-brand-guidelines，version 2.3.0），抓取于 2026-12-05。
   EarBuddy 用到其中的版式、字体、间距、颜色和动效规则。
-  Liquid Glass 的材质参数和 EarBuddy 自己的取值，见同目录的 liquid-glass-and-motion.md。
 -->
 
 ---

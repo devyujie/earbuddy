@@ -10,11 +10,11 @@
     ?p=home&s=normal&bar=0&glass=0&motion=0&theme=dark
   脚本在同目录的 ui-sketch.js。
 
-  设计依据（原文都保存在仓库里）：
+  设计依据：
   - 内容：Vercel 设计规范（docs/design/vercel-design.md）。单色打底，4 像素间距刻度，靠排版和间距分层。电量画成圆环，照 Windows 自己的蓝牙电量面板。
-  - 窗体和控件：Liquid Glass UI（liquidglass.onemorethink.dev）的做法和取值（.agents/skills/liquid-glass-ui/reference）。侧栏选中的行和分段控件选中的段是一枚会走的玻璃透镜，
+  - 窗体和控件：做法和取值参考 Liquid Glass UI（liquidglass.onemorethink.dev）。侧栏选中的行和分段控件选中的段是一枚会走的玻璃透镜，
     停下时是一枚平的药丸；按钮是清玻璃，指针放上去鼓起来，按住能拉、松手荡回来；开关的钮途中胀成透镜；
-    下拉的列表从按钮里鼓出来；侧栏本身是一块玻璃。
+    下拉的列表从按钮里鼓出来；侧栏本身是一块玻璃。应用里的控件没有按这一条做，只有窗体用了系统的材质。
   - 动效：只在说明一次变化时动，全是弹簧，静止时什么都不画。换页是新旧两页交叉淡入淡出，透镜荡过去。
 
   颜色：界面本身是单色的。绿、黄、红只给状态（已连接、偏低、低于提醒线），每一种都配着文字，
@@ -53,7 +53,7 @@
     --lg-edge-strong: rgb(0 0 0 / 0.16);
     --lg-drop: rgb(0 0 0 / 0.06);
     --lg-rim: rgb(255 255 255 / 0.5);
-    /* 控件的玻璃，取值见 docs/design/liquid-glass-and-motion.md。
+    /* 控件的玻璃。
        透镜停下时是一枚平的白色药丸；走动时是透明的玻璃：磨砂、一层淡着色、边缘一圈光、里头是放大了一点的文字。 */
     --lens-pill: #ffffff;
     --lens-pill-line: rgb(0 0 0 / 0.07);
@@ -163,7 +163,7 @@
 
   /* ---------- 窗体 ---------- */
   .window { position: relative; display: flex; flex-direction: column; width: 1040px; height: 720px; overflow: hidden; border-radius: var(--radius); }
-  /* 玻璃：隔着一层磨砂看桌面。实现时窗体用系统的材质，见 docs/design/liquid-glass-and-motion.md。 */
+  /* 玻璃：隔着一层磨砂看桌面。实现时窗体用系统的材质。 */
   .window.glass { background: var(--lg-glass); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); box-shadow: inset 0 0 0 0.5px var(--lg-edge-strong), inset 0 1px 0 var(--halo), 0 0 0 1px var(--window-ring), 0 32px 70px -30px rgb(0 0 0 / 0.45); }
   .window.solid { background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 32px 70px -36px rgb(0 0 0 / 0.35); }
 
@@ -309,7 +309,7 @@
   .preview .strip { height: 28px; }
 
   /* ---------- 控件的玻璃 ---------- */
-  /* 三种材质，取值和出处见 docs/design/liquid-glass-and-motion.md。动的只有 transform 和 opacity：静止时什么也不画。
+  /* 三种材质。动的只有 transform 和 opacity：静止时什么也不画。
      透镜（侧栏选中的行、分段控件选中的段）是一叠层，排在文字的下面：停下时只见“药丸”；换选项时药丸隐去，磨砂、着色和边缘的光显出来，
        它荡到新的选项上再落回药丸。它盖住的那一行，文字放大一成、读成选中的颜色，看起来是被玻璃折了一下。 */
   .lens { position: absolute; left: 0; top: 0; overflow: hidden; pointer-events: none; will-change: transform; transform-origin: center; }
