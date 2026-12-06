@@ -1,7 +1,8 @@
 //! The Win32 calls the monitor makes, declared here so the crate needs no
 //! Windows bindings: SetupAPI, which lists the devices and the properties
-//! Windows keeps for them, and the registry, for the desktop's appearance
-//! and the taskbar's icons.
+//! Windows keeps for them, the registry, for the desktop's appearance and
+//! the taskbar's icons, and the opening of a file, to ask whether it could
+//! be renamed.
 
 #![allow(non_snake_case)]
 
@@ -226,6 +227,17 @@ pub const REG_DWORD: DWORD = 4;
 /// is easy to take it for, is `SM_CYFULLSCREEN`.)
 pub const SM_CXSMICON: i32 = 49;
 
+/// `DELETE`: the right a file or a folder is opened with to be renamed.
+pub const DELETE: DWORD = 0x0001_0000;
+/// `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`: an opening that keeps nothing from any other.
+pub const FILE_SHARE_ALL: DWORD = 0x0000_0007;
+/// `OPEN_EXISTING`: what is there is opened, and nothing is made.
+pub const OPEN_EXISTING: DWORD = 3;
+/// `FILE_FLAG_OPEN_REPARSE_POINT`: a link is opened as the link it is, not as what it names.
+pub const FILE_FLAG_OPEN_REPARSE_POINT: DWORD = 0x0020_0000;
+/// `FILE_FLAG_BACKUP_SEMANTICS`: a folder is opened too, as a file is.
+pub const FILE_FLAG_BACKUP_SEMANTICS: DWORD = 0x0200_0000;
+
 #[link(name = "setupapi")]
 unsafe extern "system" {
     pub unsafe fn SetupDiGetClassDevsW(
@@ -296,6 +308,8 @@ unsafe extern "system" {
 unsafe extern "system" {
     pub unsafe fn GetLongPathNameW(short: *const u16, long: *mut u16, length: u32) -> u32;
     pub unsafe fn CompareStringOrdinal(a: *const u16, a_length: i32, b: *const u16, b_length: i32, ignore_case: i32) -> i32;
+    pub unsafe fn CreateFileW(name: *const u16, access: DWORD, share: DWORD, security: *const c_void, disposition: DWORD, flags: DWORD, template: HANDLE) -> HANDLE;
+    pub unsafe fn CloseHandle(handle: HANDLE) -> i32;
 }
 
 #[repr(C)]
@@ -354,6 +368,24 @@ pub fn same_text(a: &[u16], b: &[u16]) -> bool {
     const CSTR_EQUAL: i32 = 2;
     // SAFETY: plain reads of two slices, as long as said.
     unsafe { CompareStringOrdinal(a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32, 1) == CSTR_EQUAL }
+}
+
+/// Whether a file or a folder could be renamed now, as things stand: it is
+/// opened as a rename opens it, for the right to delete it, keeping nothing
+/// from any other and closing it the next moment. `Err` with what Windows
+/// said where that was refused, as another having it open in a way a rename
+/// clashes with is (`os error 32`), or its being gone.
+pub fn renameable(path: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the string ends in a NUL, and the call only reads it.
+    let handle = unsafe { CreateFileW(name.as_ptr(), DELETE, FILE_SHARE_ALL, core::ptr::null(), OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, core::ptr::null_mut()) };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: a handle the call gave, closed here the once.
+    unsafe { CloseHandle(handle) };
+    Ok(())
 }
 
 /// The side of a small icon on the taskbar's display, in pixels: what the

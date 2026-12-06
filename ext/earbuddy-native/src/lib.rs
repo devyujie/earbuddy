@@ -8,6 +8,7 @@ mod model;
 mod net;
 mod pnp;
 mod tray;
+mod update;
 mod win32;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -120,6 +121,20 @@ impl System {
     /// Windows names none (a proxy that a script names is not read).
     pub fn follow_proxy() -> String {
         net::follow_system_proxy()
+    }
+
+    /// What stands in the way of putting in place the update that waits for
+    /// the end of the run: the app's files, and the new ones unpacked beside
+    /// it, that could not be renamed now, as the update's renames need them
+    /// to be. Security software that looks over a program's files has them
+    /// open for moments (as the program starts, as it writes a program), and
+    /// a run that ends while one is does not put the update in place. Each is
+    /// named from the app folder's parent (`EarBuddy/EarBuddy.exe`;
+    /// `.nsh-updater-staged-1234-EarBuddy/EarBuddy/nsh`); the names are apart
+    /// in `; `. Resolves with an empty string where the update can be put in
+    /// place now, and where nothing is unpacked to put in place.
+    pub fn update_held() -> String {
+        update::held().join("; ")
     }
 }
 

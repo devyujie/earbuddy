@@ -17,17 +17,13 @@ let asked: string[] = [];
 /** The settings the app starts with, over what a test names. */
 const saved = (over: Record<string, unknown>): Record<string, string> => ({ "earbuddy.settings.v1": JSON.stringify(over) });
 
-/** Stands in the runtime's updater: what the last check found, and a download over at once; what it is asked for is kept. */
+/** Stands in the runtime's updater: what the last check found, a download over at once, and a word when what came is unpacked; the restart itself is the runtime's, so it is not seen here. */
 const feed = (checkForUpdate: () => unknown): Record<string, Record<string, () => unknown>> => ({
   "nsh/updater": {
     checkForUpdate,
     downloadUpdate: () => "downloaded",
     installOnQuit: () => {
       asked.push("waits for the end");
-      return true;
-    },
-    installAndRestart: () => {
-      asked.push("restart");
       return true;
     },
   },
@@ -146,8 +142,9 @@ test("the window's three show the pointer: the close one red, the others washed"
   expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart."));
   await app.press("id:update-action");
-  await until(() => asked.includes("restart"));
-  expect(asked).toEqual(["waits for the end", "restart"]);
+  // What was unpacked when it was found is put in place by the end of the run, so nothing is asked of the updater again; the restart leaves the window as it stood for the run that follows (the restart itself is the runtime's, which a headless run does not take).
+  await until(() => app.storage()["earbuddy.updateWindow.v1"] === "shown");
+  expect(asked).toEqual(["waits for the end"]);
 });
 
 (UPDATES ? test : test.skip)("the setting of the check at the start is kept", async () => {
@@ -199,14 +196,15 @@ test("the window's three show the pointer: the close one red, the others washed"
   expect(app.shows("id:update-card")).toBe(true);
 });
 
-(UPDATES ? test : test.skip)("with the window away at the start, the update is put in place at once and the app comes back with the window away", async () => {
+(UPDATES ? test : test.skip)("with the window away at the start, the update is unpacked, the app is started again, and the run that follows comes back with the window away", async () => {
   asked = [];
   const first = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: false }), modules: feed(() => NEWER) });
   expect(first.texts()).toEqual([]);
-  // The look at the start comes a moment after the app; the step keeps it going until then.
-  await first.waitUntil(() => asked.includes("restart"), { timeout: 9000 });
-  expect(asked).toEqual(["waits for the end", "restart"]);
-  expect(first.storage()["earbuddy.updateWindow.v1"]).toBe("away");
+  // The look at the start comes a moment after the app; nothing shows the waiting. Unpacked to wait for the end of the run: that end, and only it, puts the update in place.
+  await first.waitUntil(() => first.storage()["earbuddy.updateWindow.v1"] === "away", { timeout: 9000 });
+  expect(asked).toEqual(["waits for the end"]);
+  // The run that follows, were it still this version, would count one restart.
+  expect(JSON.parse(first.storage()["earbuddy.updateRestarts.v1"] ?? "null")).toEqual({ into: "1.2.0", restarts: 1 });
 
   // The run that follows: the window stays away, whatever its setting, and the note is used up.
   const second = await open("./App.tsx", {

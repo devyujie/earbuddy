@@ -1,41 +1,64 @@
 // `nsh test` runs this file in a headless runner: how an update is found,
 // downloaded and put in place, and what the interface says of it.
-import { Storage, appInfo } from "nsh";
+import { Storage } from "nsh";
 import { afterEach, expect, test } from "nsh/test";
 import { updateLine, updateMeasure } from "../ui/Update";
 import { hideMain, showMain } from "./app";
 import { UPDATES } from "../lib/features";
 import { update as save } from "./settings";
-import { busy, checkForUpdates, restartToUpdate, runtime, unreached, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
+import { busy, checkForUpdates, patience, restartToUpdate, restarting, runtime, unreached, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
 
 /** A newer version, as the runtime's check reports one that can be installed from here. */
 const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
 
 /** The updater's notes of a restart, as the app's storage keeps them. */
 const WINDOW = "earbuddy.updateWindow.v1";
-const LEFT = "earbuddy.updateLeft.v1";
+const RESTARTS = "earbuddy.updateRestarts.v1";
 
-/** The runtime's port, put back after each test. */
+/** The port's own ways with an update. */
 const REAL: UpdatePort = { ...runtime };
 
 /** What the port was asked for, in order. */
 let asked: string[] = [];
 
+/** What the asks of what is held say, one after the other; then that nothing is. */
+let held: string[] = [];
+
 /** Makes the port answer as a test steers it, and forgets what it was asked before. */
 function steer(port: Partial<UpdatePort>): void {
   asked = [];
+  held = [];
   Object.assign(runtime, REAL, port);
 }
 
-/** A port whose download is over at once, and which says when what came waits for the end of the run. */
-const change = { download: async () => undefined, installOnQuit: async () => void asked.push("waits for the end") };
+/** A port whose download is over at once, and which says when what came waits for the end of the run, and when the app is asked to start again. */
+const change = { download: async () => undefined, installOnQuit: async () => void asked.push("waits for the end"), restart: () => void asked.push("restart") };
 const finds = { check: async () => NEWER };
+/** A port that answers an ask of what is held from `held`, keeping each with what else it was asked for. */
+const asking = {
+  held: () => {
+    const answer = held.shift() ?? "";
+    asked.push(answer === "" ? "nothing held" : `held: ${answer}`);
+    return answer;
+  },
+};
+
+/** Three quiet asks in a row, as what is held is asked for until the app starts again. */
+const QUIET = ["nothing held", "nothing held", "nothing held"];
+
+/** The note of the restarts made into a version. */
+const restarts = async (): Promise<unknown> => JSON.parse((await Storage.getItem(RESTARTS)) ?? "null");
 
 afterEach(async () => {
   await settle();
   Object.assign(runtime, REAL);
   showMain();
-  await Storage.removeItem(LEFT);
+  restarting.set(false);
+  patience.away = 10 * 1000;
+  patience.asked = 3 * 1000;
+  // What stands is the last test's doing: a new one starts with nothing going on, as a run does.
+  updateState.set({ phase: "idle", version: null, url: null, received: 0, total: null, failed: null });
+  await Storage.removeItem(RESTARTS);
   await Storage.removeItem(WINDOW);
 });
 
@@ -52,7 +75,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   steer({
     ...change,
     ...finds,
-    installAndRestart: async () => void asked.push("restart"),
+    ...asking,
     download: async (onProgress) => {
       given.tell = onProgress ?? undefined;
       await waiting;
@@ -60,8 +83,8 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   });
 
   const flow = checkForUpdates(false).finally(() => finish());
-  await settle();
   // The check at the start said nothing while it looked: it is the download that shows.
+  for (let tries = 0; tries < 50 && updateState().phase !== "downloading"; tries++) await settle();
   expect(updateState().phase).toBe("downloading");
   expect(busy()).toBe(true);
   expect(updateLine()).toBe("Downloading version 1.2.0");
@@ -85,52 +108,97 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   // With the window open the change waits: nothing restarts the app on its own.
   expect(updateLine()).toBe("Version 1.2.0 is downloaded and runs after a restart.");
 
-  // By hand, from the window: the run that follows comes back with the window shown.
+  // By hand, from the window: the run that follows comes back with the window shown. What came was unpacked when it was found: the restart is only a restart, made once nothing has been held.
   asked = [];
   await restartToUpdate();
-  expect(asked).toEqual(["restart"]);
+  expect(asked).toEqual([...QUIET, "restart"]);
   expect(await Storage.getItem(WINDOW)).toBe("shown");
+  expect(await restarts()).toEqual({ into: "1.2.0", restarts: 1 });
 });
 
-(UPDATES ? test : test.skip)("with the window away the change is made at once, and the run that follows starts with the window away", async () => {
+(UPDATES ? test : test.skip)("with the window away the app is started again once nothing has been held for three asks in a row, and the run that follows starts with the window away", async () => {
   hideMain();
-  steer({ ...change, ...finds, installAndRestart: async () => void asked.push("restart") });
+  steer({ ...change, ...finds, ...asking });
+  // Held at the second ask, after one that found nothing: the quiet asks are counted from again.
+  held = ["", "EarBuddy/EarBuddy.exe", "", "", ""];
   await checkForUpdates(false);
-  expect(asked).toEqual(["waits for the end", "restart"]);
+  // Unpacked once, to wait for the end of the run: that end, and only it, puts the update in place.
+  expect(asked).toEqual(["waits for the end", "nothing held", "held: EarBuddy/EarBuddy.exe", "nothing held", "nothing held", "nothing held", "restart"]);
+  expect(restarting()).toBe(true);
   // What the next run reads: once.
   expect(await Storage.getItem(WINDOW)).toBe("away");
   expect(await windowBeforeUpdate()).toBe("away");
   expect(await windowBeforeUpdate()).toBe(null);
-  // The version that restarted is kept, for the run that finds itself still that version.
-  expect(await Storage.getItem(LEFT)).toBe(appInfo().version ?? "unknown");
+  // Kept for the run that follows: were it still this version, that would be one restart that did not put the update in place.
+  expect(await restarts()).toEqual({ into: "1.2.0", restarts: 1 });
 });
 
-(UPDATES ? test : test.skip)("a restart that did not bring the change is not made again on its own; by hand it still is", async () => {
-  // A run of the version that restarted last, still: the change did not hold.
-  await Storage.setItem(LEFT, appInfo().version ?? "unknown");
+(UPDATES ? test : test.skip)("where something is held for as long as the app waits, the update waits for the person instead; no restart is noted", async () => {
   hideMain();
-  steer({ ...change, ...finds, installAndRestart: async () => void asked.push("restart") });
+  patience.away = 350;
+  steer({ ...change, ...finds, held: () => "EarBuddy/EarBuddy.exe" });
   await checkForUpdates(false);
+  // What was unpacked still waits for the end of the run, as it does with the window up.
   expect(asked).toEqual(["waits for the end"]);
-  expect(updateState().phase).toBe("ready");
-
-  asked = [];
-  await restartToUpdate();
-  expect(asked).toEqual(["restart"]);
+  expect(updateState()).toMatchObject({ phase: "ready", version: "1.2.0" });
+  expect(restarting()).toBe(false);
+  expect(await Storage.getItem(WINDOW)).toBe(null);
+  expect(await restarts()).toBe(null);
 });
 
-(UPDATES ? test : test.skip)("a restart that could not make the change is said, with where to get it by hand", async () => {
+(UPDATES ? test : test.skip)("asked for twice at once, the app is started again the once, and one restart is noted", async () => {
+  showMain();
+  steer({ ...change, ...finds, ...asking });
+  await checkForUpdates(false);
+  asked = [];
+  await Promise.all([restartToUpdate(), restartToUpdate()]);
+  expect(asked.filter((word) => word === "restart")).toEqual(["restart"]);
+  expect(await restarts()).toEqual({ into: "1.2.0", restarts: 1 });
+});
+
+(UPDATES ? test : test.skip)("restarts that did not put the update in place are counted; after two the update is said not to come, with where to get it by hand", async () => {
+  // A run that started again into the new version once, and is still the old one.
+  await Storage.setItem(RESTARTS, JSON.stringify({ into: NEWER.version, restarts: 1 }));
   hideMain();
-  steer({ ...change, ...finds, installAndRestart: async () => {
-    throw new Error("locked");
-  } });
+  steer({ ...change, ...finds, ...asking });
+  await checkForUpdates(false);
+  // Once more, on the app's own.
+  expect(asked).toEqual(["waits for the end", ...QUIET, "restart"]);
+  expect(await restarts()).toEqual({ into: NEWER.version, restarts: 2 });
+
+  // The run that follows, still the old one: nothing is downloaded, and the person is told where to get it by hand.
+  asked = [];
+  await checkForUpdates(true);
+  expect(asked).toEqual([]);
+  expect(updateState()).toMatchObject({ phase: "failed", failed: "install", version: NEWER.version });
+  expect(updateLine()).toBe("The update could not be put in place; get the installer on GitHub.");
+  // Nothing waits to be put in place by a restart, and the app is not restarted into it.
+  await restartToUpdate();
+  expect(asked).toEqual([]);
+
+  // Another version is begun with, as no restart was made into it.
+  restarting.set(false);
+  steer({ ...change, ...asking, check: async () => ({ ...NEWER, version: "1.2.1" }) });
+  await checkForUpdates(false);
+  expect(asked).toEqual(["waits for the end", ...QUIET, "restart"]);
+  expect(await restarts()).toEqual({ into: "1.2.1", restarts: 1 });
+});
+
+(UPDATES ? test : test.skip)("a change that cannot be made to wait is said, with where to get it by hand", async () => {
+  hideMain();
+  steer({
+    ...finds,
+    download: async () => undefined,
+    installOnQuit: async () => {
+      throw new Error("locked");
+    },
+  });
   await checkForUpdates(false);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "install", version: "1.2.0" });
   expect(updateLine()).toBe("The update could not be put in place; get the installer on GitHub.");
-  // The version is no longer kept as having restarted: the next run may try again.
-  expect(await Storage.getItem(LEFT)).toBe(null);
-  // Nothing waits to be put in place by a restart, and it is not restarted into.
+  // Nothing waits to be put in place by a restart, and the app is not restarted into it.
   await restartToUpdate();
+  expect(await Storage.getItem(WINDOW)).toBe(null);
 });
 
 (UPDATES ? test : test.skip)("a check the person asked for says how it went; the one at the start says nothing", async () => {
@@ -162,6 +230,27 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   expect(updateLine()).toBe("GitHub could not be reached. Check the network or the proxy, then try again.");
   expect(unreached(new Error("io: 远程主机强迫关闭了一个现有的连接。 (os error 10054)"))).toBe(true);
   expect(unreached(new Error("https://github.com/x/latest.json: HTTP status 404"))).toBe(false);
+});
+
+(UPDATES ? test : test.skip)("a look that finds the update which already waits leaves it as it is", async () => {
+  // The window is open, as this one is while the app is looked at.
+  showMain();
+  steer({ ...change, ...finds });
+  await checkForUpdates(false);
+  expect(asked).toEqual(["waits for the end"]);
+
+  // Asked for from the settings page: the same version is not downloaded and unpacked a second time, and it is said to wait still.
+  await checkForUpdates(true);
+  expect(asked).toEqual(["waits for the end"]);
+  expect(updateState()).toMatchObject({ phase: "ready", version: "1.2.0" });
+  expect(updateLine()).toBe("Version 1.2.0 is downloaded and runs after a restart.");
+
+  // Another version is gone on with.
+  asked = [];
+  steer({ ...change, check: async () => ({ ...NEWER, version: "1.2.1" }) });
+  await checkForUpdates(false);
+  expect(asked).toEqual(["waits for the end"]);
+  expect(updateState()).toMatchObject({ phase: "ready", version: "1.2.1" });
 });
 
 (UPDATES ? test : test.skip)("a version that cannot be installed from here is said, and where it is got", async () => {

@@ -1,6 +1,7 @@
-import { Storage, appInfo, computed, effect, openUrl, signal } from "nsh";
+import { Storage, computed, effect, openUrl, signal } from "nsh";
+import { Application } from "nsh/desktop";
 import { System } from "earbuddy-native";
-import { checkForUpdate, downloadUpdate, installAndRestart, installOnQuit, type AppUpdate, type UpdateCheckOptions, type UpdateProgress } from "nsh/updater";
+import { checkForUpdate, downloadUpdate, installOnQuit, type AppUpdate, type UpdateCheckOptions, type UpdateProgress } from "nsh/updater";
 import { zh } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
@@ -10,8 +11,10 @@ import { settings } from "./settings";
 /**
  * The app's update. A look is taken at the start of a run and again while
  * the app runs; a newer version that can be installed from here is
- * downloaded right away and waits for the end of the run, which puts it in
- * place. The sidebar and the settings page read `updateState` for what to
+ * downloaded and unpacked at once, to be put in place by the end of the run.
+ * With the window away the app starts again as soon as nothing holds the
+ * files the change renames; with the window up it waits for the person to
+ * say when. The sidebar and the settings page read `updateState` for what to
  * say.
  */
 
@@ -21,17 +24,19 @@ export interface UpdatePort {
   check(options?: UpdateCheckOptions | null): Promise<AppUpdate | null>;
   /** Downloads what the last check found, telling `onProgress` as bytes arrive. */
   download(onProgress?: ((progress: UpdateProgress) => void) | null): Promise<void>;
-  /** Has what was downloaded put in place when the app quits. */
+  /** Unpacks what was downloaded and checks it: whatever ends this run from then on puts it in place. */
   installOnQuit(): Promise<void>;
-  /** Has it put in place now, and starts the app again. */
-  installAndRestart(): Promise<void>;
+  /** Starts the app again: this run ends, which puts the update in place. */
+  restart(): void;
+  /** The files the change renames that could not be renamed now, apart in `; `; empty where the change could be made now. */
+  held(): string;
 }
 
 /**
  * The runtime's updater. The flow goes through it, so a test puts its own
  * here before one starts.
  */
-export const runtime: UpdatePort = { check: checkForUpdate, download: downloadUpdate, installOnQuit, installAndRestart };
+export const runtime: UpdatePort = { check: checkForUpdate, download: downloadUpdate, installOnQuit, restart: () => void Application.restart(), held: () => System.updateHeld() };
 
 /** Where the update stands. */
 export type UpdatePhase =
@@ -91,11 +96,35 @@ const looking = computed(() => settings().checkUpdates);
 const WINDOW = "earbuddy.updateWindow.v1";
 
 /**
- * The version the app had when it last restarted on its own to update. A run
- * that finds its own version here did not come out of that restart: the
- * update then waits for the run to end, and is never restarted for again.
+ * The version the app last restarted into, with how many times it did. A run
+ * that finds itself still another version counts them as restarts that did
+ * not put the update in place.
  */
-const LEFT = "earbuddy.updateLeft.v1";
+const RESTARTS = "earbuddy.updateRestarts.v1";
+
+/**
+ * Restarts into one version that did not put it in place, on the app's own
+ * and at the person's word, after which the app gives up on it and says
+ * where to get it by hand: its files cannot be renamed on this machine the
+ * way things stand.
+ */
+const MOST_RESTARTS = 2;
+
+/**
+ * How long at the most the app waits for nothing to be held before it starts
+ * again: with the window away, where nothing shows the wait; asked for from
+ * the window, where the person is. A test shortens them.
+ */
+export const patience = { away: 10 * 1000, asked: 3 * 1000 };
+
+/** Milliseconds between two asks of what is held. */
+const HELD_EVERY_MS = 100;
+
+/** Asks in a row that have to find nothing held: what holds a file comes and goes in moments, so one answer is not taken for it. */
+const QUIET_ASKS = 3;
+
+/** Whether the app is starting again already: whatever asks for it again is answered by nothing, as one run ends the once. */
+export const restarting = signal(false);
 
 /** Whether a look or a download is going on, when none other can start. */
 export const busy = (): boolean => updateState().phase === "checking" || updateState().phase === "downloading";
@@ -119,6 +148,8 @@ export const unreached = (error: unknown): boolean => /timeout|connect|unreachab
  */
 export async function checkForUpdates(asked: boolean): Promise<Answer> {
   if (!UPDATES || busy()) return "answered";
+  // The update that waits for the end of this run already, if one does: found again, it needs nothing more.
+  const waiting = updateState().phase === "ready" ? updateState().version : null;
   if (asked) updateState.set({ ...NONE, phase: "checking" });
   // The requests go where Windows sends its web traffic, which it may have been told since the last look.
   try {
@@ -140,11 +171,20 @@ export async function checkForUpdates(asked: boolean): Promise<Answer> {
     return "answered";
   }
   const found: AppUpdate = answer;
+  const at = (patch: Partial<UpdateState>): UpdateState => ({ ...NONE, version: found.version, ...patch });
   if (!found.canInstall) {
-    updateState.set({ ...NONE, phase: "manual", version: found.version, url: found.url });
+    updateState.set(at({ phase: "manual", url: found.url }));
     return "answered";
   }
-  const at = (patch: Partial<UpdateState>): UpdateState => ({ ...NONE, version: found.version, ...patch });
+  // Restarted for this version as often as the app does, and it took its place none of those times: said, with where to get it by hand, and not downloaded again.
+  if ((await restartsInto(found.version)) >= MOST_RESTARTS) {
+    updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
+    return "answered";
+  }
+  if (found.version === waiting) {
+    updateState.set(at({ phase: "ready" }));
+    return "answered";
+  }
   updateState.set(at({ phase: "downloading" }));
   try {
     // The interface is told often enough to see the bar move, not as often as the bytes come; the last byte always is.
@@ -160,18 +200,123 @@ export async function checkForUpdates(asked: boolean): Promise<Answer> {
     updateState.set(at({ phase: "failed", failed: "download" }));
     return "answered";
   }
+  // With the window away there is nothing to interrupt: the app starts again right away, which puts the update in place. With the window up the person says when.
+  if (mainShown() === false) await changeWithoutWindow(at, found.version);
+  else await readied(at);
+  return "answered";
+}
+
+/** Restarts into `version` that did not put it in place, as the note kept across runs says of them; none where it says nothing. */
+const restartsInto = async (version: string): Promise<number> => {
+  let note: Record<string, unknown> | null = null;
   try {
-    // Unpacked and checked now; from here the run's end, or a restart, puts it in place.
+    note = JSON.parse((await Storage.getItem(RESTARTS)) ?? "null");
+  } catch (error) {
+    console.warn("update: not read", error);
+  }
+  return note?.into === version && typeof note.restarts === "number" ? note.restarts : 0;
+};
+
+/**
+ * Asks of the system, until `QUIET_ASKS` answers in a row find nothing held
+ * or `limit` milliseconds have passed. What stands in the change's way comes
+ * and goes in moments (security software looking a program's files over), so
+ * one answer alone is not taken for it. Says whether nothing was held.
+ */
+async function released(limit: number): Promise<boolean> {
+  const started = Date.now();
+  let calm = 0;
+  let held = "";
+  while (calm < QUIET_ASKS && Date.now() - started < limit) {
+    let found = "";
+    try {
+      found = runtime.held();
+    } catch (error) {
+      // Not asked: the change is made as if nothing were held, as it was before anyone could ask.
+      console.warn("update: not asked", error);
+    }
+    calm = found === "" ? calm + 1 : 0;
+    if (found !== "") held = found;
+    if (calm < QUIET_ASKS) await new Promise((resolve) => setTimeout(resolve, HELD_EVERY_MS));
+  }
+  if (held !== "") console.info(`update: ${Date.now() - started} ms behind files held: ${held}`);
+  return calm >= QUIET_ASKS;
+}
+
+/** Whether the restart is being noted this moment: a second ask finds it so, and does not note one more restart. */
+let concluding = false;
+
+/**
+ * Notes the restart and starts the app again, which puts `version` in
+ * place: the run that follows comes back with the window as it stood. Waits
+ * first, as [`released`] says, for nothing to be held. `onItsOwn` is a
+ * restart nobody asked for: where it cannot be noted, the app is not started
+ * again, since no run would then know that a restart into `version` was made
+ * already.
+ */
+async function startAgain(version: string, limit: number, onItsOwn: boolean): Promise<void> {
+  if (!(await released(limit)) || restarting() || concluding) return;
+  concluding = true;
+  const noted = await noteRestart(version);
+  if (restarting() || (onItsOwn && !noted)) {
+    concluding = false;
+    return;
+  }
+  restarting.set(true);
+  concluding = false;
+  try {
+    runtime.restart();
+  } catch (error) {
+    console.warn("update: not restarted", error);
+  }
+}
+
+/**
+ * Kept before a restart into `version`: how the window stood, for the run
+ * that follows to come back the same way, and that one more restart into
+ * `version` was made, for a run that finds itself still another version.
+ * Says whether it is kept.
+ */
+const noteRestart = async (version: string): Promise<boolean> => {
+  try {
+    const count = JSON.stringify({ into: version, restarts: (await restartsInto(version)) + 1 });
+    const shown = mainShown() === true ? "shown" : "away";
+    await Storage.setItem(RESTARTS, count);
+    await Storage.setItem(WINDOW, shown);
+    return true;
+  } catch (error) {
+    console.warn("update: not kept", error);
+    return false;
+  }
+};
+
+/**
+ * With the window away: has the update unpacked and, once nothing holds the
+ * files the change renames, starts the app again, which puts it in place;
+ * the run that follows comes back with the window away. Where something is
+ * still held after the wait, the update waits for the person instead.
+ */
+async function changeWithoutWindow(at: (patch: Partial<UpdateState>) => UpdateState, version: string): Promise<void> {
+  if (!(await readied(at))) return;
+  await startAgain(version, patience.away, true);
+}
+
+/**
+ * Has what was downloaded unpacked and checked, to be put in place at the
+ * end of this run, and says it is ready. Where that does not go through, it
+ * is said, with where to get it by hand, and the answer is `false`.
+ */
+async function readied(at: (patch: Partial<UpdateState>) => UpdateState): Promise<boolean> {
+  try {
+    // Unpacked and checked now; from here whatever ends this run puts it in place, and a restart is only a restart.
     await runtime.installOnQuit();
   } catch (error) {
     console.warn("update: not readied", error);
     updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
-    return "answered";
+    return false;
   }
   updateState.set(at({ phase: "ready" }));
-  // With the window away there is nothing to interrupt: the change is made at once, and the app comes back as it was.
-  if (mainShown() === false) await restartWithUpdate(true);
-  return "answered";
+  return true;
 }
 
 /**
@@ -223,41 +368,17 @@ export async function windowBeforeUpdate(): Promise<WindowKept | null> {
   }
 }
 
-/** Restarts the app with the update that waits, if one does. */
-export async function restartToUpdate(): Promise<void> {
-  if (!UPDATES || updateState().phase !== "ready") return;
-  await restartWithUpdate(false);
-}
-
 /**
- * Replaces the app with the update and starts it again.
- *
- * `own` is the restart the app decided on, with the window away. Such a run
- * leaves the version it had: a run that finds its own version there did not
- * come out of that restart, and never restarts for the same update again.
- * Every restart leaves how the window stood, for the run that follows.
+ * Restarts the app with the update that waits, if one does. The update was
+ * unpacked when it was found: the end of this run puts it in place, and the
+ * run that follows comes back with the window as it stood. Asked for by the
+ * person, the app goes after a short wait where something still holds the
+ * files.
  */
-async function restartWithUpdate(own: boolean): Promise<void> {
-  const version = appInfo().version ?? "unknown";
-  const failed: UpdateState = { ...updateState(), phase: "failed", failed: "install", url: `${REPO}/releases` };
-  try {
-    if (own) {
-      if ((await Storage.getItem(LEFT)) === version) return;
-      await Storage.setItem(LEFT, version);
-    }
-    await Storage.setItem(WINDOW, !own && mainShown() === true ? "shown" : "away");
-  } catch (error) {
-    console.warn("update: not kept", error);
-    return;
-  }
-  try {
-    // Settles only when the app stays: otherwise this run ends here.
-    await runtime.installAndRestart();
-  } catch (error) {
-    console.warn("update: not installed", error);
-    updateState.set(failed);
-    if (own) Storage.removeItem(LEFT).catch((error: unknown) => console.warn("update: not kept", error));
-  }
+export async function restartToUpdate(): Promise<void> {
+  const version = updateState().version;
+  if (!UPDATES || updateState().phase !== "ready" || version === null) return;
+  await startAgain(version, patience.asked, false);
 }
 
 /** Opens where a version is got by hand. */
