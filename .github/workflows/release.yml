@@ -1,15 +1,25 @@
-# A tag `v<version>` (v1.1.0 for nsh.json's "version") builds the installer,
-# tests first, and publishes a GitHub Release with:
+# A release tests the app, builds the installer and publishes a GitHub Release with:
 #   EarBuddy-Setup-<version>.exe        the installer (Inno Setup)
 #   EarBuddy-<version>-win-portable.zip the same app without an installer
+# The version is nsh.json's "version": bump it before a release. A release starts one of two ways:
+#   - "Run workflow" on the Actions page, from main: once everything passed, the head that was
+#     built is tagged `v<version>`.
+#   - a pushed tag `v<version>` (v1.1.0 for "version": "1.1.0").
+# Starting either takes write access to the repository.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+# Two releases at once would race for the same tag and the same files.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -52,12 +62,18 @@ jobs:
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
         shell: pwsh
 
-      - name: The tag names the app's version
+      - name: The version and its tag
+        shell: pwsh
         run: |
           $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") { throw "The tag ${{ github.ref_name }} is not v$version, the version in nsh.json" }
+          $tag = "v$version"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            if ("${{ github.ref_name }}" -ne "main") { throw "A release is made from main, not from ${{ github.ref_name }}" }
+            # The tag is made at the end, once everything passed. A tag already on the remote means this version is out.
+            git ls-remote --exit-code --tags origin "refs/tags/$tag"
+            if ($LASTEXITCODE -eq 0) { throw "$tag is already on the remote: $version is out. Bump the version in nsh.json." }
+          } elseif ("${{ github.ref_name }}" -ne $tag) { throw "The tag ${{ github.ref_name }} is not $tag, the version in nsh.json" }
           "version=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
-        shell: pwsh
 
       # crates.io now and then answers 503 for a minute; a command that failed for that reason is run again.
       - name: Tests pass
@@ -74,9 +90,18 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      # From the button: the head that was just built gets its tag, now that everything passed.
+      - name: The tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          git tag "v${{ env.version }}"
+          git push origin "v${{ env.version }}"
+
       - name: The Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: v${{ env.version }}
           name: EarBuddy ${{ env.version }}
           files: dist/*
           generate_release_notes: true
