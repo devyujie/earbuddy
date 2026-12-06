@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-The changes before 1.1.0 is released are kept here; on release the heading becomes the version and the date.
+Changes that are not released yet are kept here; on release the heading becomes the version and the date.
+
+## [1.1.0] - 2026-12-06
 
 ### Changed
 
@@ -31,7 +33,7 @@ The changes before 1.1.0 is released are kept here; on release the heading becom
 - `scripts/build-installer.ps1` builds the versioned installer `EarBuddy-Setup-<version>.exe` with bluedev_ as the publisher, and a portable zip beside it.
 - The app icon can be generated again: `scripts/make-icon.cjs` writes `assets/mark.svg` from the earbud's outlines, and `scripts/render-icon.ps1` renders it to `assets/icon.png`.
 - The documentation has a Chinese and an English copy: `README`, `CONTRIBUTING`, `CHANGELOG` and `THIRD_PARTY_NOTICES`, with a language switch and section links at the top.
-- GitHub Actions: every commit runs `nsh check`, `nsh test` and `nsh build`; on a `v<version>` tag it runs the tests, builds the installer and publishes a Release.
+- GitHub Actions: every commit runs `nsh check`, `nsh test` and `nsh build`. A release starts with "Run workflow" on the Actions page, or with a pushed `v<version>` tag: it runs the tests, builds the installer and publishes a Release.
 
 ### Fixed
 

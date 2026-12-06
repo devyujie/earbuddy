@@ -2,8 +2,8 @@ import { token, type ViewStyle } from "nsh";
 import { GLASS } from "./material";
 
 /**
- * Glisse's material on nsh. Windows frosts the whole window (the system's
- * Acrylic, behind everything the app draws); these add what Glisse layers on
+ * The interface's material on nsh. Windows frosts the whole window (the system's
+ * Acrylic, behind everything the app draws); these add what the design layers on
  * top: a thin tint, a line of light at the edge, half a pixel of outline and
  * a small drop. Nothing here blurs per view: the material already did, and a
  * blur per control would cost the GPU for what it shows.

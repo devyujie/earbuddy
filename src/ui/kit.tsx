@@ -31,7 +31,7 @@ export { Text, View };
  *
  * The look is two systems side by side. The content pane is a sheet of paper
  * on Vercel's rules: monochrome, a 4 pixel scale, text before surfaces. The
- * frame and the controls in it follow Glisse: a thin tint, a line of light
+ * frame and the controls in it follow the design sketch: a thin tint, a line of light
  * at the edge, half a pixel of outline and a small drop. Green, amber and red
  * are for states alone, and each comes with its word.
  */
@@ -51,7 +51,7 @@ export const ROLE = {
   mono: "font-mono text-[13px] leading-[18px]",
 } as const;
 
-/** A slide's curve for `animateLayout`: Glisse's, a small overshoot then settled. */
+/** A slide's curve for `animateLayout`: fast out, a small overshoot, then settled. */
 export const SLIDE: LayoutAnimationAnimation = { type: "bezier", duration: SLIDE_MS, bezier: [0.34, 1.28, 0.64, 1] };
 
 // ============ Icons ============

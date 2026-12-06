@@ -12,7 +12,7 @@ const FIRST_WITH_MATERIAL = 22621;
 /** Whether the window is frosted glass (`true`) or flat (`false`). Read once; it does not change while the app runs. */
 export const GLASS = System.windowsBuild() >= FIRST_WITH_MATERIAL;
 
-/** The two curves the interface moves on, as Glisse's. */
+/** The two curves the interface moves on. */
 export const CURVES = {
   /** A thing sliding to its place: fast out, a small overshoot, settled. */
   slide: "cubic-bezier(0.34, 1.28, 0.64, 1)",

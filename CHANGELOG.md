@@ -6,7 +6,9 @@
 
 ## [Unreleased]
 
-1.1.0 发布之前的改动都记在这一节，发布时把标题换成版本号和日期。
+还没发布的改动记在这一节，发布时把标题换成版本号和日期。
+
+## [1.1.0] - 2026-12-06
 
 ### 变更
 
@@ -31,7 +33,7 @@
 - `scripts/build-installer.ps1` 生成带版本号的安装包 `EarBuddy-Setup-<版本>.exe`，发布者字段写的是 bluedev_；同目录还有一个免安装的 zip。
 - 应用图标可以重新生成：`scripts/make-icon.cjs` 从耳机轮廓写出 `assets/mark.svg`，`scripts/render-icon.ps1` 渲染成 `assets/icon.png`。
 - 文档中英各一份：`README`、`CONTRIBUTING`、`CHANGELOG`、`THIRD_PARTY_NOTICES`，顶部有语言切换和章节跳转。
-- GitHub Actions：每次提交跑 `nsh check`、`nsh test`、`nsh build`；打 `v<版本>` 标签时先跑测试，再构建安装包并发布 Release。
+- GitHub Actions：每次提交跑 `nsh check`、`nsh test`、`nsh build`。发版在 Actions 页点“Run workflow”，或者推一个 `v<版本>` 标签：先跑测试，再构建安装包并发布 Release。
 
 ### 修复
 
