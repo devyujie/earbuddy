@@ -9,7 +9,7 @@
   <a href="#截图">截图</a> ·
   <a href="#安装">安装</a> ·
   <a href="#开发">开发</a> ·
-  <a href="#构建与打包">构建与打包</a> ·
+  <a href="#构建">构建</a> ·
   <a href="#项目结构">项目结构</a> ·
   <a href="#参与贡献">参与贡献</a>
 </p>
@@ -43,11 +43,10 @@
 
 ### 环境
 
-- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。CI 装的也是这一版。
-- Rust 稳定版，MSVC 宿主。
-- Visual Studio 2022 生成工具，勾选“使用 C++ 的桌面开发”。
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php)，生成安装包时需要。
-- Git。
+- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。
+- Rust 稳定版，MSVC 工具链：<https://rustup.rs>。
+- Visual Studio 2022 生成工具，勾选“使用 C++ 的桌面开发”：<https://visualstudio.microsoft.com/visual-cpp-build-tools/>。
+- Git：<https://git-scm.com/download/win>。
 
 ### 命令
 
@@ -62,30 +61,13 @@ nsh build      # 把界面打包成字节码
 
 界面设计稿是 [`design/ui-sketch.html`](design/ui-sketch.html)，浏览器直接打开；地址栏参数如 `?p=home&s=low&glass=0&motion=0&theme=dark`。
 
-## 构建与打包
+## 构建
 
 ```sh
 nsh package --target windows -o out
 ```
 
-输出程序目录 `EarBuddy/`、压缩包 `EarBuddy.zip`、Inno Setup 脚本 `EarBuddy.iss`。
-
-发版用的安装包：
-
-```powershell
-powershell -File scripts\build-installer.ps1    # 输出到 dist\
-```
-
-得到 `EarBuddy-Setup-<版本>.exe` 和 `EarBuddy-<版本>-win-portable.zip`。
-
-### 发版
-
-平时的 push 只跑 CI，不发版。推送 `v` 开头的标签才发版，标签是 `v` 加上 `nsh.json` 里的版本，比如 `v1.1.0`。
-
-1. 改 `nsh.json` 的 `"version"`，在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 里写上改动。
-2. 提交并推送：`git push origin main`。
-3. 等 CI 通过，再打标签推送：`git tag v1.1.0 && git push origin v1.1.0`。
-4. [发布流程](.github/workflows/release.yml)跑测试、构建安装包、建 GitHub Release 并挂上两个文件。
+输出程序目录 `EarBuddy/`（免安装，可直接运行）、压缩包 `EarBuddy.zip` 和 Inno Setup 脚本 `EarBuddy.iss`。
 
 ## 项目结构
 

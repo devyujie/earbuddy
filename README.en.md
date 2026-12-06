@@ -9,7 +9,7 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#install">Install</a> ·
   <a href="#development">Development</a> ·
-  <a href="#build-and-package">Build and package</a> ·
+  <a href="#build">Build</a> ·
   <a href="#project-layout">Project layout</a> ·
   <a href="#contributing">Contributing</a>
 </p>
@@ -43,11 +43,10 @@ Chinese on the first row, English on the second; the first three light, the last
 
 ### Requirements
 
-- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal. CI installs the same one.
-- Stable Rust with the MSVC host.
-- Visual Studio 2022 Build Tools with "Desktop development with C++".
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php), to build the installer.
-- Git.
+- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal.
+- Stable Rust with the MSVC toolchain: <https://rustup.rs>.
+- Visual Studio 2022 Build Tools with "Desktop development with C++": <https://visualstudio.microsoft.com/visual-cpp-build-tools/>.
+- Git: <https://git-scm.com/download/win>.
 
 ### Commands
 
@@ -62,30 +61,13 @@ nsh build      # bundles the interface into bytecode
 
 The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html); open it in a browser. URL parameters: `?p=home&s=low&glass=0&motion=0&theme=dark`.
 
-## Build and package
+## Build
 
 ```sh
 nsh package --target windows -o out
 ```
 
-This writes the program folder `EarBuddy/`, the archive `EarBuddy.zip` and the Inno Setup script `EarBuddy.iss`.
-
-The release installer:
-
-```powershell
-powershell -File scripts\build-installer.ps1    # into dist\
-```
-
-It leaves `EarBuddy-Setup-<version>.exe` and `EarBuddy-<version>-win-portable.zip` in `dist\`.
-
-### Releasing
-
-An ordinary push runs CI only and releases nothing. A release is made when a tag that starts with `v` is pushed: `v` plus the version in `nsh.json`, as in `v1.1.0`.
-
-1. Bump `"version"` in `nsh.json` and write the change in `CHANGELOG.md` and `CHANGELOG.en.md`.
-2. Commit and push: `git push origin main`.
-3. Once CI is green, tag and push: `git tag v1.1.0 && git push origin v1.1.0`.
-4. The [release workflow](.github/workflows/release.yml) runs the tests, builds the installer and creates a GitHub Release with both files.
+This writes the program folder `EarBuddy/` (it runs as is, without installing), the archive `EarBuddy.zip` and the Inno Setup script `EarBuddy.iss`.
 
 ## Project layout
 
