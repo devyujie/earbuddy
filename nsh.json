@@ -6,6 +6,7 @@
   "icon": "assets/icon.png",
   "appearance": "system",
   "singleInstance": true,
+  "updater": { "github": "devyujie/earbuddy" },
   "application": {
     "quitMode": "explicit"
   },

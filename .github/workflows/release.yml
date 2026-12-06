@@ -1,6 +1,8 @@
 # A release tests the app, builds the installer and publishes a GitHub Release with:
-#   EarBuddy-Setup-<version>.exe        the installer (Inno Setup)
-#   EarBuddy-<version>-win-portable.zip the same app without an installer
+#   EarBuddy-Setup-<version>.exe                 the installer (Inno Setup)
+#   EarBuddy-<version>-win-portable.zip          the same app without an installer
+#   EarBuddy-<version>-windows-x86_64.zip        the same app as the update archive, named for the app's own update
+#   latest.json, notes.zh.md                     what a running EarBuddy reads to find this version
 # The version is nsh.json's "version": bump it before a release. A release starts one of two ways:
 #   - "Run workflow" on the Actions page, from main: once everything passed, the head that was
 #     built is tagged `v<version>`.
@@ -83,6 +85,12 @@ jobs:
       - name: The installer
         shell: pwsh
         run: ./scripts/with-retry.ps1 -Command "./scripts/build-installer.ps1 -Out dist"
+
+      # What a running EarBuddy reads to find this version and download it (nsh.json "updater"):
+      # the manifest of the update archive, with what changed in both languages.
+      - name: The update's manifest
+        shell: pwsh
+        run: ./scripts/update-manifest.ps1 -Out dist
 
       - uses: actions/upload-artifact@v7
         with:

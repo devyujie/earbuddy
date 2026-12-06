@@ -36,6 +36,12 @@
 - `currentWindow()` 只能在渲染期间调用，事件处理函数里用渲染时存下的窗口引用。
 - `platform.version` 在 Windows 上只有 `"10.0"`，内部版本号通过 Rust 模块的 `System.windowsBuild()` 读。
 
+## 发版
+
+1. 改 `nsh.json` 的 `version`，把 `CHANGELOG.md` 和 `CHANGELOG.en.md` 里这一版的标题换成版本号和日期。
+2. 在 Actions 页点 Release 的 “Run workflow”（或推一个 `v<版本>` 标签）：测试通过后构建安装包，打标签，发布 Release。Release 里除了安装包和免安装 zip，还有应用自己更新用的更新包、`latest.json` 和中文更新说明，都由工作流生成。
+3. 发布之后，装着 1.1.0 及以后版本的 EarBuddy 在下次启动时读到它并下载（一直开着的话，每 6 小时查一次）。草稿和预发布不会被读到；1.0.0 没有更新器，要手动装一次新安装包。
+
 ## 许可
 
 提交进仓库的贡献按 [MIT](LICENSE) 发布。

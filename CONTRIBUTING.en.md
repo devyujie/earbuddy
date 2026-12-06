@@ -36,6 +36,12 @@ Install what [README](README.en.md#development) lists and make sure `nsh check` 
 - `currentWindow()` is for the render only; in an event handler use the window reference kept during the render.
 - `platform.version` is only `"10.0"` on Windows; the build number is read by the Rust module's `System.windowsBuild()`.
 
+## Releasing
+
+1. Bump `version` in `nsh.json`, and make the version's heading in `CHANGELOG.md` and `CHANGELOG.en.md` its number and date.
+2. On the Actions page, run the Release workflow with "Run workflow" (or push a `v<version>` tag): once the tests pass it builds the installer, tags the commit and publishes the Release. Besides the installer and the portable zip, the Release carries what the app updates itself from (the update archive, `latest.json` and the Chinese notes), all made by the workflow.
+3. From then on, an EarBuddy of 1.1.0 or later finds it at its next start and downloads it (while it keeps running, it looks every six hours). Drafts and pre-releases are not read; 1.0.0 has no updater and needs the new installer by hand.
+
 ## License
 
 Contributions that are merged are released under the [MIT license](LICENSE).

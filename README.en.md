@@ -20,8 +20,9 @@ A Bluetooth earbud battery monitor that lives in the Windows taskbar. The tray i
 
 - **A tray icon that follows the reading.** Three styles: percent, battery bar, signal bars. Choose which battery it shows: the lowest, left, right, the charging case or the average, or pin it to one device. The icon takes the taskbar's color, turns red under the warning line and can post a Windows notification.
 - **The charge drawn as rings.** One ring for the left earbud, one for the right, one more for the charging case when the device reports it. Connected, low, under the line and not connected each have a color, with the state written beside it.
-- **Three pages and a sidebar.** Home shows a ring for each battery; Devices lists every paired earbud with how it is read; Settings covers the icon, reading, warnings, language, appearance, the window and startup.
+- **Three pages and a sidebar.** Home shows a ring for each battery; Devices lists every paired earbud with how it is read; Settings covers the icon, reading, warnings, language, appearance, the window, startup and updates.
 - **Window buttons.** Minimize, maximize and close at the top right. Choose what the close button does: hide the window, or quit the app.
+- **It updates itself.** A look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress at the foot of the sidebar; once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. The look can be turned off in the settings.
 - **Chinese and English.** Follow the system or pick one; the interface, the tray menu and the notifications change together.
 - **A frosted window.** The system's acrylic on Windows 11 22H2 and later; the same layout in flat colors on earlier Windows.
 
@@ -36,7 +37,7 @@ Chinese on the first row, English on the second; the first three light, the last
 ## Install
 
 1. Windows 10 1809 or later, or Windows 11, 64-bit.
-2. Download `EarBuddy-Setup-<version>.exe` from [Releases](https://github.com/devyujie/earbuddy/releases) and run it. It installs per user, needs no administrator rights, and installing over an older version upgrades it.
+2. Download `EarBuddy-Setup-<version>.exe` from [Releases](https://github.com/devyujie/earbuddy/releases) and run it. It installs per user, needs no administrator rights, and installing over an older version upgrades it; from 1.1.0 on, the app updates itself.
 3. The installer is not code-signed: SmartScreen says "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
 
 ## Development
@@ -67,23 +68,23 @@ The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html);
 nsh package --target windows -o out
 ```
 
-This writes the program folder `EarBuddy/` (it runs as is, without installing), the archive `EarBuddy.zip` and the Inno Setup script `EarBuddy.iss`.
+This writes the program folder `EarBuddy/` (it runs as is, without installing), the archive `EarBuddy.zip`, the Inno Setup script `EarBuddy.iss`, and the update archive `EarBuddy-<version>-windows-x86_64.zip`. A release has `scripts\build-installer.ps1` make the installer and `scripts\update-manifest.ps1` write what the update reads.
 
 ## Project layout
 
 ```text
 earbuddy/
 ├── App.tsx                 entry: the tray and the main window
-├── nsh.json                app config: name, version, window, theme colors
+├── nsh.json                app config: name, version, update source, window, theme colors
 ├── src/
 │   ├── lib/                strings, the tray icon's vectors, the earbud outlines, licences, repository URL
-│   ├── state/              readings, settings, appearance
-│   └── ui/                 Shell, the three pages, the charge rings, base parts, glass, icons, the dialog, the tray
+│   ├── state/              readings, settings, appearance, the update
+│   └── ui/                 Shell, the three pages, the charge rings, base parts, glass, icons, the dialog, the tray, the update's block
 ├── ext/earbuddy-native/    Rust module: enumerates devices, reads charges, draws the tray bitmap
 ├── assets/                 the app icon
 ├── design/                 the interface design sketch (HTML)
 ├── docs/                   design references, screenshots, third-party license texts
-├── scripts/                packaging, retry and icon scripts
+├── scripts/                installer, update manifest, retry and icon scripts
 ├── .github/workflows/      CI and the release workflow
 └── .agents/skills/         skills for coding agents
 ```

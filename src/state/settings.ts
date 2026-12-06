@@ -38,6 +38,8 @@ export interface Settings {
   showOnStart: boolean;
   /** What the window's close button does. */
   closeAction: CloseAction;
+  /** Whether the app looks for a newer version when it starts. */
+  checkUpdates: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   audioOnly: true,
   showOnStart: true,
   closeAction: "hide",
+  checkUpdates: true,
 };
 
 /** The readings between which the settings page lets the user choose. */
@@ -79,7 +82,7 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
   if (typeof record.intervalSeconds === "number" && INTERVALS.includes(record.intervalSeconds)) next.intervalSeconds = record.intervalSeconds;
   if (typeof record.lowThreshold === "number" && THRESHOLDS.includes(record.lowThreshold)) next.lowThreshold = record.lowThreshold;
-  for (const flag of ["lowNotify", "animate", "audioOnly", "showOnStart"] as const) {
+  for (const flag of ["lowNotify", "animate", "audioOnly", "showOnStart", "checkUpdates"] as const) {
     if (typeof record[flag] === "boolean") next[flag] = record[flag];
   }
   return next;

@@ -194,6 +194,32 @@ export const strings = {
   licences: { zh: "开源许可", en: "Open-source licences" },
   licencesCode: { zh: "本项目的代码", en: "This app's code" },
   licencesIcons: { zh: "界面图标", en: "Interface icons" },
+  // Updates: the settings page's rows, and the sidebar's block above what the tray follows.
+  updateSection: { zh: "更新", en: "Updates" },
+  checkUpdates: { zh: "启动时检查更新", en: "Check for updates at startup" },
+  checkUpdatesHint: {
+    zh: "有新版本时在后台下载，下载完就换上；窗口开着的时候，等你点“重新启动”。",
+    en: "A newer version is downloaded in the background and put in place then; while the window is open, it waits for Restart.",
+  },
+  updateVersion: { zh: "当前版本 {version}", en: "Version {version}" },
+  checkNow: { zh: "检查更新", en: "Check now" },
+  updateChecking: { zh: "正在检查更新…", en: "Checking…" },
+  updateDownloading: { zh: "正在下载新版本 {version}", en: "Downloading version {version}" },
+  updateDownloadingShort: { zh: "正在下载", en: "Downloading" },
+  updateReceived: { zh: "已下载 {n} MB", en: "{n} MB downloaded" },
+  updateCurrent: { zh: "已是最新版本。", en: "This is the newest version." },
+  updateReady: { zh: "新版本 {version} 已下载，重新启动后换上。", en: "Version {version} is downloaded and runs after a restart." },
+  // As the sidebar's narrow block says it.
+  updateReadyShort: { zh: "新版本 {version} 已下载", en: "Version {version} is downloaded" },
+  updateManual: { zh: "有新版本 {version}，这里不能自己安装，请到 GitHub 下载。", en: "Version {version} is out. It cannot be installed from here; get it on GitHub." },
+  updateManualShort: { zh: "有新版本 {version}", en: "Version {version} is out" },
+  updateCheckFailed: { zh: "检查更新失败，稍后再试。", en: "The check failed. Try again later." },
+  updateDownloadFailed: { zh: "新版本没能下载完。", en: "The update did not finish downloading." },
+  updateInstallFailed: { zh: "新版本没能换上，请到 GitHub 下载安装包。", en: "The update could not be put in place; get the installer on GitHub." },
+  updateRestart: { zh: "重新启动", en: "Restart" },
+  updateRestartVersion: { zh: "重启并更新到 {version}", en: "Restart to update to {version}" },
+  updateGet: { zh: "去 GitHub 下载", en: "Get it on GitHub" },
+  retry: { zh: "重试", en: "Retry" },
 } as const;
 
 /** `strings[key]` in the app's language, `{n}` and `{ms}` filled in from `values`. */

@@ -1,0 +1,120 @@
+import { token } from "nsh";
+import { s } from "../lib/i18n";
+import { GLASS } from "./material";
+import { lensStyle } from "./glass";
+import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type UpdateState } from "../state/updater";
+import { Button, Text, View } from "./kit";
+
+/**
+ * What the interface says of the update, in a sentence and with what can
+ * be done about it: the block above what the tray follows in the sidebar,
+ * and the settings page's row. Both read the same state, so they agree.
+ */
+
+/** What there is to say of the update; nothing when there is nothing. `short` is for the sidebar's narrow block. */
+export function updateLine(state: UpdateState = updateState(), short = false): string {
+  const version = state.version ?? "";
+  switch (state.phase) {
+    case "checking":
+      return s("updateChecking");
+    case "downloading":
+      return s("updateDownloading", { version });
+    case "ready":
+      return short ? s("updateReadyShort", { version }) : s("updateReady", { version });
+    case "current":
+      return s("updateCurrent");
+    case "manual":
+      return short ? s("updateManualShort", { version }) : s("updateManual", { version });
+    case "failed":
+      if (state.failed === "check") return s("updateCheckFailed");
+      if (state.failed === "install") return s("updateInstallFailed");
+      return s("updateDownloadFailed");
+    default:
+      return "";
+  }
+}
+
+/** How far the download is: its percent, or what it has received while the whole is not known; nothing elsewhere. */
+export function updateMeasure(state: UpdateState = updateState()): string {
+  if (state.phase !== "downloading") return "";
+  if (state.total) return `${Math.min(100, Math.floor((state.received / state.total) * 100))}%`;
+  return s("updateReceived", { n: (state.received / 1048576).toFixed(1) });
+}
+
+/** What the person can do about the update now. */
+interface Action {
+  label: string;
+  onPress: () => void;
+  /** The page's one main action. */
+  filled?: boolean;
+  icon?: "out";
+}
+
+function action(state: UpdateState): Action {
+  switch (state.phase) {
+    case "ready":
+      return { label: s("updateRestart"), onPress: () => void restartToUpdate(), filled: true };
+    case "manual":
+      return { label: s("updateGet"), onPress: () => void getUpdate(), icon: "out" };
+    case "failed":
+      // What could not be put in place is not tried again from here; the rest is.
+      return state.failed === "install"
+        ? { label: s("updateGet"), onPress: () => void getUpdate(), icon: "out" }
+        : { label: s("retry"), onPress: () => void checkForUpdates(true) };
+    default:
+      return { label: s("checkNow"), onPress: () => void checkForUpdates(true) };
+  }
+}
+
+/** The settings page's button on the update: what can be done now, busy while a look or a download is going on. */
+export function UpdateButton() {
+  const state = updateState;
+  const label = () => {
+    if (!busy()) return action(state()).label;
+    return state().phase === "checking" ? s("updateChecking") : s("updateDownloadingShort");
+  };
+  const now = () => action(state());
+  return <Button label={label()} onPress={now().onPress} filled={now().filled} icon={now().icon} busy={busy()} testID="update-action" />;
+}
+
+/**
+ * In the sidebar, above what the tray follows: an update on its way, one
+ * waiting for a restart, one to be fetched by hand, or one that did not
+ * come. Nothing while there is nothing to say.
+ */
+export function UpdateCard() {
+  const line = () => updateLine(updateState(), true);
+  const measure = () => updateMeasure();
+  const phase = () => updateState().phase;
+  // The bar waits until the whole is known; until then the measure says what came.
+  const track = () => (phase() === "downloading" ? updateState().total : null);
+  const share = () => {
+    const whole = track();
+    return whole === null ? 0 : Math.min(1, updateState().received / whole);
+  };
+  const done = () => (phase() === "downloading" ? null : action(updateState()));
+  return (
+    <>
+      <If when={phase() === "downloading" || phase() === "ready" || phase() === "manual" || phase() === "failed"}>
+        <View
+          class={`flex-col ${GLASS ? "mb-2 rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-3 pl-0.5 pr-0.5 pt-3"}`}
+          style={GLASS ? lensStyle() : undefined}
+          testID="update-card"
+        >
+          <View class="flex-row items-start justify-between gap-2">
+            <Text class="min-w-0 flex-1 text-[13px] font-medium leading-[18px]">{line()}</Text>
+            <If when={measure() !== ""}>
+              <Text class="shrink-0 text-[13px] leading-[18px] text-muted-foreground">{measure()}</Text>
+            </If>
+          </View>
+          <If when={track() !== null}>
+            <View class="mt-2 h-1 w-full overflow-hidden rounded-full" style={{ backgroundColor: token("ring-track") }} testID="update-progress">
+              <View class="h-full rounded-full" style={{ width: `${share() * 100}%`, backgroundColor: token("foreground") }} />
+            </View>
+          </If>
+          <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} onPress={() => done()?.onPress()} /></View>}</If>
+        </View>
+      </If>
+    </>
+  );
+}

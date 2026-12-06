@@ -4,9 +4,11 @@
 #   powershell -File scripts\build-installer.ps1 [-Out dist]
 #
 # `nsh package --target windows` writes `.nsh/out/` (the app's folder, a zip,
-# an Inno Setup script and the installer compiled from it). This then names
-# the installer after the app's version, fills in the publisher, compiles the
-# script once more and copies what is worth publishing into `-Out`.
+# an Inno Setup script and the installer compiled from it; with "updater" in
+# nsh.json also the zip the app updates from). This then names the
+# installer after the app's version, fills in the publisher, compiles the
+# script once more and copies what is worth publishing into `-Out`
+# (`scripts\update-manifest.ps1` writes what the update reads beside it).
 # Needs nsh (https://nsh.dev), a Rust toolchain (the app has a Rust crate) and
 # Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
 param([string]$Out = "dist")
@@ -60,4 +62,7 @@ Copy-Item $installer.FullName (Join-Path $root $Out) -Force
 # The zip of `nsh package` is the app as a portable copy (no installer); a release names it with the version too.
 $zip = Join-Path $package "$name.zip"
 if (Test-Path $zip) { Copy-Item $zip (Join-Path (Join-Path $root $Out) "$name-$($app.version)-win-portable.zip") -Force }
+# With "updater" in nsh.json, `nsh package` also wrote the archive the app updates from, named as its update asks.
+$update = Join-Path $package "$name-$($app.version)-windows-x86_64.zip"
+if (Test-Path $update) { Copy-Item $update (Join-Path $root $Out) -Force }
 Get-ChildItem (Join-Path $root $Out) | Select-Object Name, @{ Name = "MB"; Expression = { [math]::Round($_.Length / 1MB, 2) } } | Format-Table -AutoSize

@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Changes that are not released yet are kept here; on release the heading becomes the version and the date.
 
-## [1.1.0] - 2026-12-06
+## [1.1.0] - 2026-12-07
 
 ### Changed
 
@@ -30,6 +30,8 @@ Changes that are not released yet are kept here; on release the heading becomes 
 - The language can follow the system, be Simplified Chinese or English, under "Language and appearance". It takes effect at once and is saved; the sidebar, the three pages, the tray menu and the notifications change with it.
 - The appearance can follow the system, be light or dark. On Windows 11 22H2 and later the window is the system's acrylic; on earlier Windows it is the same layout in flat colors.
 - The card at the foot of the sidebar shows the earbuds the tray follows, their connection and their charge, with a button that reads again now.
+- Updates from inside the app: a look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress in the sidebar above the device's card; once it is in, the app restarts into it when its window is away, waits for Restart when the window is open, and puts it in place as it quits. The "Updates" section of the settings turns the look off and checks on request.
+- A Release carries the update archive and the manifest `latest.json` with the notes in Chinese and English; from this version on, the app downloads the next ones itself.
 - `scripts/build-installer.ps1` builds the versioned installer `EarBuddy-Setup-<version>.exe` with bluedev_ as the publisher, and a portable zip beside it.
 - The app icon can be generated again: `scripts/make-icon.cjs` writes `assets/mark.svg` from the earbud's outlines, and `scripts/render-icon.ps1` renders it to `assets/icon.png`.
 - The documentation has a Chinese and an English copy: `README`, `CONTRIBUTING`, `CHANGELOG` and `THIRD_PARTY_NOTICES`, with a language switch and section links at the top.

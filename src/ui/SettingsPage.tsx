@@ -9,11 +9,12 @@ import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state
 import { monitor, notifyPermission, requestNotifyPermission, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
 import { Button, DropDown, Icon, Lede, ROLE, Row, Section, Segmented, Strip, Switch, Text, View, type Segment } from "./kit";
+import { UpdateButton, updateLine } from "./Update";
 
 /**
  * The settings page: what the tray shows and follows, how often it reads,
- * what it warns at, which language and look the app has, and how it starts.
- * Each change takes effect at once and is saved.
+ * what it warns at, which language and look the app has, how it starts, and
+ * its update. Each change takes effect at once and is saved.
  *
  * The choices are made as they are shown, not once at the top of the file:
  * they are words, and the language can change while the page is open.
@@ -129,6 +130,15 @@ export function SettingsPage() {
         </Row>
         <Row title={s("resetTitle")}>
           <Button label={s("reset")} small testID="reset" onPress={() => void resetSettings()} />
+        </Row>
+      </Section>
+
+      <Section title={s("updateSection")}>
+        <Row title={s("checkUpdates")} hint={s("checkUpdatesHint")}>
+          <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
+        </Row>
+        <Row title={s("updateVersion", { version: appInfo().version ?? "" })} hint={updateLine()}>
+          <UpdateButton />
         </Row>
       </Section>
 

@@ -1,10 +1,42 @@
 // `nsh test` runs this file in a headless runner it builds with the crate:
 // the app opens on its home page, its settings page names the tray's looks
-// and the appearance, and what is chosen is kept.
+// and the appearance, what is chosen is kept, and an update shows where it
+// stands.
 import { expect, open, test } from "nsh/test";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
+
+/** A newer version, as the runtime's check reports one that can be installed from here. */
+const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
+
+/** What the runtime's updater was asked for, in order. */
+let asked: string[] = [];
+
+/** The settings the app starts with, over what a test names. */
+const saved = (over: Record<string, unknown>): Record<string, string> => ({ "earbuddy.settings.v1": JSON.stringify(over) });
+
+/** Stands in the runtime's updater: what the last check found, and a download over at once; what it is asked for is kept. */
+const feed = (checkForUpdate: () => unknown): Record<string, Record<string, () => unknown>> => ({
+  "nsh/updater": {
+    checkForUpdate,
+    downloadUpdate: () => "downloaded",
+    installOnQuit: () => {
+      asked.push("waits for the end");
+      return true;
+    },
+    installAndRestart: () => {
+      asked.push("restart");
+      return true;
+    },
+  },
+});
+
+/** Resolves once `kept` holds: the app goes on with what it started between a step and the next. */
+async function until(kept: () => boolean): Promise<void> {
+  for (let tries = 0; tries < 400 && !kept(); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(kept()).toBe(true);
+}
 
 test("opens, and its settings name what the tray can show", async () => {
   const app = await open("./App.tsx", DESKTOP);
@@ -87,4 +119,100 @@ test("the window's three show the pointer: the close one red, the others washed"
   // The minimize one takes its wash, and the close one is back to nothing.
   expect(color("id:caption-minimize")).not.toBe(undefined);
   expect(color("id:caption-close")).not.toBe(red);
+});
+
+test("an update found at the start stands in the sidebar above what the tray follows, and restarts the app when asked", async () => {
+  asked = [];
+  const app = await open("./App.tsx", { ...DESKTOP, modules: feed(() => NEWER) });
+  const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
+  // Until the download is over nothing is shown: the look at the start does not show itself.
+  await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
+  expect(app.texts()).toContain(word("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded"));
+
+  // In the sidebar, above the device.
+  const card = app.layout("id:update-card");
+  const device = app.layout("id:device-card");
+  expect(card?.x).toBe(device?.x);
+  expect(card?.y).toBeLessThan(device?.y ?? 0);
+  // With the window open the app is not restarted on its own.
+  expect(asked).toEqual(["waits for the end"]);
+
+  // The settings page says the same, and its button is the restart.
+  await app.press(word("设置", "Settings"));
+  await app.scroll("id:update-action", 2000);
+  await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
+  expect(app.texts()).toContain(word("当前版本 1.1.0", "Version 1.1.0"));
+  expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
+  expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart."));
+  await app.press("id:update-action");
+  await until(() => asked.includes("restart"));
+  expect(asked).toEqual(["waits for the end", "restart"]);
+});
+
+test("the setting of the check at the start is kept", async () => {
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }) });
+  const shows = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
+  const kept = () => JSON.parse(app.storage()["earbuddy.settings.v1"]).checkUpdates;
+  await app.press(shows("设置", "Settings"));
+  await app.scroll(shows("启动时检查更新", "Check for updates at startup"), 2000);
+  // Off when the app started; on, then off again.
+  await app.press("label:" + shows("启动时检查更新", "Check for updates at startup"));
+  await until(() => kept() === true);
+  await app.press("label:" + shows("启动时检查更新", "Check for updates at startup"));
+  await until(() => kept() === false);
+  expect(app.texts()).toContain(shows("启动时检查更新", "Check for updates at startup"));
+});
+
+test("a check from the settings page says what it found, and the one that failed can be made again", async () => {
+  let finds: () => unknown = async () => null;
+  const app = await open("./App.tsx", {
+    ...DESKTOP,
+    storage: saved({ checkUpdates: false }),
+    modules: feed(() => finds()),
+  });
+  const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
+  const onScreen = (zh: string, en: string) => until(() => app.texts().includes(word(zh, en)));
+  await app.press(word("设置", "Settings"));
+  await app.scroll("id:update-action", 2000);
+  await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
+
+  // Nothing is said until asked for; then the good news stays on the row, and out of the sidebar.
+  expect(app.texts()).not.toContain(word("已是最新版本。", "This is the newest version."));
+  await app.press("id:update-action");
+  await onScreen("已是最新版本。", "This is the newest version.");
+  expect(app.shows("id:update-card")).toBe(false);
+
+  // A check that does not go through can be made again…
+  finds = () => {
+    throw new Error("offline");
+  };
+  await app.press("id:update-action");
+  await onScreen("检查更新失败，稍后再试。", "The check failed. Try again later.");
+  expect(app.texts()).toContain(word("重试", "Retry"));
+
+  // …and the sidebar then shows what is found, as it does at the start.
+  finds = () => NEWER;
+  await app.press("id:update-action");
+  await onScreen("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart.");
+  expect(app.texts()).toContain(word("当前版本 1.1.0", "Version 1.1.0"));
+  expect(app.shows("id:update-card")).toBe(true);
+});
+
+test("with the window away at the start, the update is put in place at once and the app comes back with the window away", async () => {
+  asked = [];
+  const first = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: false }), modules: feed(() => NEWER) });
+  expect(first.texts()).toEqual([]);
+  // The look at the start comes a moment after the app; the step keeps it going until then.
+  await first.waitUntil(() => asked.includes("restart"), { timeout: 9000 });
+  expect(asked).toEqual(["waits for the end", "restart"]);
+  expect(first.storage()["earbuddy.updateWindow.v1"]).toBe("away");
+
+  // The run that follows: the window stays away, whatever its setting, and the note is used up.
+  const second = await open("./App.tsx", {
+    ...DESKTOP,
+    storage: { ...saved({ checkUpdates: false }), "earbuddy.updateWindow.v1": "away" },
+  });
+  await second.wait(600);
+  expect(second.texts()).toEqual([]);
+  expect(second.storage()["earbuddy.updateWindow.v1"]).toBeUndefined();
 });

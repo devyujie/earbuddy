@@ -4,6 +4,7 @@ import { bindMainWindow, focusMain, hideMain, mainShown, showMain } from "./src/
 import { followAppearance } from "./src/state/appearance";
 import { checkNotifyPermission, startMonitor, watchLowBattery } from "./src/state/monitor";
 import { loadSettings, settings } from "./src/state/settings";
+import { followUpdateChecks, windowBeforeUpdate } from "./src/state/updater";
 import { Shell } from "./src/ui/Shell";
 import { GLASS } from "./src/ui/material";
 import { checkLaunchAtLogin, startTray } from "./src/ui/TrayLayer";
@@ -21,11 +22,14 @@ function App() {
   startMonitor();
   watchLowBattery();
   followAppearance();
+  followUpdateChecks();
   void checkNotifyPermission();
   void checkLaunchAtLogin();
   // The window waits for the settings, which say whether it opens at all.
-  void loadSettings().then(() => {
-    if (mainShown() === null) mainShown.set(settings().showOnStart);
+  void loadSettings().then(async () => {
+    // After a restart into an update the app comes back as it stood, the window shown or away; any other start follows the setting.
+    const kept = await windowBeforeUpdate();
+    if (mainShown() === null) mainShown.set(kept === null ? settings().showOnStart : kept === "shown");
   });
 
   // Launching the app again, or the system asking for it, brings its window.

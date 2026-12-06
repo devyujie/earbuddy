@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, Storage } from "nsh";
+import { cleanup, computed, effect, signal, Storage } from "nsh";
 import { Application, Tray } from "nsh/desktop";
 import { Bluetooth, Taskbar } from "earbuddy-native";
 import { s } from "../lib/i18n";
@@ -6,9 +6,16 @@ import { trayBitmap } from "../lib/trayIcons";
 import { showMain } from "../state/app";
 import { batteryText, monitor, trayColor } from "../state/monitor";
 import { settings } from "../state/settings";
+import { restartToUpdate, updateState } from "../state/updater";
 
 /** Whether the system opens the app at login; `null` where it cannot say (run from `nsh run`). */
 export const launchAtLogin = signal<boolean | null>(null);
+
+/** The update that waits for a restart, once one does; `null` otherwise, and so unchanged while a download is told of. */
+const updateReady = computed(() => {
+  const update = updateState();
+  return update.phase === "ready" ? { version: update.version } : null;
+});
 
 /** Asks the system, to show its setting. */
 export async function checkLaunchAtLogin(): Promise<void> {
@@ -53,6 +60,8 @@ export function startTray(): void {
     const status = monitor.tray();
     const atLogin = launchAtLogin();
     const said = status.state === "level" && status.device ? `${status.device.name} · ${batteryText(status.device)}` : status.tooltip || s("appName");
+    // With an update waiting, a restart is what puts it in place; the menu says so. (Only that is followed here, not the download's progress, so the icon is not redrawn for it.)
+    const waiting = updateReady();
     Tray.set({
       icon: trayBitmap({ mode: config.trayMode, level: status.level, state: status.state, color: trayColor(status, config, monitor.taskbarLight()) }),
       // The taskbar keeps the first text an icon came with as its name in its own settings,
@@ -68,7 +77,7 @@ export function startTray(): void {
         { label: s("refresh"), onSelect: () => void refreshDevices() },
         { type: "separator" },
         { label: s("openAtLogin"), checked: atLogin === true, disabled: atLogin === null, onSelect: () => void setLaunchAtLogin(atLogin !== true) },
-        { label: s("restart"), onSelect: () => Application.restart() },
+        { label: waiting ? s("updateRestartVersion", { version: waiting.version ?? "" }) : s("restart"), onSelect: () => void (waiting ? restartToUpdate() : Application.restart()) },
         { type: "separator" },
         { label: s("quit"), onSelect: () => Application.quit() },
       ],

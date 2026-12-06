@@ -15,6 +15,7 @@ import { paneEdge } from "./glass";
 import { Icon, SLIDE, Status, Text, View, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
+import { UpdateCard } from "./Update";
 
 /** The pages, and what stands for each in the navigation. */
 const NAV: readonly (readonly [Page, "home" | "devices" | "settings", IconName])[] = [
@@ -137,7 +138,7 @@ function Mark() {
   return <Image src={svg()} style={{ width: 12, height: 12 }} />;
 }
 
-/** The sidebar: the three pages, with a lens under the one shown, and at its foot what the tray follows now. */
+/** The sidebar: the three pages, with a lens under the one shown, and at its foot what the tray follows now, under a word of the update when there is one. */
 function Sidebar() {
   let lens: ViewRef | null = null;
   let seen = false;
@@ -165,6 +166,7 @@ function Sidebar() {
         ))}
       </View>
       <View class="min-h-2 flex-1" />
+      <UpdateCard />
       <DeviceCard />
     </View>
   );
@@ -221,6 +223,7 @@ function DeviceCard() {
   };
   return (
     <View
+      testID="device-card"
       class={`flex-col ${GLASS ? "rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-0.5 pl-0.5 pr-0.5 pt-3"}`}
       style={GLASS ? { backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` } : undefined}
     >

@@ -48,6 +48,12 @@ export function paneEdge(strong: EdgeToken, rim: RimToken = ""): string {
   return `inset 0 0 0 0.5px ${token(strong)}, ${rim ? `inset 0 1px 0 ${token("rim")}, ` : ""}0 1px 3px ${token("drop")}`;
 }
 
+/** A small card on the pane, as the lens under the page shown is: the same tint, with its two lines and its drop. Nothing flat. */
+export function lensStyle(): ViewStyle {
+  if (!GLASS) return {};
+  return { backgroundColor: token("lens"), boxShadow: paneEdge("lens-edge", "rim") };
+}
+
 /** The boundary of a control on paper alone: a hairline's color and nothing over glass. */
 export function fieldBorder(): ViewStyle {
   return GLASS ? {} : { borderWidth: 1, borderColor: token("input") };
