@@ -72,8 +72,10 @@ jobs:
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             if ("${{ github.ref_name }}" -ne "main") { throw "A release is made from main, not from ${{ github.ref_name }}" }
             # The tag is made at the end, once everything passed. A tag already on the remote means this version is out.
-            git ls-remote --exit-code --tags origin "refs/tags/$tag"
-            if ($LASTEXITCODE -eq 0) { throw "$tag is already on the remote: $version is out. Bump the version in nsh.json." }
+            # (No `--exit-code`: asked for a tag that is not there, git says nothing and ends well; it ends ill only where it could not ask.)
+            $already = git ls-remote --tags origin "refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0) { throw "The remote could not be asked whether $tag exists." }
+            if ($already) { throw "$tag is already on the remote: $version is out. Bump the version in nsh.json." }
           } elseif ("${{ github.ref_name }}" -ne $tag) { throw "The tag ${{ github.ref_name }} is not $tag, the version in nsh.json" }
           "version=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 

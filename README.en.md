@@ -22,7 +22,7 @@ A Bluetooth earbud battery monitor that lives in the Windows taskbar. The tray i
 - **The charge drawn as rings.** One ring for the left earbud, one for the right, one more for the charging case when the device reports it. Connected, low, under the line and not connected each have a color, with the state written beside it.
 - **Three pages and a sidebar.** Home shows a ring for each battery; Devices lists every paired earbud with how it is read; Settings covers the icon, reading, warnings, language, appearance, the window, startup and updates.
 - **Window buttons.** Minimize, maximize and close at the top right. Choose what the close button does: hide the window, or quit the app.
-- **It updates itself.** A look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress at the foot of the sidebar; once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. The look can be turned off in the settings.
+- **It updates itself.** A look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress at the foot of the sidebar; once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. The look can be turned off in the settings. The update comes from GitHub, by way of the proxy Windows' settings name; on a network that cannot reach GitHub, none arrives.
 - **Chinese and English.** Follow the system or pick one; the interface, the tray menu and the notifications change together.
 - **A frosted window.** The system's acrylic on Windows 11 22H2 and later; the same layout in flat colors on earlier Windows.
 

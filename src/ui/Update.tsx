@@ -1,5 +1,6 @@
 import { token } from "nsh";
 import { s } from "../lib/i18n";
+import { UPDATES } from "../lib/features";
 import { GLASS } from "./material";
 import { lensStyle } from "./glass";
 import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type UpdateState } from "../state/updater";
@@ -26,6 +27,7 @@ export function updateLine(state: UpdateState = updateState(), short = false): s
     case "manual":
       return short ? s("updateManualShort", { version }) : s("updateManual", { version });
     case "failed":
+      if (state.failed === "unreached") return s("updateUnreached");
       if (state.failed === "check") return s("updateCheckFailed");
       if (state.failed === "install") return s("updateInstallFailed");
       return s("updateDownloadFailed");
@@ -95,7 +97,7 @@ export function UpdateCard() {
   const done = () => (phase() === "downloading" ? null : action(updateState()));
   return (
     <>
-      <If when={phase() === "downloading" || phase() === "ready" || phase() === "manual" || phase() === "failed"}>
+      <If when={UPDATES && (phase() === "downloading" || phase() === "ready" || phase() === "manual" || phase() === "failed")}>
         <View
           class={`flex-col ${GLASS ? "mb-2 rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-3 pl-0.5 pr-0.5 pt-3"}`}
           style={GLASS ? lensStyle() : undefined}

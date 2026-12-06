@@ -26,6 +26,7 @@
 - 玻璃只用在窗体和控件上，内容区保持实底。界面改动先改设计稿 `design/ui-sketch.html`。
 - 新增第三方内容时，同步 `src/lib/credits.ts`（应用里“开源许可”弹窗的内容）和两份 `THIRD_PARTY_NOTICES`。
 - 应用图标由 `scripts/make-icon.cjs` 和 `scripts/render-icon.ps1` 生成：换图标就改脚本，再依序运行。
+- 在线更新由 `src/lib/features.ts` 的 `UPDATES` 说了算：改成 `false`，设置页的“更新”一节和侧栏的提示都不再出现，应用也不再查，测它的用例自动跳过。发版流程照跑；要连 Release 里的更新包也不出，再去掉 `nsh.json` 的 `updater`。
 - `.agents/skills/` 下新增 skill 时，许可信息记进 `THIRD_PARTY_NOTICES`。
 
 ## 写 nsh 时

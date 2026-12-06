@@ -9,3 +9,5 @@ publish = false
 [dependencies]
 nsh-core = { version = "0.8.1", features = ["svg"] }
 png = "0.18"
+# The app's update is asked for by a way of the app's own (src/net.rs): the client the runtime itself asks with, as it has it.
+ureq = { version = "~3.5.2", features = ["platform-verifier", "socks-proxy"] }

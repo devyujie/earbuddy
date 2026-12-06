@@ -214,6 +214,7 @@ export const strings = {
   updateManual: { zh: "有新版本 {version}，这里不能自己安装，请到 GitHub 下载。", en: "Version {version} is out. It cannot be installed from here; get it on GitHub." },
   updateManualShort: { zh: "有新版本 {version}", en: "Version {version} is out" },
   updateCheckFailed: { zh: "检查更新失败，稍后再试。", en: "The check failed. Try again later." },
+  updateUnreached: { zh: "连不上 GitHub，看一下网络或代理，稍后再试。", en: "GitHub could not be reached. Check the network or the proxy, then try again." },
   updateDownloadFailed: { zh: "新版本没能下载完。", en: "The update did not finish downloading." },
   updateInstallFailed: { zh: "新版本没能换上，请到 GitHub 下载安装包。", en: "The update could not be put in place; get the installer on GitHub." },
   updateRestart: { zh: "重新启动", en: "Restart" },

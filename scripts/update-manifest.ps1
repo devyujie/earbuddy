@@ -17,7 +17,11 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $app = Get-Content (Join-Path $root "nsh.json") -Raw -Encoding UTF8 | ConvertFrom-Json
 $github = $app.updater.github
-if (-not $github) { throw "nsh.json has no updater.github: the app does not look for a newer version, so there is no Release for the manifest to point at." }
+if (-not $github) {
+  # The app is built without its update (src/lib/features.ts can take it out), and its package says so: a Release has nothing to carry for it.
+  Write-Host "nsh.json has no updater.github: the app does not update itself, so the Release carries no manifest."
+  exit 0
+}
 $version = $app.version
 $outDir = Join-Path $root $Out
 $named = "$($app.name)-$version-windows-x86_64.zip"

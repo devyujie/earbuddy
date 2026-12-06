@@ -211,6 +211,12 @@ pub type HKEY = HANDLE;
 pub const HKEY_CURRENT_USER: HANDLE = 0x8000_0001usize as HANDLE;
 /// The value has to be a `REG_DWORD`.
 pub const RRF_RT_REG_DWORD: DWORD = 0x0000_0010;
+/// The value has to be a `REG_SZ`.
+pub const RRF_RT_REG_SZ: DWORD = 0x0000_0002;
+/// `ERROR_MORE_DATA`: what `RegGetValueW` says with a buffer too short.
+const ERROR_MORE_DATA: i32 = 234;
+/// Under `HKEY_CURRENT_USER`: where Windows keeps the settings of the web proxy, the ones its own settings page changes.
+const INTERNET_SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
 /// `STANDARD_RIGHTS_READ | KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS`.
 pub const KEY_READ: DWORD = 0x0002_0009;
 pub const KEY_SET_VALUE: DWORD = 0x0000_0002;
@@ -373,6 +379,64 @@ pub fn registry_dword(hkey: HANDLE, path: &str, name: &str) -> Option<u32> {
     };
     // `ERROR_SUCCESS`, which every Win32 call returns as a `LONG`.
     (status == 0).then_some(value)
+}
+
+/// The `REG_SZ` called `name` under the registry key `path` of `hkey`, without
+/// its NUL; `None` when it is not there.
+pub fn registry_string(hkey: HANDLE, path: &str, name: &str) -> Option<String> {
+    let (path, name) = (wide(path), wide(name));
+    let mut size: DWORD = 0;
+    // SAFETY: the strings end in a NUL, and with no buffer the call only says how long the value is.
+    let asked = unsafe {
+        RegGetValueW(hkey, path.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, core::ptr::null_mut(), core::ptr::null_mut(), &mut size)
+    };
+    if asked != 0 && asked != ERROR_MORE_DATA {
+        return None;
+    }
+    // A setting of Windows' is a line, not a document.
+    let mut buffer = vec![0u8; size.clamp(2, 65_536) as usize];
+    // SAFETY: as above, and the buffer is as long as the length the call gave.
+    let read = unsafe {
+        RegGetValueW(hkey, path.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, core::ptr::null_mut(), buffer.as_mut_ptr().cast(), &mut size)
+    };
+    if read != 0 {
+        return None;
+    }
+    let units: Vec<u16> = buffer.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect();
+    Some(String::from_utf16_lossy(&units))
+}
+
+/// The proxy Windows is set to send what goes on the web through, as what a
+/// program connects to (`http://127.0.0.1:7900`): `None` where none is set,
+/// or a script names it (an automatic configuration script), which only the
+/// programs that run such a script can ask.
+pub fn system_proxy() -> Option<String> {
+    if registry_dword(HKEY_CURRENT_USER, INTERNET_SETTINGS, "ProxyEnable") != Some(1) {
+        return None;
+    }
+    proxy_address(&registry_string(HKEY_CURRENT_USER, INTERNET_SETTINGS, "ProxyServer")?)
+}
+
+/// The address in the setting's spelling: `host:port`, which stands for every
+/// kind of traffic; or one per kind (`https=…;http=…;socks=…`), from which
+/// the secure kind is taken and else the plain one. Socks is left out: it is
+/// not what an HTTP proxy is asked as.
+fn proxy_address(setting: &str) -> Option<String> {
+    let kinds: Vec<(&str, &str)> = setting.split(';').filter_map(|part| part.trim().split_once('=')).map(|(kind, address)| (kind.trim(), address.trim())).collect();
+    let chosen = if kinds.is_empty() {
+        setting.trim()
+    } else if let Some((_, address)) = kinds.iter().find(|(kind, _)| kind.eq_ignore_ascii_case("https")).or_else(|| kinds.iter().find(|(kind, _)| kind.eq_ignore_ascii_case("http"))) {
+        *address
+    } else {
+        return None;
+    };
+    let chosen = chosen.trim().trim_matches('"').trim();
+    let address = chosen.strip_prefix("http://").unwrap_or(chosen);
+    // An address is a host and a port: anything else names nothing to connect to.
+    if address.is_empty() || address.contains(['/', ' ', '=']) {
+        return None;
+    }
+    Some(format!("http://{address}"))
 }
 
 /// A device property as the property store holds it.
@@ -692,5 +756,20 @@ mod tests {
         assert_eq!(Property::parse(DEVPROP_TYPE_SINT16, &80u16.to_le_bytes()), Some(Property::Signed(80)));
         assert_eq!(Property::parse(DEVPROP_TYPE_SINT32, &(-5i32).to_le_bytes()), Some(Property::Signed(-5)));
         assert!(windows_version().is_some_and(|version| version.starts_with("10.0.")), "RtlGetVersion says the Windows version, which a compatibility manifest makes other calls not say");
+    }
+
+    #[test]
+    fn reads_the_proxy_as_the_settings_spell_it() {
+        // `ProxyServer`, as Windows' settings page and the proxy programs write it.
+        assert_eq!(proxy_address("127.0.0.1:7900").as_deref(), Some("http://127.0.0.1:7900"));
+        assert_eq!(proxy_address(" 192.168.1.2:8080 ").as_deref(), Some("http://192.168.1.2:8080"));
+        assert_eq!(proxy_address("http://127.0.0.1:7890").as_deref(), Some("http://127.0.0.1:7890"));
+        assert_eq!(proxy_address("http=10.0.0.1:3128;https=10.0.0.2:3129;ftp=10.0.0.3:3130;socks=10.0.0.4:1080").as_deref(), Some("http://10.0.0.2:3129"));
+        // The secure kind is not named: the plain one is taken.
+        assert_eq!(proxy_address("http=10.0.0.1:3128;ftp=10.0.0.3:3130").as_deref(), Some("http://10.0.0.1:3128"));
+        // Socks alone is no HTTP proxy, and neither is an address that is not one.
+        assert_eq!(proxy_address("socks=127.0.0.1:1080"), None);
+        assert_eq!(proxy_address(""), None);
+        assert_eq!(proxy_address("proxy = on"), None);
     }
 }

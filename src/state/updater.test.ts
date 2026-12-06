@@ -4,8 +4,9 @@ import { Storage, appInfo } from "nsh";
 import { afterEach, expect, test } from "nsh/test";
 import { updateLine, updateMeasure } from "../ui/Update";
 import { hideMain, showMain } from "./app";
+import { UPDATES } from "../lib/features";
 import { update as save } from "./settings";
-import { busy, checkForUpdates, restartToUpdate, runtime, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
+import { busy, checkForUpdates, restartToUpdate, runtime, unreached, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
 
 /** A newer version, as the runtime's check reports one that can be installed from here. */
 const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
@@ -41,7 +42,7 @@ afterEach(async () => {
 /** Lets what a flow started reach its next step; after each test too, so a flow left waiting is over before the next. */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("a newer version is downloaded and waits for the end of the run; the sidebar is told how far it is", async () => {
+(UPDATES ? test : test.skip)("a newer version is downloaded and waits for the end of the run; the sidebar is told how far it is", async () => {
   // The window is open, as this one is while the app is looked at.
   showMain();
   // What the port was given to tell the progress with: the app's own function.
@@ -91,7 +92,7 @@ test("a newer version is downloaded and waits for the end of the run; the sideba
   expect(await Storage.getItem(WINDOW)).toBe("shown");
 });
 
-test("with the window away the change is made at once, and the run that follows starts with the window away", async () => {
+(UPDATES ? test : test.skip)("with the window away the change is made at once, and the run that follows starts with the window away", async () => {
   hideMain();
   steer({ ...change, ...finds, installAndRestart: async () => void asked.push("restart") });
   await checkForUpdates(false);
@@ -104,7 +105,7 @@ test("with the window away the change is made at once, and the run that follows 
   expect(await Storage.getItem(LEFT)).toBe(appInfo().version ?? "unknown");
 });
 
-test("a restart that did not bring the change is not made again on its own; by hand it still is", async () => {
+(UPDATES ? test : test.skip)("a restart that did not bring the change is not made again on its own; by hand it still is", async () => {
   // A run of the version that restarted last, still: the change did not hold.
   await Storage.setItem(LEFT, appInfo().version ?? "unknown");
   hideMain();
@@ -118,7 +119,7 @@ test("a restart that did not bring the change is not made again on its own; by h
   expect(asked).toEqual(["restart"]);
 });
 
-test("a restart that could not make the change is said, with where to get it by hand", async () => {
+(UPDATES ? test : test.skip)("a restart that could not make the change is said, with where to get it by hand", async () => {
   hideMain();
   steer({ ...change, ...finds, installAndRestart: async () => {
     throw new Error("locked");
@@ -132,7 +133,7 @@ test("a restart that could not make the change is said, with where to get it by 
   await restartToUpdate();
 });
 
-test("a check the person asked for says how it went; the one at the start says nothing", async () => {
+(UPDATES ? test : test.skip)("a check the person asked for says how it went; the one at the start says nothing", async () => {
   steer({ check: async () => null });
   await checkForUpdates(true);
   expect(updateState().phase).toBe("current");
@@ -151,9 +152,19 @@ test("a check the person asked for says how it went; the one at the start says n
   expect(await checkForUpdates(true)).toBe("unanswered");
   expect(updateState()).toMatchObject({ phase: "failed", failed: "check" });
   expect(updateLine()).toBe("The check failed. Try again later.");
+
+  // Never reaching GitHub is said as that: where a proxy or the network is to look.
+  steer({ check: async () => {
+    throw new Error("https://github.com/devyujie/earbuddy/releases/latest/download/latest.json: timeout: connect");
+  } });
+  await checkForUpdates(true);
+  expect(updateState()).toMatchObject({ phase: "failed", failed: "unreached" });
+  expect(updateLine()).toBe("GitHub could not be reached. Check the network or the proxy, then try again.");
+  expect(unreached(new Error("io: 远程主机强迫关闭了一个现有的连接。 (os error 10054)"))).toBe(true);
+  expect(unreached(new Error("https://github.com/x/latest.json: HTTP status 404"))).toBe(false);
 });
 
-test("a version that cannot be installed from here is said, and where it is got", async () => {
+(UPDATES ? test : test.skip)("a version that cannot be installed from here is said, and where it is got", async () => {
   steer({ check: async () => ({ ...NEWER, canInstall: false }) });
   await checkForUpdates(false);
   expect(updateState()).toMatchObject({ phase: "manual", version: "1.2.0", url: NEWER.url });
@@ -162,7 +173,7 @@ test("a version that cannot be installed from here is said, and where it is got"
   await restartToUpdate();
 });
 
-test("a download that does not go through is said, with the version it was of", async () => {
+(UPDATES ? test : test.skip)("a download that does not go through is said, with the version it was of", async () => {
   steer({ ...finds, download: async () => {
     throw new Error("cut");
   } });
@@ -171,7 +182,7 @@ test("a download that does not go through is said, with the version it was of", 
   expect(updateLine()).toBe("The update did not finish downloading.");
 });
 
-test("the lines read in Chinese too", async () => {
+(UPDATES ? test : test.skip)("the lines read in Chinese too", async () => {
   await save({ language: "zh" });
   const state = { ...updateState(), version: "1.2.0", received: 0, total: 100 };
   expect(updateLine({ ...state, phase: "checking" })).toBe("正在检查更新…");

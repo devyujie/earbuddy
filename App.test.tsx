@@ -3,6 +3,7 @@
 // and the appearance, what is chosen is kept, and an update shows where it
 // stands.
 import { expect, open, test } from "nsh/test";
+import { UPDATES } from "./src/lib/features";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
@@ -121,7 +122,7 @@ test("the window's three show the pointer: the close one red, the others washed"
   expect(color("id:caption-close")).not.toBe(red);
 });
 
-test("an update found at the start stands in the sidebar above what the tray follows, and restarts the app when asked", async () => {
+(UPDATES ? test : test.skip)("an update found at the start stands in the sidebar above what the tray follows, and restarts the app when asked", async () => {
   asked = [];
   const app = await open("./App.tsx", { ...DESKTOP, modules: feed(() => NEWER) });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
@@ -149,7 +150,7 @@ test("an update found at the start stands in the sidebar above what the tray fol
   expect(asked).toEqual(["waits for the end", "restart"]);
 });
 
-test("the setting of the check at the start is kept", async () => {
+(UPDATES ? test : test.skip)("the setting of the check at the start is kept", async () => {
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }) });
   const shows = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   const kept = () => JSON.parse(app.storage()["earbuddy.settings.v1"]).checkUpdates;
@@ -163,7 +164,7 @@ test("the setting of the check at the start is kept", async () => {
   expect(app.texts()).toContain(shows("启动时检查更新", "Check for updates at startup"));
 });
 
-test("a check from the settings page says what it found, and the one that failed can be made again", async () => {
+(UPDATES ? test : test.skip)("a check from the settings page says what it found, and the one that failed can be made again", async () => {
   let finds: () => unknown = async () => null;
   const app = await open("./App.tsx", {
     ...DESKTOP,
@@ -198,7 +199,7 @@ test("a check from the settings page says what it found, and the one that failed
   expect(app.shows("id:update-card")).toBe(true);
 });
 
-test("with the window away at the start, the update is put in place at once and the app comes back with the window away", async () => {
+(UPDATES ? test : test.skip)("with the window away at the start, the update is put in place at once and the app comes back with the window away", async () => {
   asked = [];
   const first = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: false }), modules: feed(() => NEWER) });
   expect(first.texts()).toEqual([]);

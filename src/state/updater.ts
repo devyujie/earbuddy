@@ -1,6 +1,8 @@
 import { Storage, appInfo, computed, effect, openUrl, signal } from "nsh";
+import { System } from "earbuddy-native";
 import { checkForUpdate, downloadUpdate, installAndRestart, installOnQuit, type AppUpdate, type UpdateCheckOptions, type UpdateProgress } from "nsh/updater";
 import { zh } from "../lib/i18n";
+import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { mainShown } from "./app";
 import { settings } from "./settings";
@@ -57,8 +59,8 @@ export interface UpdateState {
   /** What the download has received so far, and all of it once that is known. */
   received: number;
   total: number | null;
-  /** What did not go through. */
-  failed: "check" | "download" | "install" | null;
+  /** What did not go through: a look (the source not reached, or it refused), a download, or the change. */
+  failed: "unreached" | "check" | "download" | "install" | null;
 }
 
 /** How a look ended: the source answered, or it did not. */
@@ -99,6 +101,13 @@ const LEFT = "earbuddy.updateLeft.v1";
 export const busy = (): boolean => updateState().phase === "checking" || updateState().phase === "downloading";
 
 /**
+ * Whether a failed request is of never reaching the source: no way to it, no
+ * answer in time, or a connection closed on the way. What the source said
+ * once reached, it answered, whatever it went on to say.
+ */
+export const unreached = (error: unknown): boolean => /timeout|connect|unreachable|dns|no route|network|os error 100(4[0-9]|5[0-9]|6[0-9])/i.test(String(error));
+
+/**
  * Looks for a newer version and, where there is one that can be installed
  * from here, downloads it and has it wait for the end of this run. Says
  * whether the source answered.
@@ -109,15 +118,21 @@ export const busy = (): boolean => updateState().phase === "checking" || updateS
  * update, and leaves what was said before when it gets no answer.
  */
 export async function checkForUpdates(asked: boolean): Promise<Answer> {
-  if (busy()) return "answered";
+  if (!UPDATES || busy()) return "answered";
   if (asked) updateState.set({ ...NONE, phase: "checking" });
+  // The requests go where Windows sends its web traffic, which it may have been told since the last look.
+  try {
+    System.followProxy();
+  } catch (error) {
+    console.warn("update: proxy not followed", error);
+  }
   let answer: AppUpdate | null;
   try {
     // In the language the app shows, for the manifest's notes in it.
     answer = await runtime.check({ locale: zh() ? "zh-CN" : "en" });
   } catch (error) {
     console.warn("update: not checked", error);
-    if (asked) updateState.set({ ...NONE, phase: "failed", failed: "check" });
+    if (asked) updateState.set({ ...NONE, phase: "failed", failed: unreached(error) ? "unreached" : "check" });
     return "unanswered";
   }
   if (answer === null) {
@@ -185,6 +200,7 @@ export function startUpdateChecks(): () => void {
 
 /** Looks for an update while the setting says so. Call once, in the app root. */
 export function followUpdateChecks(): void {
+  if (!UPDATES) return;
   effect(() => (looking() ? startUpdateChecks() : undefined));
 }
 
@@ -209,7 +225,7 @@ export async function windowBeforeUpdate(): Promise<WindowKept | null> {
 
 /** Restarts the app with the update that waits, if one does. */
 export async function restartToUpdate(): Promise<void> {
-  if (updateState().phase !== "ready") return;
+  if (!UPDATES || updateState().phase !== "ready") return;
   await restartWithUpdate(false);
 }
 

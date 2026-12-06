@@ -5,6 +5,7 @@
 mod appearance;
 mod devkeys;
 mod model;
+mod net;
 mod pnp;
 mod tray;
 mod win32;
@@ -95,7 +96,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Taskbar>();
 }
 
-/// What this system is, which says what the window can be drawn with.
+/// What this system is, which says what the window can be drawn with, and how it reaches the web.
 #[module]
 pub struct System;
 
@@ -105,6 +106,20 @@ impl System {
     /// From 22621 (Windows 11 22H2) the window manager can frost a window.
     pub fn windows_build() -> u32 {
         win32::windows_build().unwrap_or(0)
+    }
+
+    /// Makes the app's update take the way Windows sends its own web
+    /// traffic: through the proxy Windows' own settings name, where one is
+    /// set, as the browsers' traffic does. From then on each of its requests
+    /// (the look for a newer version, and the download) reads the setting
+    /// again, so a proxy turned on or off since is followed. A proxy that
+    /// was in the environment when the app started is kept. Call before a
+    /// look for an update: only the first call that finds a proxy counts,
+    /// and where Windows names none, nothing changes. Resolves with the
+    /// proxy, as `http://<host>:<port>`, or with an empty string where
+    /// Windows names none (a proxy that a script names is not read).
+    pub fn follow_proxy() -> String {
+        net::follow_system_proxy()
     }
 }
 

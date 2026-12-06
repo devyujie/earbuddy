@@ -1,6 +1,7 @@
 import { Image, Scroll, appInfo, openUrl, token } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
+import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown } from "../state/app";
@@ -133,14 +134,16 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <Section title={s("updateSection")}>
-        <Row title={s("checkUpdates")} hint={s("checkUpdatesHint")}>
-          <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
-        </Row>
-        <Row title={s("updateVersion", { version: appInfo().version ?? "" })} hint={updateLine()}>
-          <UpdateButton />
-        </Row>
-      </Section>
+      <If when={UPDATES}>
+        <Section title={s("updateSection")}>
+          <Row title={s("checkUpdates")} hint={s("checkUpdatesHint")}>
+            <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
+          </Row>
+          <Row title={s("updateVersion", { version: appInfo().version ?? "" })} hint={updateLine()}>
+            <UpdateButton />
+          </Row>
+        </Section>
+      </If>
 
       <Foot />
     </Scroll>
