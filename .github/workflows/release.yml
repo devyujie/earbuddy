@@ -2,13 +2,19 @@
 #   EarBuddy-Setup-<version>.exe                 the installer (Inno Setup)
 #   EarBuddy-<version>-win-portable.zip          the same app without an installer
 #   EarBuddy-<version>-windows-x86_64.zip        the same app as the update archive, named for the app's own update
-#   latest.json, notes.zh.md                     what a running EarBuddy reads to find this version
-# The version is nsh.json's "version": bump it before a release. A release starts one of two ways:
+#   <id>-<build>.nshpkg                          the app's code alone, signed: an installed app that trusts the root
+#                                                key in nsh.json runs it from its next start (an OTA update)
+#   latest.json, latest.json.sig, notes.zh.md    what a running EarBuddy reads to find this version
+# The version and the build are nsh.json's: bump both before a release. A package is only run by an
+# app built with a lower build, so a build that was out before reaches no one. A release starts one of two ways:
 #   - "Run workflow" on the Actions page, from main: once everything passed, the head that was
 #     built is tagged `v<version>`.
-#   - a pushed tag `v<version>` (v1.1.0 for "version": "1.1.0").
+#   - a pushed tag `v<version>` (v1.2.0 for "version": "1.2.0").
+# A change in the interface alone (TSX) goes out in minutes with the OTA workflow, which publishes a package and a manifest.
 # Starting either takes write access to the repository.
 name: Release
+# A run started by a pushed tag is named for it; one from the button is named by its first step, which reads the version.
+run-name: release: ${{ github.ref_name }}
 
 on:
   push:
@@ -17,6 +23,8 @@ on:
 
 permissions:
   contents: write
+  # To name the run after its version, which a file says and the trigger cannot.
+  actions: write
 
 # Two releases at once would race for the same tag and the same files.
 concurrency:
@@ -64,10 +72,14 @@ jobs:
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
         shell: pwsh
 
-      - name: The version and its tag
+      - name: The version, its build and its tag
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
+          $app = Get-Content nsh.json -Raw | ConvertFrom-Json
+          $version = $app.version
+          $build = $app.build
           $tag = "v$version"
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             if ("${{ github.ref_name }}" -ne "main") { throw "A release is made from main, not from ${{ github.ref_name }}" }
@@ -75,9 +87,23 @@ jobs:
             # (No `--exit-code`: asked for a tag that is not there, git says nothing and ends well; it ends ill only where it could not ask.)
             $already = git ls-remote --tags origin "refs/tags/$tag"
             if ($LASTEXITCODE -ne 0) { throw "The remote could not be asked whether $tag exists." }
-            if ($already) { throw "$tag is already on the remote: $version is out. Bump the version in nsh.json." }
+            if ($already) { throw "$tag is already on the remote: $version is out. Bump the version and the build in nsh.json." }
           } elseif ("${{ github.ref_name }}" -ne $tag) { throw "The tag ${{ github.ref_name }} is not $tag, the version in nsh.json" }
+          # The run is named for the version, as one that a pushed tag started is.
+          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" -f name="release: v$version" --silent
+          if ($LASTEXITCODE -ne 0) { throw "The run could not be named." }
+          # A package is run only by an app built with a lower build: this build has to be newer than the last release's.
+          $last = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>$null
+          if ($LASTEXITCODE -eq 0 -and $last) {
+            $file = gh api "repos/$env:GITHUB_REPOSITORY/contents/nsh.json?ref=$last" --jq .content
+            if ($LASTEXITCODE -ne 0) { throw "The nsh.json of $last could not be read." }
+            $before = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((($file -join "") -replace "\s", ""))) | ConvertFrom-Json
+            if ([int]$build -le [int]$before.build) { throw "nsh.json says build $build, and $last was built with $($before.build): raise the build. An app runs a package only when its build is higher than its own." }
+          } else {
+            Write-Host "No release before this one: every build is newer."
+          }
           "version=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "package=$($app.id)-$build.nshpkg" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       # crates.io now and then answers 503 for a minute; a command that failed for that reason is run again.
       - name: Tests pass
@@ -88,11 +114,42 @@ jobs:
         shell: pwsh
         run: ./scripts/with-retry.ps1 -Command "./scripts/build-installer.ps1 -Out dist"
 
-      # What a running EarBuddy reads to find this version and download it (nsh.json "updater"):
-      # the manifest of the update archive, with what changed in both languages.
+      # The keys stay on the runner for this job alone: the manifest's key (nsh.json "updater.publicKey"), and the
+      # package's with the certificate a root key made for it (nsh.json "updater.packages.roots").
+      - name: The keys
+        shell: pwsh
+        env:
+          UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+          RELEASE_KEY: ${{ secrets.NSH_RELEASE_KEY }}
+          RELEASE_CERT: ${{ secrets.NSH_RELEASE_CERT }}
+        run: |
+          if (-not $env:UPDATE_KEY -or -not $env:RELEASE_KEY -or -not $env:RELEASE_CERT) {
+            throw "The repository is missing a secret: NSH_UPDATE_KEY, NSH_RELEASE_KEY and NSH_RELEASE_CERT sign the manifest and the package (CONTRIBUTING: releasing)."
+          }
+          $keys = Join-Path $env:RUNNER_TEMP "keys"
+          New-Item -ItemType Directory -Force -Path $keys | Out-Null
+          [IO.File]::WriteAllText((Join-Path $keys "update.secret"), $env:UPDATE_KEY.Trim() + "`n")
+          [IO.File]::WriteAllText((Join-Path $keys "release.secret"), $env:RELEASE_KEY.Trim() + "`n")
+          [IO.File]::WriteAllText((Join-Path $keys "release.cert"), $env:RELEASE_CERT.Trim() + "`n")
+          "keys=$keys" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      # The app's code as a signed package: what an installed app runs from its next start when nothing in the
+      # app itself changed (`nsh publish`). It is checked as an app trusting the root would.
+      - name: The package of the code
+        shell: pwsh
+        run: |
+          nsh publish --key "$env:keys\release.secret" --cert "$env:keys\release.cert" -o "dist/$env:package"
+          if ($LASTEXITCODE -ne 0) { throw "nsh publish failed ($LASTEXITCODE)" }
+          $rootKey = Join-Path $env:RUNNER_TEMP "root.pub"
+          [IO.File]::WriteAllText($rootKey, ((Get-Content nsh.json -Raw | ConvertFrom-Json).updater.packages.roots[0]) + "`n")
+          nsh verify "dist/$env:package" --root $rootKey
+          if ($LASTEXITCODE -ne 0) { throw "The package does not verify against the root in nsh.json ($LASTEXITCODE)" }
+
+      # What a running EarBuddy reads to find this version and download it (nsh.json "updater"): the manifest
+      # of the update archive and the package, signed, with what changed in both languages.
       - name: The update's manifest
         shell: pwsh
-        run: ./scripts/update-manifest.ps1 -Out dist
+        run: ./scripts/update-manifest.ps1 -Out dist -Key "$env:keys\update.secret" -Package "dist/$env:package"
 
       - uses: actions/upload-artifact@v7
         with:

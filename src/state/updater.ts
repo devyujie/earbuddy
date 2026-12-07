@@ -1,7 +1,7 @@
 import { Storage, computed, effect, openUrl, signal } from "nsh";
 import { Application } from "nsh/desktop";
 import { System } from "earbuddy-native";
-import { checkForUpdate, downloadUpdate, installOnQuit, type AppUpdate, type UpdateCheckOptions, type UpdateProgress } from "nsh/updater";
+import { checkForPackage, checkForUpdate, downloadPackage, downloadUpdate, installOnQuit, restartToPackage, type AppUpdate, type PackageUpdate, type UpdateCheckOptions, type UpdateProgress } from "nsh/updater";
 import { zh } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
@@ -10,17 +10,23 @@ import { settings } from "./settings";
 
 /**
  * The app's update. A look is taken at the start of a run and again while
- * the app runs; a newer version that can be installed from here is
- * downloaded and unpacked at once, to be put in place by the end of the run.
- * With the window away the app starts again as soon as nothing holds the
- * files the change renames; with the window up it waits for the person to
- * say when. The sidebar and the settings page read `updateState` for what to
+ * the app runs. A newer version of the whole app that can be installed from
+ * here is taken first: it is downloaded and unpacked at once, to be put in
+ * place by the end of the run. Where there is none, a newer package of the
+ * app's code alone is (an OTA update): it is downloaded too, and the next
+ * start runs it; the app that is installed stays what it is. With the window
+ * away the app starts again as soon as nothing holds the files the whole
+ * app's change renames; with the window up it waits for the person to say
+ * when. The sidebar and the settings page read `updateState` for what to
  * say.
  */
 
+/** What of the app is newer: the whole app, or a package of its code. */
+export type UpdateKind = "app" | "package";
+
 /** What the runtime does for an update. */
 export interface UpdatePort {
-  /** Asks the source in `nsh.json` for a newer version. */
+  /** Asks the source in `nsh.json` for a newer version of the app. */
   check(options?: UpdateCheckOptions | null): Promise<AppUpdate | null>;
   /** Downloads what the last check found, telling `onProgress` as bytes arrive. */
   download(onProgress?: ((progress: UpdateProgress) => void) | null): Promise<void>;
@@ -30,13 +36,28 @@ export interface UpdatePort {
   restart(): void;
   /** The files the change renames that could not be renamed now, apart in `; `; empty where the change could be made now. */
   held(): string;
+  /** Asks the source for a newer package of the app's code, which the app that is installed can run. */
+  checkPackage(options?: { locale?: string } | null): Promise<PackageUpdate | null>;
+  /** Downloads the package the last check found, telling `onProgress` as bytes arrive. */
+  downloadPackage(onProgress?: ((progress: UpdateProgress) => void) | null): Promise<void>;
+  /** Starts the app again into the package that was downloaded: this run ends, the next one runs it. */
+  restartInto(): void;
 }
 
 /**
  * The runtime's updater. The flow goes through it, so a test puts its own
  * here before one starts.
  */
-export const runtime: UpdatePort = { check: checkForUpdate, download: downloadUpdate, installOnQuit, restart: () => void Application.restart(), held: () => System.updateHeld() };
+export const runtime: UpdatePort = {
+  check: checkForUpdate,
+  download: downloadUpdate,
+  installOnQuit,
+  restart: () => void Application.restart(),
+  held: () => System.updateHeld(),
+  checkPackage: (options) => checkForPackage(options),
+  downloadPackage,
+  restartInto: () => void restartToPackage(),
+};
 
 /** Where the update stands. */
 export type UpdatePhase =
@@ -57,6 +78,8 @@ export type UpdatePhase =
 
 export interface UpdateState {
   phase: UpdatePhase;
+  /** What was found newer: the whole app, or a package of its code; `null` until something is. */
+  kind: UpdateKind | null;
   /** The version that was found; `null` until one is. */
   version: string | null;
   /** Where it is got by hand; `null` where the app can install it. */
@@ -71,7 +94,7 @@ export interface UpdateState {
 /** How a look ended: the source answered, or it did not. */
 export type Answer = "answered" | "unanswered";
 
-const NONE: UpdateState = { phase: "idle", version: null, url: null, received: 0, total: null, failed: null };
+const NONE: UpdateState = { phase: "idle", kind: null, version: null, url: null, received: 0, total: null, failed: null };
 
 /** Where the update stands. */
 export const updateState = signal<UpdateState>(NONE);
@@ -166,43 +189,73 @@ export async function checkForUpdates(asked: boolean): Promise<Answer> {
     if (asked) updateState.set({ ...NONE, phase: "failed", failed: unreached(error) ? "unreached" : "check" });
     return "unanswered";
   }
-  if (answer === null) {
-    updateState.set(asked ? { ...NONE, phase: "current" } : NONE);
+  if (answer !== null) {
+    const found: AppUpdate = answer;
+    const at = (patch: Partial<UpdateState>): UpdateState => ({ ...NONE, kind: "app", version: found.version, ...patch });
+    if (!found.canInstall) {
+      updateState.set(at({ phase: "manual", url: found.url }));
+      return "answered";
+    }
+    // Restarted for this version as often as the app does, and it took its place none of those times: said, with where to get it by hand, and not downloaded again.
+    if ((await restartsInto(found.version)) >= MOST_RESTARTS) {
+      updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
+      return "answered";
+    }
+    if (found.version === waiting) {
+      updateState.set(at({ phase: "ready" }));
+      return "answered";
+    }
+    return takeUpdate("app", found.version, at);
+  }
+  // No newer app: a newer package of the app's code, which the app that is installed can run.
+  let pack: PackageUpdate | null;
+  try {
+    pack = await runtime.checkPackage({ locale: zh() ? "zh-CN" : "en" });
+  } catch (error) {
+    // The source answered about the app, so it is reached: a package it does not speak of is taken as none.
+    console.warn("update: no package looked for", error);
+    pack = null;
+  }
+  if (pack === null) {
+    // A package that waits from a look before goes on waiting: a newer app there is not.
+    const kept = updateState();
+    updateState.set(kept.phase === "ready" && kept.kind === "package" ? kept : asked ? { ...NONE, phase: "current" } : NONE);
     return "answered";
   }
-  const found: AppUpdate = answer;
-  const at = (patch: Partial<UpdateState>): UpdateState => ({ ...NONE, version: found.version, ...patch });
-  if (!found.canInstall) {
-    updateState.set(at({ phase: "manual", url: found.url }));
-    return "answered";
-  }
-  // Restarted for this version as often as the app does, and it took its place none of those times: said, with where to get it by hand, and not downloaded again.
-  if ((await restartsInto(found.version)) >= MOST_RESTARTS) {
-    updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
-    return "answered";
-  }
+  const found: PackageUpdate = pack;
+  const at = (patch: Partial<UpdateState>): UpdateState => ({ ...NONE, kind: "package", version: found.version, ...patch });
   if (found.version === waiting) {
     updateState.set(at({ phase: "ready" }));
     return "answered";
   }
+  return takeUpdate("package", found.version, at);
+}
+
+/**
+ * Downloads what was found and has it wait for the end of this run. With
+ * the window away there is nothing to interrupt: the app starts again right
+ * away. With the window up the person says when.
+ */
+async function takeUpdate(kind: UpdateKind, version: string, at: (patch: Partial<UpdateState>) => UpdateState): Promise<Answer> {
   updateState.set(at({ phase: "downloading" }));
   try {
     // The interface is told often enough to see the bar move, not as often as the bytes come; the last byte always is.
     let told = 0;
-    await runtime.download((progress) => {
+    const onProgress = (progress: UpdateProgress) => {
       const now = Date.now();
       if (progress.total && progress.received < progress.total && now - told < PROGRESS_MS) return;
       told = now;
       updateState.set(at({ phase: "downloading", received: progress.received, total: progress.total ?? null }));
-    });
+    };
+    if (kind === "app") await runtime.download(onProgress);
+    else await runtime.downloadPackage(onProgress);
   } catch (error) {
     console.warn("update: not downloaded", error);
     updateState.set(at({ phase: "failed", failed: "download" }));
     return "answered";
   }
-  // With the window away there is nothing to interrupt: the app starts again right away, which puts the update in place. With the window up the person says when.
-  if (mainShown() === false) await changeWithoutWindow(at, found.version);
-  else await readied(at);
+  if (mainShown() === false) await changeWithoutWindow(kind, at, version);
+  else await readied(kind, at);
   return "answered";
 }
 
@@ -247,14 +300,14 @@ async function released(limit: number): Promise<boolean> {
 let concluding = false;
 
 /**
- * Notes the restart and starts the app again, which puts `version` in
- * place: the run that follows comes back with the window as it stood. Waits
- * first, as [`released`] says, for nothing to be held. `onItsOwn` is a
- * restart nobody asked for: where it cannot be noted, the app is not started
- * again, since no run would then know that a restart into `version` was made
- * already.
+ * Notes the restart and starts the app again: of the whole app, which puts
+ * `version` in place, or into the package that waits; the run that follows
+ * comes back with the window as it stood. Waits first, as [`released`] says,
+ * for nothing to be held. `onItsOwn` is a restart nobody asked for: where it
+ * cannot be noted, the app is not started again, since no run would then know
+ * that a restart into `version` was made already.
  */
-async function startAgain(version: string, limit: number, onItsOwn: boolean): Promise<void> {
+async function startAgain(kind: UpdateKind, version: string, limit: number, onItsOwn: boolean): Promise<void> {
   if (!(await released(limit)) || restarting() || concluding) return;
   concluding = true;
   const noted = await noteRestart(version);
@@ -265,7 +318,8 @@ async function startAgain(version: string, limit: number, onItsOwn: boolean): Pr
   restarting.set(true);
   concluding = false;
   try {
-    runtime.restart();
+    if (kind === "app") runtime.restart();
+    else runtime.restartInto();
   } catch (error) {
     console.warn("update: not restarted", error);
   }
@@ -296,24 +350,27 @@ const noteRestart = async (version: string): Promise<boolean> => {
  * the run that follows comes back with the window away. Where something is
  * still held after the wait, the update waits for the person instead.
  */
-async function changeWithoutWindow(at: (patch: Partial<UpdateState>) => UpdateState, version: string): Promise<void> {
-  if (!(await readied(at))) return;
-  await startAgain(version, patience.away, true);
+async function changeWithoutWindow(kind: UpdateKind, at: (patch: Partial<UpdateState>) => UpdateState, version: string): Promise<void> {
+  if (!(await readied(kind, at))) return;
+  await startAgain(kind, version, patience.away, true);
 }
 
 /**
- * Has what was downloaded unpacked and checked, to be put in place at the
- * end of this run, and says it is ready. Where that does not go through, it
- * is said, with where to get it by hand, and the answer is `false`.
+ * Has what was downloaded ready, and says it is: the whole app unpacked and
+ * checked, to be put in place at the end of this run; a package as it came,
+ * which the next start runs. Where the unpacking does not go through, it is
+ * said, with where to get it by hand, and the answer is `false`.
  */
-async function readied(at: (patch: Partial<UpdateState>) => UpdateState): Promise<boolean> {
-  try {
-    // Unpacked and checked now; from here whatever ends this run puts it in place, and a restart is only a restart.
-    await runtime.installOnQuit();
-  } catch (error) {
-    console.warn("update: not readied", error);
-    updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
-    return false;
+async function readied(kind: UpdateKind, at: (patch: Partial<UpdateState>) => UpdateState): Promise<boolean> {
+  if (kind === "app") {
+    try {
+      // Unpacked and checked now; from here whatever ends this run puts it in place, and a restart is only a restart.
+      await runtime.installOnQuit();
+    } catch (error) {
+      console.warn("update: not readied", error);
+      updateState.set(at({ phase: "failed", failed: "install", url: `${REPO}/releases` }));
+      return false;
+    }
   }
   updateState.set(at({ phase: "ready" }));
   return true;
@@ -376,9 +433,9 @@ export async function windowBeforeUpdate(): Promise<WindowKept | null> {
  * files.
  */
 export async function restartToUpdate(): Promise<void> {
-  const version = updateState().version;
-  if (!UPDATES || updateState().phase !== "ready" || version === null) return;
-  await startAgain(version, patience.asked, false);
+  const { kind, version } = updateState();
+  if (!UPDATES || updateState().phase !== "ready" || kind === null || version === null) return;
+  await startAgain(kind, version, patience.asked, false);
 }
 
 /** Opens where a version is got by hand. */

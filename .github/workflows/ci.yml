@@ -1,12 +1,16 @@
-# Every push to main and every pull request: the Rust and the TypeScript are
-# checked, the tests run (the Rust's and the interface's, headless), and the
-# app is built.
+# The app's checks, for a change that is not on main yet: the Rust and the TypeScript are checked,
+# the tests run (the Rust's and the interface's, headless), and the app is built.
+#
+# It runs for a pull request, and from the button. It does not run for a push to main: a release
+# (release.yml) runs the same tests before it builds, so on main they would be run twice for an hour
+# of a runner's time each; run `nsh check` and `nsh test` on a change before it is pushed (CONTRIBUTING).
 name: CI
+# A run from the button is named for the branch; one for a pull request by what it is.
+run-name: ci: ${{ github.event.pull_request.title || github.ref_name }}
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

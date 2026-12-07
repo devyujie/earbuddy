@@ -57,7 +57,7 @@ afterEach(async () => {
   patience.away = 10 * 1000;
   patience.asked = 3 * 1000;
   // What stands is the last test's doing: a new one starts with nothing going on, as a run does.
-  updateState.set({ phase: "idle", version: null, url: null, received: 0, total: null, failed: null });
+  updateState.set({ phase: "idle", kind: null, version: null, url: null, received: 0, total: null, failed: null });
   await Storage.removeItem(RESTARTS);
   await Storage.removeItem(WINDOW);
 });
@@ -268,6 +268,92 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   } });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "download", version: "1.2.0" });
+  expect(updateLine()).toBe("The update did not finish downloading.");
+});
+
+/** A newer package of the code, as the runtime's check reports one the app that is installed can run. */
+const PACKAGE = { version: "1.2.1", build: 8 };
+
+/** A newer app is taken before a newer package of its code: the package is not so much as looked for. */
+(UPDATES ? test : test.skip)("a newer app is taken before a newer package of the code", async () => {
+  showMain();
+  steer({ ...change, ...finds, checkPackage: async () => {
+    asked.push("package looked for");
+    return PACKAGE;
+  } });
+  await checkForUpdates(false);
+  expect(asked).toEqual(["waits for the end"]);
+  expect(updateState()).toMatchObject({ phase: "ready", kind: "app", version: "1.2.0" });
+});
+
+(UPDATES ? test : test.skip)("where no newer app is, a newer package of the code is downloaded as it is, and the restart goes into it", async () => {
+  showMain();
+  steer({
+    ...change,
+    check: async () => null,
+    checkPackage: async () => {
+      asked.push("package looked for");
+      return PACKAGE;
+    },
+    downloadPackage: async () => void asked.push("package downloaded"),
+    restartInto: () => void asked.push("restarts into the package"),
+  });
+  await checkForUpdates(false);
+  // Nothing is unpacked: a package is run by the next start, and the app that is installed stays.
+  expect(asked).toEqual(["package looked for", "package downloaded"]);
+  expect(updateState()).toMatchObject({ phase: "ready", kind: "package", version: "1.2.1" });
+  expect(updateLine()).toBe("Version 1.2.1 is downloaded and runs after a restart.");
+
+  asked = [];
+  await restartToUpdate();
+  expect(asked).toEqual(["restarts into the package"]);
+  // The run that follows comes back with the window as it stood, as after a restart into an app.
+  expect(await Storage.getItem(WINDOW)).toBe("shown");
+});
+
+(UPDATES ? test : test.skip)("with the window away, a package starts the app again on its own once nothing has been held", async () => {
+  hideMain();
+  steer({
+    ...change,
+    ...asking,
+    check: async () => null,
+    checkPackage: async () => PACKAGE,
+    downloadPackage: async () => undefined,
+    restartInto: () => void asked.push("restarts into the package"),
+  });
+  await checkForUpdates(false);
+  expect(asked).toEqual([...QUIET, "restarts into the package"]);
+  expect(restarting()).toBe(true);
+});
+
+(UPDATES ? test : test.skip)("a package that waits goes on waiting under a look that finds nothing else; a look that finds nothing at all says so when asked", async () => {
+  showMain();
+  steer({ ...change, check: async () => null, checkPackage: async () => PACKAGE, downloadPackage: async () => undefined });
+  await checkForUpdates(false);
+  asked = [];
+  // Found again, it is not downloaded a second time.
+  await checkForUpdates(false);
+  await checkForUpdates(true);
+  expect(asked).toEqual([]);
+  expect(updateState()).toMatchObject({ phase: "ready", kind: "package", version: "1.2.1" });
+
+  steer({ check: async () => null, checkPackage: async () => null });
+  await checkForUpdates(true);
+  expect(updateState().phase).toBe("current");
+  await checkForUpdates(false);
+  expect(updateState().phase).toBe("idle");
+});
+
+(UPDATES ? test : test.skip)("a package that does not come is said, as a download that did not go through", async () => {
+  steer({
+    check: async () => null,
+    checkPackage: async () => PACKAGE,
+    downloadPackage: async () => {
+      throw new Error("package refused");
+    },
+  });
+  await checkForUpdates(true);
+  expect(updateState()).toMatchObject({ phase: "failed", failed: "download", kind: "package", version: "1.2.1" });
   expect(updateLine()).toBe("The update did not finish downloading.");
 });
 

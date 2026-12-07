@@ -1,20 +1,37 @@
 {
   "name": "EarBuddy",
   "id": "com.earbuddy.app",
-  "version": "1.1.0",
-  "build": 2,
+  "version": "1.2.0",
+  "build": 3,
   "icon": "assets/icon.png",
   "appearance": "system",
   "singleInstance": true,
-  "updater": { "github": "devyujie/earbuddy" },
+  "updater": {
+    "github": "devyujie/earbuddy",
+    "publicKey": "YBsFd5a4lrnZ1TBKBtppUybtZB3yVxIqcr04AXgEMs0=",
+    "packages": {
+      "roots": [
+        "uWaRDqGd2fNrRwZvgqHuhjFXEkLE1JCacxcEXMVNMI0="
+      ]
+    }
+  },
   "application": {
     "quitMode": "explicit"
   },
   "window": {
     "title": "EarBuddy",
-    "defaultSize": { "width": 1040, "height": 720 },
-    "minSize": { "width": 900, "height": 620 },
-    "titleBar": { "style": "hidden", "height": 44 }
+    "defaultSize": {
+      "width": 1040,
+      "height": 720
+    },
+    "minSize": {
+      "width": 900,
+      "height": 620
+    },
+    "titleBar": {
+      "style": "hidden",
+      "height": 44
+    }
   },
   "theme": {
     "cssVars": {
