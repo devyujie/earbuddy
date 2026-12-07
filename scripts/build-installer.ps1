@@ -40,6 +40,11 @@ $patched = foreach ($line in $lines) {
     "AppSupportURL=$repo/issues"
     "VersionInfoCompany=$publisher"
     "VersionInfoProductName=$name"
+    # What the file's properties show as its versions: Windows' own numbers are 0 without these, whatever the name says.
+    "VersionInfoTextVersion=$($app.version)"
+    "VersionInfoProductTextVersion=$($app.version)"
+    "VersionInfoVersion=$($app.version).0"
+    "VersionInfoProductVersion=$($app.version)"
   }
 }
 Set-Content -Path $iss -Value $patched -Encoding Default
