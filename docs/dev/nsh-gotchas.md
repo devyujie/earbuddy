@@ -1,0 +1,76 @@
+# nsh 0.8.1 的坑
+
+在 EarBuddy 里踩过、对着 nsh 的源码和类型声明确认过的行为。版本是 0.8.1，升级 nsh 时这些要重新对一遍。查 API 看文档站（每页网址后加 `.md` 就是 Markdown）和仓库里生成的 `.nsh/types/nsh/*.d.ts`，不凭记忆。
+
+[CONTRIBUTING 的“写 nsh”一节](../../CONTRIBUTING.md#写-nsh-时)已经写了五条，这里不重复：`transitionProperty` 认哪些属性、`maskImage` 和 `clipPath` 在 Windows 上的限制、圆角写在哪里、`currentWindow()` 的调用时机、`platform.version` 在 Windows 上的值。下面是其余的。
+
+## 窗口
+
+- 窗口关了再开，得到的是一个新的窗口对象。旧引用上的方法调用不报错，也没有效果。要在 `onOpenChange({ open: true })` 时再 `focus()`。
+- `focus()` 用在隐藏着的窗口上会把它显示出来并聚焦。托盘所在的根窗口是隐藏的，不要对它调 `focus()`。
+- 事件处理函数里没有捕获的异常不会让程序退出，症状是“点了没反应”。要自己写日志，否则看不出出过错。
+- 透明或无边框的窗口没有 nsh 自绘的标题栏按钮。只有 `!frameless()` 且 `titleBar.style == "hidden"` 时 nsh 才画最小化、最大化、关闭。`transparent={GLASS}` 属于无边框，要自己画：
+  - 给视图加 `desktop={{ windowControl: "minimize" | "maximize" | "close" }}`。平台做点击命中（`HTMINBUTTON`、`HTMAXBUTTON`、`HTCLOSE`，Win11 的最大化按钮有贴靠菜单）并执行按下。视图自己收不到 press。
+  - `WM_NCMOUSEMOVE` 会转发成 `onMouseEnter`、`onMouseLeave`、`onMouseMove`（`e.pressedButton`），悬停态靠这三个画。
+  - 拖动标题栏用 `desktop={{ windowDrag: true }}`。是否最大化看 `windowState()?.mode === "maximized"`。关闭前拦截用 `<Window onClosePress>`，返回 false 取消。
+- 位置和长度的变化用 `ViewRef.animateLayout`；长度也能用 `scale` 配合 `transformOrigin`。写进 `transitionProperty` 的布局属性会被忽略，日志里留一行 `invalid value for style`。
+- 一行文字放在 `flex-row` 的容器里不换行，会一路伸到窗口外面。flex 子项的最小宽度默认是内容宽度，内容区的 `max-w` 约束不到它。会变长的句子放进 `flex-col` 的容器。
+- `nsh/base` 的 `Dialog` 是一层铺满窗口的透明层。卡片要自己用 `class="m-auto …"` 居中，遮罩要自己给（`backdropClass="bg-black/30"` 或 `backdropStyle`），否则卡片贴在窗口左上角，背景也不变暗。其余属性：`open`、`animation="fade"`、`accessibilityLabel`、`onOpenChange`、`closeOnEscape`、`closeOnBackdropPress`。
+
+## 热更新
+
+- `nsh run` 的热更新按文件触发。改一个文件、出一个运行时错误，重载就停掉，之后要重启 `nsh run`。
+- 同一批改动里先引用、后补导入的那一小段时间，窗口会停在报错页，之后也不再热更新。先改导入，再改用法。
+- 热更新报错时，可能把本应隐藏的根 `NshWindow` 显示出来，成一个多余的空白窗口。重启 dev 进程即可，正常使用不会出现它。
+
+## 托盘图标
+
+- Windows 把 SVG 托盘图标当单色的模板来画，SVG 自己的颜色会丢，“低电量变红”用 SVG 做不到。办法是在 Rust 侧栅格化成 PNG（`nsh_core::svg::rasterize_scaled`，`nsh-core` 开 `svg` feature），以 `data:image/png;base64,…` 交给 `Tray.set({ icon })`。实现在 [`ext/earbuddy-native/src/tray.rs`](../../ext/earbuddy-native/src/tray.rs)。
+- 位图按 1 px 对应 1 pt 交给 nsh 的图片加载器，所以按任务栏小图标的尺寸渲染：`GetSystemMetricsForDpi(SM_CXSMICON = 49, GetDpiForSystem())`，125% 下是 20 px。`17` 是 `SM_CYFULLSCREEN`，别认错。
+- 新程序的托盘图标默认收在隐藏区。Windows 设置里“其他系统托盘图标”改的是 Explorer 给每个程序记的一条记录：`HKCU\Control Panel\NotifyIconSettings\<hash>` 下的 `ExecutablePath`、`UID`、`IsPromoted`。把 `IsPromoted` 设成 1，一秒内图标就上到任务栏，不用重启 Explorer，下次启动也认。手造一条随取名字的键不生效。
+- Explorer 写这条记录的时机：程序图标第一次出现之后过一小会儿，锁屏时也写，每个 exe 路径写一次。在它背后删掉的记录不会再写，它记得自己读过的。删了再跑看起来像“从没写过”，这样就测不对；要测首次运行，换一个 Explorer 没见过的文件夹。
+- 匹配记录用完整的 exe 路径，不用文件名：便携版和安装版是两条。
+- 第一个提示文字会留下。记录里的 `InitialTooltip` 是图标第一次 `Tray.set` 时的文字，之后不再改写；UI Automation 里托盘按钮的名字是第一个提示加当前提示。异步读数到来之前就设图标的话，一个瞬时的状态（“没有已配对的蓝牙耳机”）会留成永久的名字。注册时先用稳定的文字（应用名），下一次 `Tray.set` 再换成实时状态。
+- 清理测试残留时删这些记录有代价：本次登录里 Explorer 见过的路径，记录删了就不再写，下次启动图标留在隐藏区，没有记录可改，直到 Explorer 重启或重新登录。清理时留着默认安装路径的那条。重启 Explorer 动的是用户正在用的 shell，先问。
+- nsh 的托盘回调是发给应用隐藏的顶层 `NshWindow` 的 `WM_APP + 6`（消息号 `0x8006`）：`wParam = anchor << 16 | uid 1`，`lParam` 是 `NIN_SELECT`（`0x400`，左键）或 `WM_CONTEXTMENU`（`0x7B`，右键）。用 `PostMessageW` 把这条消息投给那个窗口，不碰任务栏也能触发 `Tray.set({ onClick })`。那个窗口是隐藏的，句柄要用 `EnumWindows` 按进程号和类名 `NshWindow` 找，主窗口的 `MainWindowHandle` 不是它。
+
+## 通知
+
+- Windows 上 `Notifications.permission()` 不会是 `"default"`。`nsh.json` 没有 `capabilities` 块的应用拿到旧的全量能力（通知、应用、状态栏、剪贴板等为 true；sockets、process、filesystem、host 要显式授权）。只要用户没在 Windows 设置里关掉这个应用的通知，结果就是 `"granted"`。`requestPermission()` 不弹提示，启动时调一次 `permission()` 就够。
+- 发 toast 需要 AppUserModelID。打包的 exe 注册 `HKCU\Software\Classes\AppUserModelId\<应用标识>`（`DisplayName`、`IconUri`、`CustomActivator`）和一个 CLSID（`LocalServer32` 是 exe 加上 ` -ToastActivated`），每次用到通知的运行都会重写；挪过位置的程序留下的键会失效。开发进程里只有在它运行期间才听得到点击。
+- toast 发出去了的凭据：`HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<应用标识>` 出现（带 `LastNotificationAddedTime`），并且 `Notifications.show()` 返回 `true`。锁屏时发的看不到现场，`Notifications.close(id)` 能撤掉。
+- 低电量通知很难等到一次真的低电量。验过可行的做法：在应用入口临时加一行，发一条 toast，把结果写进 `Storage`；验完把入口从留底的副本恢复回去。
+- 卸载后要清的残留：`%APPDATA%\<应用标识>` 和 `%LOCALAPPDATA%\<应用标识>` 两个数据文件夹、`AppUserModelId` 键、它指向的 CLSID 键、`Notifications\Settings\<应用标识>`。
+
+## 渲染
+
+- 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
+- 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
+- 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
+- 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。
+- `nsh/base` 的 `Select`：`itemClass` 里用 `focus:`、`selected:`。`spanStyle` 读到的颜色是 `#rrggbbaa`。
+- nsh 的 SVG 渲染器支持 `fill-rule="evenodd"`（镂空）和起点为负的 `viewBox`（例如 `-4 0 15 15`）。镂空要写在同一条路径里：一个 `d` 里带两个闭合的轮廓。拆成两个 `<path>` 就各自填满，没有镂空。
+- TSX 里写成 `readonly ({ a: number } | { b: number })[]` 的类型会让解析报一连串语法错误。先声明一个 `interface`。
+
+## 无头测试
+
+- `open(entry, { modules })` 能替换原生模块和运行时模块的导出，`"nsh/updater"` 和 `"nsh"` 的单个导出（如 `openUrl`）都试过。
+  - 值替身直接取代导出。
+  - 函数替身收到应用传的实参，可以用闭包，但必须返回一个值。返回 `undefined` 会报 `the embedding app did not answer`；`async () => null` 可以。
+  - 传进替身的回调不可调用，下载进度这类靠回调驱动的东西驱动不了。EarBuddy 让更新流程走一个可替换的端口（`src/state/updater.ts` 的 `runtime`）：单元测试换端口，应用级测试只用瞬间完成的替身。
+- 应用里的 `setTimeout` 只在测试执行步骤（`press`、`wait`、`waitUntil`）时推进。测试侧自己用 `setTimeout` 轮询，推动不了应用。等应用里的异步结果用 `app.waitUntil` 或 `app.wait`，别先轮询再断言。
+- 选择器有 `id:`、`label:`、`text:`，可以复合（`id:x >> text:y`）。一段文字匹配到两个视图会报错。`app.layout("id:x")` 给位置，可以用来断言上下关系。
+- `effect(fn)` 的 fn 可以返回清理函数。`computed(fn)` 是派生的 accessor。依赖整个设置对象会在任何设置变化时重跑，只关心一个开关时写 `computed(() => settings().x)`。
+- 每个测试文件一个引擎，文件里的模块状态跨测试保留。要自己复位，或者让上一条流程走完。每次 `open` 是一个新应用。
+- 无头测试不改真实的 `%APPDATA%` 存储，`nsh run` 会改。区别见 [verify-on-device.md](verify-on-device.md#独立的数据目录)。
+- 命令行：`nsh test <文件>`，`--filter` 选用例，`-v` 看 `console.log` 和 warn。
+- `async () => throw` 不是合法的 JS。
+
+## 给窗口投递消息
+
+锁屏的时候没有鼠标可用，只能给窗口投递消息。做法见 [verify-on-device.md](verify-on-device.md)。和 nsh 有关的几条：
+
+- 点击坐标按“布局的点数 × DPI 缩放”算，不凭截图估。侧栏三项在默认窗口（1040 × 720）里是 pt (77, 74) 首页、(77, 112) 设备、(77, 150) 设置。
+- 热更新之后主窗口的句柄会变。发给旧句柄的消息没有任何效果，也不报错。每次点击之前重新列一遍窗口。
+- 窗口不连续出帧，过渡只停在终点，要等 `PrintWindow` 抓图来看结果。
+- 锁屏或远程会话下悬停留不住，系统立刻补一条 leave。悬停态用无头测试的 `app.hover()` 和强制状态截图来验。
