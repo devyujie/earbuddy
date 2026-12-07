@@ -65,12 +65,12 @@ The keys are in the repository's `keys/` folder, which `.gitignore` keeps out: t
 A new version of the whole app:
 
 1. Change `version` and `build` in `nsh.json`. `build` has to be higher than the last release's every time: an app runs a package only when its build is higher than its own. Make the version's heading in both `CHANGELOG` files its number and date.
-2. Push to `main` and run the Release workflow on the Actions page with "Run workflow" (or push a `v<version>` tag): once the tests pass it builds the installer, signs the package, writes the signed manifest, tags the commit and publishes the Release. The run is named `release: v<version>`.
+2. Push to `main` and run the Release workflow on the Actions page with "Run workflow", typing the version into `version` (or push a `v<version>` tag): once the tests pass it builds the installer, signs the package, writes the signed manifest, tags the commit and publishes the Release. The run is named `release: v<version>`.
 
 A change in the interface's code alone goes out as OTA in minutes:
 
 1. Change `build` alone (`version` stays), and push once `nsh test` passes.
-2. Run the OTA workflow on the Actions page with "Run workflow": once `nsh check` passes it publishes the package and the manifest, and carries the installer files of the current version along, so the Release page is still where the app is downloaded. The tag is `ota-v<version>-<build>`.
+2. Run the OTA workflow on the Actions page with "Run workflow", typing `version` and `build`: once `nsh check` passes it publishes the package and the manifest, and carries the installer files of the current version along, so the Release page is still where the app is downloaded. The tag is `ota-v<version>-<build>`.
 
 A change in the Rust code, in `nsh.json`'s updater or in a capability cannot go as OTA: release the whole app. How it works is in the [development notes](docs/dev/updater.md) (in Chinese).
 

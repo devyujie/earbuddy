@@ -13,21 +13,29 @@
 #   (its installer, portable copy and update archive, taken from the release before), so that the
 #   newest Release is still where a person downloads the app.
 # Leave nsh.json's "version" as the released one and raise its "build": a package is run only by an
-# app whose build is lower. Start it on the Actions page, from main; the head is then tagged
+# app whose build is lower. Start it on the Actions page, from main, with the version and the build typed
+# in; the head is then tagged
 # `ota-v<version>-<build>` (a tag in `v…` starts a Release, which this is not).
 # `nsh check` has to pass here; the tests take half an hour of a runner's time, so run `nsh test` on the
 # change before starting this. Starting it takes write access to the repository.
 name: OTA
-# A run from the button is named by its first steps, which read the version and the build.
-run-name: "ota: ${{ github.ref_name }}"
+# The run is named for the version and the build it was asked for.
+run-name: "ota: v${{ inputs.version }} (build ${{ inputs.build }})"
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "The version in nsh.json, as it is (1.2.0): the run is named for it and has to match."
+        required: true
+        type: string
+      build:
+        description: "The build in nsh.json (4): the run is named for it and has to match."
+        required: true
+        type: string
 
 permissions:
   contents: write
-  # To name the run, which a file says and the trigger cannot.
-  actions: write
 
 # One release at a time: two would race for the same manifest.
 concurrency:
@@ -67,12 +75,12 @@ jobs:
           $app = Get-Content nsh.json -Raw | ConvertFrom-Json
           $version = $app.version
           $build = $app.build
+          # The run is named for the version and the build asked for: they have to be the ones in nsh.json.
+          if ("${{ inputs.version }}" -ne $version -or "${{ inputs.build }}" -ne "$build") { throw "The run was asked for ${{ inputs.version }} (build ${{ inputs.build }}), and nsh.json says $version (build $build)." }
           $tag = "ota-v$version-$build"
           $already = git ls-remote --tags origin "refs/tags/$tag"
           if ($LASTEXITCODE -ne 0) { throw "The remote could not be asked whether $tag exists." }
           if ($already) { throw "$tag is already on the remote: build $build is out. Raise the build in nsh.json." }
-          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" -f name="ota: v$version (build $build)" --silent
-          if ($LASTEXITCODE -ne 0) { throw "The run could not be named." }
           # A package is run only by an app built with a lower build: this build has to be newer than the last release's.
           $last = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>$null
           if ($LASTEXITCODE -eq 0 -and $last) {

@@ -65,12 +65,12 @@ nsh build      # 把界面打包成字节码
 整个应用发一个新版本：
 
 1. 改 `nsh.json` 的 `version` 和 `build`。`build` 每次发版都要比上一次的大：应用只运行构建号比自己高的代码包。把两份 `CHANGELOG` 里这一版的标题换成版本号和日期。
-2. 推送到 `main`，到 Actions 页点 Release 的 “Run workflow”（或推一个 `v<版本>` 标签）：测试通过后构建安装包、签出代码包、写带签名的更新清单，打标签，发布 Release。运行名是 `release: v<版本>`。
+2. 推送到 `main`，到 Actions 页点 Release 的 “Run workflow”，在 `version` 里填版本号（或推一个 `v<版本>` 标签）：测试通过后构建安装包、签出代码包、写带签名的更新清单，打标签，发布 Release。运行名是 `release: v<版本>`。
 
 只改了界面的代码走 OTA，几分钟就发完：
 
 1. 只改 `build`（`version` 不变），本地 `nsh test` 通过后推送。
-2. 到 Actions 页点 OTA 的 “Run workflow”：`nsh check` 通过后发布代码包和清单，并把当前版本的安装包文件一起带上，Release 的页面照样能下载安装包。标签是 `ota-v<版本>-<构建号>`。
+2. 到 Actions 页点 OTA 的 “Run workflow”，填上 `version` 和 `build`：`nsh check` 通过后发布代码包和清单，并把当前版本的安装包文件一起带上，Release 的页面照样能下载安装包。标签是 `ota-v<版本>-<构建号>`。
 
 改了 Rust 代码、`nsh.json` 的更新配置或能力的，不能走 OTA，发整个应用。做法和原理见[开发笔记](docs/dev/updater.md)。
 

@@ -7,24 +7,27 @@
 #   latest.json, latest.json.sig, notes.zh.md    what a running EarBuddy reads to find this version
 # The version and the build are nsh.json's: bump both before a release. A package is only run by an
 # app built with a lower build, so a build that was out before reaches no one. A release starts one of two ways:
-#   - "Run workflow" on the Actions page, from main: once everything passed, the head that was
-#     built is tagged `v<version>`.
+#   - "Run workflow" on the Actions page, from main, with the version typed in: the run is named
+#     `release: v<version>`, and once everything passed the head that was built is tagged `v<version>`.
 #   - a pushed tag `v<version>` (v1.2.0 for "version": "1.2.0").
 # A change in the interface alone (TSX) goes out in minutes with the OTA workflow, which publishes a package and a manifest.
 # Starting either takes write access to the repository.
 name: Release
-# A run started by a pushed tag is named for it; one from the button is named by its first step, which reads the version.
-run-name: "release: ${{ github.ref_name }}"
+# A run started by a pushed tag is named for the tag; one from the button for the version it was asked for.
+run-name: "release: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}"
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to release, as nsh.json says it (1.2.0 for \"version\": \"1.2.0\")."
+        required: true
+        type: string
 
 permissions:
   contents: write
-  # To name the run after its version, which a file says and the trigger cannot.
-  actions: write
 
 # Two releases at once would race for the same tag and the same files.
 concurrency:
@@ -83,15 +86,14 @@ jobs:
           $tag = "v$version"
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             if ("${{ github.ref_name }}" -ne "main") { throw "A release is made from main, not from ${{ github.ref_name }}" }
+            # The run is named for the version asked for: it has to be the one in nsh.json.
+            if ("${{ inputs.version }}" -ne $version) { throw "The run was asked for ${{ inputs.version }}, and nsh.json says $version." }
             # The tag is made at the end, once everything passed. A tag already on the remote means this version is out.
             # (No `--exit-code`: asked for a tag that is not there, git says nothing and ends well; it ends ill only where it could not ask.)
             $already = git ls-remote --tags origin "refs/tags/$tag"
             if ($LASTEXITCODE -ne 0) { throw "The remote could not be asked whether $tag exists." }
             if ($already) { throw "$tag is already on the remote: $version is out. Bump the version and the build in nsh.json." }
           } elseif ("${{ github.ref_name }}" -ne $tag) { throw "The tag ${{ github.ref_name }} is not $tag, the version in nsh.json" }
-          # The run is named for the version, as one that a pushed tag started is.
-          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" -f name="release: v$version" --silent
-          if ($LASTEXITCODE -ne 0) { throw "The run could not be named." }
           # A package is run only by an app built with a lower build: this build has to be newer than the last release's.
           $last = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>$null
           if ($LASTEXITCODE -eq 0 -and $last) {
