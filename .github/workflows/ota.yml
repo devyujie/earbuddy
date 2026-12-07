@@ -45,7 +45,8 @@ concurrency:
 jobs:
   ota:
     name: Publish the package
-    runs-on: ubuntu-latest
+    # Windows, as the Release runs on: the app's Rust crate is for Windows, and `nsh check` compiles it.
+    runs-on: windows-latest
     timeout-minutes: 30
     env:
       # The nsh the app's releases are built with: a package says which runtime it needs, and a newer nsh may name a newer one.
@@ -57,14 +58,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install nsh
-        run: |
-          curl -fsSL https://nsh.dev/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: nsh is found by the steps that follow
+        run: irm https://nsh.dev/install.ps1 | iex
         shell: pwsh
+
+      # The installer adds nsh to the PATH of terminals opened after it; the
+      # steps of this job have theirs already, so nsh is put on it here.
+      - name: nsh is found by the steps that follow
         run: |
-          if (-not (Get-Command nsh -ErrorAction SilentlyContinue)) { throw "nsh is not on the PATH" }
+          $bin = Join-Path $env:LOCALAPPDATA "nsh\bin"
+          if (-not (Test-Path (Join-Path $bin "nsh.exe"))) { throw "nsh.exe is not in $bin" }
+          Add-Content $env:GITHUB_PATH $bin
+        shell: pwsh
 
       - name: The version, its build and its tag
         shell: pwsh
@@ -163,5 +167,7 @@ jobs:
           git tag $env:tag
           git push origin $env:tag
           if ($LASTEXITCODE -ne 0) { throw "The tag could not be pushed ($LASTEXITCODE)" }
-          gh release create $env:tag dist/* --title "EarBuddy ${{ env.version }} (build ${{ env.build }})" --notes-file dist/notes.zh.md --generate-notes
+          # Every file of the Release, named one by one: PowerShell does not open a pattern up for a program.
+          $files = (Get-ChildItem dist -File).FullName
+          gh release create $env:tag @files --title "EarBuddy ${{ env.version }} (build ${{ env.build }})" --notes-file dist/notes.zh.md --generate-notes
           if ($LASTEXITCODE -ne 0) { throw "The release could not be made ($LASTEXITCODE)" }

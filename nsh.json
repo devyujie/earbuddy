@@ -2,7 +2,7 @@
   "name": "EarBuddy",
   "id": "com.earbuddy.app",
   "version": "1.2.0",
-  "build": 3,
+  "build": 4,
   "icon": "assets/icon.png",
   "appearance": "system",
   "singleInstance": true,
