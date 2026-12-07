@@ -21,6 +21,7 @@
 - 托盘图标：数字换成 [Tabler Icons](https://tabler.io/icons) 的数字；连着但没有读数时是一只绿色的耳机。
 - 下拉菜单的项之间留出间距；侧栏“立即刷新”的图标在读取时转动，读完才停；更新卡片出现时从上落下。
 - GitHub Actions：Release 的运行名带上版本号（`release: v1.2.0`，点按钮时在 `version` 里填版本号）；CI 只在有 pull request 或手动点的时候运行，推送到 main 不再触发（发版流程自己先跑测试）。
+- 文档：README 不再放截图列表，配图换成 `assets/promo/` 里的一套；`docs/screenshots/` 里的旧图去掉。
 
 ### 新增
 

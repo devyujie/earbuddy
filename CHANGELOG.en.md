@@ -21,6 +21,7 @@ Changes that are not released yet are kept here; on release the heading becomes 
 - The tray icon: its digits are [Tabler Icons](https://tabler.io/icons)' digits now; connected with no reading, it is a green earbud.
 - The items of a drop-down stand a little apart; the sidebar's refresh mark turns while it reads and stops once it has; the update's card drops in as it shows.
 - GitHub Actions: a Release run is named for its version (`release: v1.2.0`; the version is typed into `version` at the button); CI runs for a pull request or from the button alone, and no longer for a push to main (a release runs the tests first as it is).
+- Documentation: the README has no table of pictures any more, and its pictures are the set under `assets/promo/`; the old ones under `docs/screenshots/` are gone.
 
 ### Added
 
