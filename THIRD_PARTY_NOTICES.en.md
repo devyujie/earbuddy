@@ -37,21 +37,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Noun Project's earbud and charging case icons
+## Noun Project's earbud icon
 
-- Source: two icons on [Noun Project](https://thenounproject.com), taken on 2026-12-05:
-  - [airpods pro](https://thenounproject.com/icon/airpods-pro-6389827), by [Jerry Cannary](https://thenounproject.com/creator/clashingparadox).
-  - [pods pro case](https://thenounproject.com/icon/pods-pro-case-7167894), by [Abbidzart](https://thenounproject.com/creator/abbidzart/).
-- Use: the marks in the charge rings on the app's home page, drawn the same way in the design sketch `design/ui-sketch.html`. `src/lib/marks.ts` embeds their outlines, and `src/ui/glyphs.ts` draws them in the rings. The earbud icon shows two earbuds, one at the upper left and one at the lower right: the rings of the left and the right earbud each take one, and a pair shows both. The charging case icon is used whole in the case's ring. The upper-left earbud is also used in three more places: the tray icon when there is no reading to show, the mark in the window's title bar, and the app icon (`assets/mark.svg` and the `assets/icon.png` rendered from it, where it stands in a battery).
-- Changes: the outlines were rewritten as absolute coordinates rounded to two decimals, and the credit text at the end of the files was left out. The shapes are unchanged: with the original files from Noun Project they were compared pixel by pixel in a browser and are identical. The title bar's mark takes only the first closed outline of each path (hollows do not fit 12 pixels); the tray icon and the app icon scale it and place it. The battery, the tile and the gradients are the project's own and not part of the two icons.
-- License: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); the copyright is the two makers'. The license asks for attribution: the app says it in the "Open-source licences" dialog at the end of its settings page (`src/lib/credits.ts`), and it is recorded below. The full text is kept in [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt).
+- Source: [airpods pro](https://thenounproject.com/icon/airpods-pro-6389827) on [Noun Project](https://thenounproject.com), by [Jerry Cannary](https://thenounproject.com/creator/clashingparadox), taken on 2026-12-05.
+- Use: the marks in the charge rings on the app's home page, drawn the same way in the design sketch `design/ui-sketch.html`. `src/lib/marks.ts` embeds its outline, and `src/ui/glyphs.ts` draws it in the rings. The icon shows two earbuds, one at the upper left and one at the lower right: the rings of the left and the right earbud each take one, and a pair shows both. The upper-left earbud is also used in three more places: the tray icon when there is no reading to show, the mark in the window's title bar, and the app icon (`assets/mark.svg` and the `assets/icon.png` rendered from it, where it stands in a battery).
+- Changes: the outlines were rewritten as absolute coordinates rounded to two decimals, and the credit text at the end of the file was left out. The shapes are unchanged: with the original file from Noun Project they were compared pixel by pixel in a browser and are identical. The title bar's mark takes only the first closed outline of each path (hollows do not fit 12 pixels); the tray icon and the app icon scale it and place it. The battery, the tile and the gradients are the project's own and not part of the icon.
+- License: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); the copyright is the maker's. The license asks for attribution: the app says it in the "Open-source licences" dialog at the end of its settings page (`src/lib/credits.ts`), and it is recorded below. The full text is kept in [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt).
 - Attribution, in [Noun Project's form](https://help.thenounproject.com/hc/en-us/articles/200509928-How-do-I-give-creators-credit-in-my-work):
   - “airpods pro” icon by Jerry Cannary, from Noun Project, CC BY 3.0.
-  - “pods pro case” icon by Abbidzart, from Noun Project, CC BY 3.0.
 
 ## Lucide icons
 
-- Source: [lucide-icons/lucide](https://github.com/lucide-icons/lucide). `src/ui/icons.ts` embeds the paths of eleven icons: `house`, `bluetooth`, `settings-2`, `refresh-cw`, `chevron-down`, `check`, `copy`, `arrow-up-right`, `minus`, `square`, `x`, as Lucide writes them, shown in another color inside a 24 by 24 box. `chevron-down`, `check` and `arrow-up-right` come from the Feather project, under MIT, Copyright (c) 2013-present Cole Bemis.
+- Source: [lucide-icons/lucide](https://github.com/lucide-icons/lucide). `src/ui/icons.ts` embeds the paths of twelve icons: `house`, `bluetooth`, `settings-2`, `refresh-cw`, `chevron-down`, `check`, `copy`, `arrow-up-right`, `minus`, `square`, `x`, `search`, as Lucide writes them, shown in another color inside a 24 by 24 box. `chevron-down`, `check` and `arrow-up-right` come from the Feather project, under MIT, Copyright (c) 2013-present Cole Bemis.
 - License: ISC, Copyright (c) 2026 Lucide Icons and Contributors. The upstream license text is kept in [docs/licenses/Lucide-LICENSE](docs/licenses/Lucide-LICENSE).
 
 The full ISC license text:
@@ -72,6 +69,38 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+## Tabler Icons' digits
+
+- Source: [tabler/tabler-icons](https://github.com/tabler/tabler-icons). `src/lib/trayIcons.ts` embeds the paths of its ten icons `number-0-small` to `number-9-small`: the tray icon writes a charge as a number with them.
+- Changes: the paths as Tabler writes them (strokes of 2, round-ended); each digit is scaled and set beside the others in a 16 by 16 icon, in the taskbar's color.
+- License: MIT, Copyright (c) 2020-2026 Paweł Kuna. The upstream license text is kept in [docs/licenses/Tabler-LICENSE](docs/licenses/Tabler-LICENSE).
+
+The full MIT license text:
+
+```text
+MIT License
+
+Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ## `docs/design/vercel-design.md`

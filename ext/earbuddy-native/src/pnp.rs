@@ -18,9 +18,9 @@ use crate::win32::{
     describe, filetime_to_unix, key, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
     DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME,
     DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME,
-    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_PROBLEM_CODE,
-    DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID, GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH,
-    CM_PROB_PHANTOM, Property,
+    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_PARENT,
+    DEVPKEY_DEVICE_PROBLEM_CODE, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_HANDSFREE_CHARGE_TIME, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID,
+    GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH, CM_PROB_PHANTOM, Property,
 };
 
 /// A class of device's major class: audio and video are 4, peripherals 5.
@@ -126,7 +126,8 @@ fn charges(property: &Property) -> Vec<u32> {
 }
 
 /// The batteries of charges read on the device's own node, whose names came
-/// with them, in the order they came; `0` and more than `100` are no reading.
+/// with them, in the order they came; `0` and more than `100` are no reading,
+/// nor is a charging case's.
 fn batteries_of(levels: &[u32], names: Option<&[String]>) -> Vec<Battery> {
     // The names go with the percentages by position; where there are not as
     // many of them, the battery is left unnamed.
@@ -134,7 +135,7 @@ fn batteries_of(levels: &[u32], names: Option<&[String]>) -> Vec<Battery> {
     levels
         .iter()
         .enumerate()
-        .filter(|(_, level)| (1..=100).contains(*level))
+        .filter(|(at, level)| (1..=100).contains(*level) && !names.and_then(|names| names.get(*at)).is_some_and(|name| Battery::is_case(name)))
         .map(|(at, level)| Battery::new(names.and_then(|names| names.get(at).cloned()), *level))
         .collect()
 }
@@ -157,6 +158,8 @@ struct Nodes {
     /// The first of them, for the report.
     first: Vec<String>,
     kept: Vec<Kept>,
+    /// When a node last heard the device say its charge (FILETIME), one per node that did.
+    heard: Vec<u64>,
 }
 
 impl Nodes {
@@ -167,38 +170,54 @@ impl Nodes {
     }
 }
 
+/// `DN_DEVICE_DISCONNECTED`, as a device node's status flags have it: its
+/// function driver reported the device not connected. A paired Classic
+/// device keeps its node after it is switched off, and its driver says so
+/// there.
+const DN_DEVICE_DISCONNECTED: u32 = 0x0200_0000;
+
+/// Whether a device node's status flags say its driver reported the device
+/// away.
+fn reported_away(flags: u32) -> bool {
+    flags & DN_DEVICE_DISCONNECTED != 0
+}
+
 /// Whether a device is connected, and how that was told. A charge is no
 /// evidence: a node keeps the last one it heard after the connection that
 /// heard it is gone.
-fn connection(transport: Transport, container: Option<bool>, sounds: usize, present: bool, problem: Option<u32>) -> (Option<bool>, ConnectedBy) {
+fn connection(transport: Transport, container: Option<bool>, away: bool, sounds: usize, present: bool, problem: Option<u32>) -> (Option<bool>, ConnectedBy) {
     match transport {
         // A switched-off LE device is kept as a phantom, problem 45.
-        Transport::Le if present && problem != Some(CM_PROB_PHANTOM) => (Some(true), ConnectedBy::Present),
-        Transport::Le => (Some(false), ConnectedBy::Nothing),
+        Transport::Le if !present || away || problem == Some(CM_PROB_PHANTOM) => (Some(false), ConnectedBy::Nothing),
+        Transport::Le => (Some(true), ConnectedBy::Present),
         // What Windows says of the earbuds as a whole, or what a connection
         // leaves: the sound endpoints, which go when it ends.
         _ if container == Some(true) => (Some(true), ConnectedBy::Container),
         _ if sounds > 0 => (Some(true), ConnectedBy::Sound),
-        _ => (Some(false), ConnectedBy::Nothing),
+        // Away, as its driver says of its node or Windows says of it, or a node only remembered.
+        _ if away || container == Some(false) || !present => (Some(false), ConnectedBy::Nothing),
+        // Paired, its node on the machine, and its driver does not say it is away: connected, though no sound of it is in use (a Classic device that has none).
+        _ => (Some(true), ConnectedBy::Driver),
     }
+}
+
+/// A sound endpoint on the machine, and what device it is of: the node it hangs under, or elsewhere the physical device Windows files it in.
+struct Sound {
+    instance_id: String,
+    parent: Option<String>,
+    /// The device's address, as Windows writes it, told by the node it hangs under.
+    device: Option<String>,
+    /// The physical device it belongs to, where Windows says of an endpoint.
+    container: Option<String>,
 }
 
 /// Reads every paired Bluetooth device once.
 pub fn scan() -> Snapshot {
     let started = Instant::now();
-    // The sound endpoints on the machine now, by the physical device they
-    // belong to: a Classic audio device has them while it is connected and
-    // loses them when it disconnects.
-    let mut sounds_of: HashMap<String, usize> = HashMap::new();
-    with_devices_in(&GUID_DEVCLASS_AUDIOENDPOINT, true, |endpoint| {
-        if let Some(Property::Guid(id)) = endpoint.property(&DEVPKEY_PNP_CONTAINER_ID) {
-            *sounds_of.entry(id.to_hex()).or_default() += 1;
-        }
-        None::<()>
-    });
 
-    // Every node on the machine that names a Bluetooth device, by the device.
+    // Every node on the machine that names a Bluetooth device, by the device, and the device each of them is for, by the node.
     let mut nodes_of: HashMap<String, Nodes> = HashMap::new();
+    let mut device_of_node: HashMap<String, String> = HashMap::new();
     for enumerator in NODE_ENUMERATORS {
         with_enumerated(enumerator, true, |node| -> Option<()> {
             let instance_id = node.instance_id()?;
@@ -210,6 +229,7 @@ pub fn scan() -> Snapshot {
             if !is_address(&address) {
                 return None;
             }
+            device_of_node.insert(instance_id.to_ascii_uppercase(), address.clone());
             let kind = service_of(&instance_id);
             let nodes = nodes_of.entry(address).or_default();
             nodes.count += 1;
@@ -229,10 +249,27 @@ pub fn scan() -> Snapshot {
                     });
                 let levels = Property::parse(ty, &buffer).map(|property| charges(&property)).unwrap_or_default();
                 nodes.kept.push(Kept { key, levels, names, node: instance_id.clone(), raw: describe(ty, &buffer) });
+                if key == 1 && let Some(Property::Filetime(time)) = node.property(&DEVPKEY_HANDSFREE_CHARGE_TIME) {
+                    nodes.heard.push(time);
+                }
             }
             None
         });
     }
+
+    // The sound endpoints on the machine now: a Classic audio device has them while it is connected and loses them when it disconnects.
+    let sounds: Vec<Sound> = with_devices_in(&GUID_DEVCLASS_AUDIOENDPOINT, true, |endpoint| {
+        let instance_id = endpoint.instance_id()?;
+        let text = |property: Option<Property>| property.and_then(|property| property.as_str().map(str::to_owned));
+        let parent = text(endpoint.property(&DEVPKEY_DEVICE_PARENT));
+        // Under a node of a device's (found by the node even where its id names the device in no part of it).
+        let device = parent.as_deref().and_then(|parent| device_of_node.get(&parent.to_ascii_uppercase()).cloned().or_else(|| address_in(parent)));
+        let container = match endpoint.property(&DEVPKEY_PNP_CONTAINER_ID) {
+            Some(Property::Guid(id)) => Some(id.to_hex()),
+            _ => None,
+        };
+        Some(Sound { instance_id, parent, device, container })
+    });
 
     let mut bluetooth_available = false;
     let mut devices = with_devices_in(&GUID_DEVCLASS_BLUETOOTH, false, |node| {
@@ -256,20 +293,28 @@ pub fn scan() -> Snapshot {
         };
         let problem = u32_of(&node, &DEVPKEY_DEVICE_PROBLEM_CODE).filter(|code| *code != 0);
         let is_present = matches!(node.property(&DEVPKEY_DEVICE_IS_PRESENT), Some(Property::Boolean(true)));
-        let last_connected = match node.property(&DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
-            Some(Property::Filetime(time)) if time != 0 => Some(filetime_to_unix(time)),
-            _ => None,
-        };
+        // Away, as its driver says of its node.
+        let away = u32_of(&node, &DEVPKEY_DEVICE_DEVNODE_STATUS).is_some_and(reported_away);
 
         let nodes = nodes_of.remove(&address).unwrap_or_default();
+        // When it was last with the computer: when it last connected, as Windows notes it, or else when a node last heard it say its charge.
+        let last_connected = match node.property(&DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
+            Some(Property::Filetime(time)) if time != 0 => Some(time),
+            _ => None,
+        }
+        .into_iter()
+        .chain(nodes.heard.iter().copied())
+        .max()
+        .map(filetime_to_unix);
         // Whether Windows says of the earbuds, all their nodes together, that
         // they are connected: it says nothing of the kind on some Windows.
         let connected_whole = match node.property(&DEVPKEY_CONTAINER_IS_CONNECTED) {
             Some(Property::Boolean(said)) => Some(said),
             _ => None,
         };
-        let sounds = container.as_ref().and_then(|id| sounds_of.get(id)).copied().unwrap_or(0);
-        let (connected, connected_by) = connection(transport, connected_whole, sounds, is_present, problem);
+        // The sound endpoints that are its own: under one of its nodes, or in the physical device Windows files it in.
+        let own_sounds: Vec<&Sound> = sounds.iter().filter(|sound| sound.device.as_deref() == Some(address.as_str()) || container.as_ref().is_some_and(|container| sound.container.as_ref() == Some(container))).collect();
+        let (connected, connected_by) = connection(transport, connected_whole, away, own_sounds.len(), is_present, problem);
         // What was kept of its charge is its charge only while it is
         // connected: a node keeps the last one it heard beyond the connection
         // that heard it.
@@ -290,10 +335,12 @@ pub fn scan() -> Snapshot {
             format!("class of device: {}", class_of_device.map(|class| format!("{class:#08x}")).unwrap_or_else(|| "none".into())),
             format!("container: {}", container.as_deref().unwrap_or("none")),
             format!("connected as a whole, as Windows says: {}", connected_whole.map(|said| said.to_string()).unwrap_or_else(|| "not said".into())),
-            format!("sound endpoints in its container: {sounds}"),
+            format!("its driver says of its node that it is away: {}", if away { "yes" } else { "no" }),
+            format!("sound endpoints of it: {}", own_sounds.len()),
             format!("nodes on the machine naming it: {}{}", nodes.count, nodes.kinds.iter().map(|kind| format!(" {kind}")).collect::<String>()),
         ];
         report.extend(nodes.first.iter().map(|line| format!("  {line}")));
+        report.extend(own_sounds.iter().map(|sound| format!("  sound endpoint {}, under {}", sound.instance_id, sound.parent.as_deref().unwrap_or("nothing"))));
         if nodes.kept.is_empty() {
             report.push(format!(
                 "charge: none of these on any node: {}",
@@ -496,8 +543,10 @@ mod tests {
     fn sorts_roles_by_name_and_position() {
         assert_eq!(Battery::new(Some("Left".into()), 50).role, crate::model::BatteryRole::Left);
         assert_eq!(Battery::new(Some("右耳".into()), 50).role, crate::model::BatteryRole::Right);
-        assert_eq!(Battery::new(Some("Charging Case".into()), 50).role, crate::model::BatteryRole::Case);
         assert_eq!(Battery::new(None, 50).role, crate::model::BatteryRole::Unnamed);
+        // A charging case is told by its name, and is no earbud.
+        assert!(Battery::is_case("Charging Case") && Battery::is_case("充电盒") && Battery::is_case("耳机仓"));
+        assert!(!Battery::is_case("Left") && !Battery::is_case("Speaker"));
     }
 
     #[test]
@@ -517,9 +566,11 @@ mod tests {
         assert_eq!(charges(&Property::String("no charge said".into())), Vec::<u32>::new());
         assert_eq!(charges(&Property::Strings(vec!["Left: 80%".into(), "Right 75%".into()])), [80, 75]);
         assert_eq!(charges(&Property::Boolean(true)), Vec::<u32>::new());
-        // A battery the device itself does not know reads 0: it is no reading, and its name goes with it.
+        // A battery the device itself does not know reads 0, and a charging case is no earbud: neither is a reading, and its name goes with it.
         let names = vec!["Left".to_owned(), "Right".to_owned(), "Case".to_owned()];
-        assert_eq!(batteries_of(&[80, 0, 100], Some(&names)).iter().map(|battery| (battery.name.clone(), battery.level)).collect::<Vec<_>>(), [(Some("Left".into()), 80), (Some("Case".into()), 100)]);
+        let named = |levels: &[u32]| batteries_of(levels, Some(&names)).iter().map(|battery| (battery.name.clone(), battery.level)).collect::<Vec<_>>();
+        assert_eq!(named(&[80, 0, 100]), [(Some("Left".into()), 80)]);
+        assert_eq!(named(&[80, 75, 100]), [(Some("Left".into()), 80), (Some("Right".into()), 75)]);
         // Names that are not as many as charges name nothing.
         assert_eq!(batteries_of(&[80, 75], Some(&names[..1])).iter().map(|battery| battery.name.clone()).collect::<Vec<_>>(), [None, None]);
         assert!(batteries_of(&[0, 101], None).is_empty());
@@ -544,18 +595,31 @@ mod tests {
     }
 
     #[test]
+    fn reads_away_from_a_node_s_flags() {
+        // The lowest bits say it is started and has its driver; `0x0200_0000` that the driver reports it away.
+        assert!(!reported_away(0x0180_600A), "a device that is connected");
+        assert!(reported_away(0x0380_600A), "a device that is paired and switched off");
+        assert!(!reported_away(0));
+    }
+
+    #[test]
     fn tells_a_connection_by_what_says_it() {
-        use crate::model::ConnectedBy::{Container, Nothing, Present, Sound};
-        // A pair of earbuds that is away: no sound, and nothing said of them as a whole.
-        assert_eq!(connection(Transport::Classic, None, 0, true, None), (Some(false), Nothing));
+        use crate::model::ConnectedBy::{Container, Driver, Nothing, Present, Sound};
+        // A pair of earbuds that is away: its driver says so of its node, there is no sound of it, and nothing is said of it as a whole.
+        assert_eq!(connection(Transport::Classic, None, true, 0, true, None), (Some(false), Nothing));
         // Connected, with its sound endpoints: what a connection leaves.
-        assert_eq!(connection(Transport::Classic, None, 2, true, None), (Some(true), Sound));
+        assert_eq!(connection(Transport::Classic, None, false, 2, true, None), (Some(true), Sound));
         // Where Windows says of the earbuds as a whole, that is heard before what they have.
-        assert_eq!(connection(Transport::Classic, Some(true), 0, true, None), (Some(true), Container));
-        assert_eq!(connection(Transport::Classic, Some(false), 0, true, None), (Some(false), Nothing));
-        // An LE device is connected while its node is there and is not a phantom.
-        assert_eq!(connection(Transport::Le, None, 0, true, None), (Some(true), Present));
-        assert_eq!(connection(Transport::Le, None, 0, true, Some(CM_PROB_PHANTOM)), (Some(false), Nothing));
-        assert_eq!(connection(Transport::Le, None, 0, false, None), (Some(false), Nothing));
+        assert_eq!(connection(Transport::Classic, Some(true), false, 0, true, None), (Some(true), Container));
+        assert_eq!(connection(Transport::Classic, Some(false), false, 0, true, None), (Some(false), Nothing));
+        // An LE device is connected while its node is there and is not a phantom, and its driver does not report it away.
+        assert_eq!(connection(Transport::Le, None, false, 0, true, None), (Some(true), Present));
+        assert_eq!(connection(Transport::Le, None, false, 0, true, Some(CM_PROB_PHANTOM)), (Some(false), Nothing));
+        assert_eq!(connection(Transport::Le, None, false, 0, false, None), (Some(false), Nothing));
+        assert_eq!(connection(Transport::Le, None, true, 0, true, None), (Some(false), Nothing));
+        // A node only remembered is of a device that is away.
+        assert_eq!(connection(Transport::Classic, None, false, 0, false, None), (Some(false), Nothing));
+        // Paired, its node on the machine, and nothing saying it is away, though no sound of it is in use: connected (a Classic device that has no sound).
+        assert_eq!(connection(Transport::Classic, None, false, 0, true, None), (Some(true), Driver));
     }
 }

@@ -20,8 +20,6 @@ pub enum BatteryRole {
     Left,
     /// The right earbud.
     Right,
-    /// The charging case.
-    Case,
     /// The device calls it nothing this app knows: the one battery of a
     /// speaker, or a name of the device's own.
     Unnamed,
@@ -49,6 +47,9 @@ pub enum ConnectedBy {
     Container,
     /// A Low Energy device's node is on the machine and is not a phantom.
     Present,
+    /// Its driver did not say of its node that it is away, as it does of a
+    /// paired device that is switched off.
+    Driver,
     /// Nothing said it is: it is paired, and away, or silent.
     Nothing,
 }
@@ -56,7 +57,7 @@ pub enum ConnectedBy {
 /// One battery the device reported.
 #[derive(Clone, Debug, PartialEq, JsObject)]
 pub struct Battery {
-    /// What the device calls it ("Left", "Right", "Case"), where it does.
+    /// What the device calls it ("Left", "Right"), where it does.
     pub name: Option<String>,
     /// Which of the device's batteries it is.
     pub role: BatteryRole,
@@ -91,7 +92,9 @@ pub struct Device {
     /// The lowest of `batteries`, the charge that runs out first; `null`
     /// without one.
     pub lowest: Option<u32>,
-    /// When it last connected (Unix seconds); `null` when Windows never saw it.
+    /// When it was last with the computer (Unix seconds): when it last
+    /// connected, as Windows notes it, or else when it last said its charge;
+    /// `null` when neither was ever noted.
     pub last_connected: Option<f64>,
     /// Its class of device (Classic only), which says whether it is audio.
     pub class_of_device: Option<u32>,
@@ -133,7 +136,7 @@ pub struct Desktop {
 
 impl Battery {
     /// What the battery is, by what the device calls it and where it comes in
-    /// the list: a pair of earbuds' left and right, and their case.
+    /// the list: a pair of earbuds' left and right.
     pub fn role(&self) -> BatteryRole {
         let name = self.name.as_deref().unwrap_or_default();
         let lower = name.to_lowercase();
@@ -141,11 +144,16 @@ impl Battery {
             BatteryRole::Left
         } else if lower.contains("right") || name.contains("右") || lower == "r" {
             BatteryRole::Right
-        } else if lower.contains("case") || name.contains("盒") || name.contains("仓") {
-            BatteryRole::Case
         } else {
             BatteryRole::Unnamed
         }
+    }
+
+    /// Whether the device calls a battery a charging case's: its charge is
+    /// left out of a reading, as a case's is no earbud's.
+    pub fn is_case(name: &str) -> bool {
+        let lower = name.to_lowercase();
+        lower.contains("case") || name.contains("盒") || name.contains("仓")
     }
 
     /// The battery the device named `name` at `level`.

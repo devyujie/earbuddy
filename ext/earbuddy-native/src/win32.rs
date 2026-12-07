@@ -77,11 +77,14 @@ pub const GUID_DEVCLASS_BLUETOOTH: GUID = guid(
     0x4647,
     [0xbb, 0x8a, 0x26, 0x3b, 0x43, 0xf0, 0xf9, 0x74],
 );
+/// The class of the sound endpoints (`SWD\MMDEVAPI\…`), as Windows names
+/// it in each one's `DEVPKEY_Device_ClassGuid`. (Once a digit out here, when
+/// written from memory, which found no endpoint at all, without a word.)
 pub const GUID_DEVCLASS_AUDIOENDPOINT: GUID = guid(
     0xc166_523c,
     0xfe0c,
     0x4a94,
-    [0xa5, 0x86, 0xf1, 0xa8, 0x0c, 0xf8, 0x8f, 0x3c],
+    [0xa5, 0x86, 0xf1, 0xa8, 0x0c, 0xfb, 0xbf, 0x3e],
 );
 
 // The property sets of `devpropdef.h`, as that header defines them: a key is
@@ -146,6 +149,8 @@ pub const DEVPKEY_NAME: DEVPROPKEY = key(SET_CORE, 10);
 pub const DEVPKEY_DEVICE_FRIENDLY_NAME: DEVPROPKEY = key(SET_DEVICE, 14);
 /// The device node's problem code, 0 without one.
 pub const DEVPKEY_DEVICE_PROBLEM_CODE: DEVPROPKEY = key(SET_PNP, 3);
+/// The device node's status flags, as `CM_Get_DevNode_Status` gives them.
+pub const DEVPKEY_DEVICE_DEVNODE_STATUS: DEVPROPKEY = key(SET_PNP, 2);
 /// `CM_PROB_PHANTOM`: Windows had this device and does not now, which is how
 /// it keeps a Bluetooth LE device that is paired but switched off.
 pub const CM_PROB_PHANTOM: u32 = 45;
@@ -153,6 +158,8 @@ pub const CM_PROB_PHANTOM: u32 = 45;
 /// keeps its nodes too (its problem code says phantom, for an LE one, and
 /// nothing for a Classic one): this is no word on whether it is connected.
 pub const DEVPKEY_DEVICE_IS_PRESENT: DEVPROPKEY = key(SET_PRESENCE, 5);
+/// The device node this one hangs under, by its instance id.
+pub const DEVPKEY_DEVICE_PARENT: DEVPROPKEY = key(SET_PNP, 8);
 /// The physical device (the mouse, the earbuds) a device node belongs to:
 /// its nodes for sound, hands-free and Bluetooth all share one.
 pub const DEVPKEY_PNP_CONTAINER_ID: DEVPROPKEY = key(SET_CONTAINER, 2);
@@ -161,7 +168,8 @@ pub const DEVPKEY_PNP_CONTAINER_ID: DEVPROPKEY = key(SET_CONTAINER, 2);
 pub const DEVPKEY_BLUETOOTH_DEVICE_ADDRESS: DEVPROPKEY = key(SET_BLUETOOTH, 1);
 /// The device's class of device; major class 4 is audio and video.
 pub const DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE: DEVPROPKEY = key(SET_BLUETOOTH, 4);
-/// When the device last connected, a FILETIME.
+/// When the device last connected, a FILETIME, where Windows keeps note of
+/// it: a Windows of a newer build keeps it of none of its devices.
 pub const DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME: DEVPROPKEY = key(SET_BLUETOOTH, 11);
 
 /// The percentages of the device's batteries, one byte each (0 is "unknown"
@@ -198,6 +206,9 @@ const SET_BATTERY_FIRST: GUID = guid(
 /// earbuds that say their charge the way they say it to a phone have it,
 /// while the device's own node has none.
 pub const DEVPKEY_HANDSFREE_BATTERY: DEVPROPKEY = key(SET_HANDSFREE_BATTERY, 2);
+/// When that node last heard the device say its charge, a FILETIME: written
+/// while the device is connected and keeps saying it, and kept after.
+pub const DEVPKEY_HANDSFREE_CHARGE_TIME: DEVPROPKEY = key(SET_HANDSFREE_BATTERY, 7);
 /// A charge of devices that report theirs to Windows in a way of their own
 /// (a HID device's battery strength), where Windows keeps it in this set.
 pub const DEVPKEY_BATTERY_LEVEL: DEVPROPKEY = key(SET_BATTERY_LEVEL, 2);
@@ -750,6 +761,9 @@ mod tests {
             (DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-1"),
             (DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-4"),
             (DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-11"),
+            (DEVPKEY_HANDSFREE_CHARGE_TIME, "104ea319-6ee2-4701-bd47-8ddbf425bbe5-7"),
+            (DEVPKEY_DEVICE_PARENT, "4340a6c5-93fa-4706-972c-7b648008a5a7-8"),
+            (DEVPKEY_DEVICE_DEVNODE_STATUS, "4340a6c5-93fa-4706-972c-7b648008a5a7-2"),
             (DEVPKEY_BLUETOOTH_BATTERY, "1040ad65-9cbc-4c66-8d10-4dce150acb05-2"),
             (DEVPKEY_HANDSFREE_BATTERY, "104ea319-6ee2-4701-bd47-8ddbf425bbe5-2"),
         ];
@@ -757,7 +771,7 @@ mod tests {
             assert_eq!(as_written(key), digits);
         }
         assert_eq!(GUID_DEVCLASS_BLUETOOTH.to_hex(), "e0cbf06c-cd8b-4647-bb8a-263b43f0f974");
-        assert_eq!(GUID_DEVCLASS_AUDIOENDPOINT.to_hex(), "c166523c-fe0c-4a94-a586-f1a80cf88f3c");
+        assert_eq!(GUID_DEVCLASS_AUDIOENDPOINT.to_hex(), "c166523c-fe0c-4a94-a586-f1a80cfbbf3e");
     }
 
     #[test]
