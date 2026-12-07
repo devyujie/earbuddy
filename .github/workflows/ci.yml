@@ -6,7 +6,7 @@
 # of a runner's time each; run `nsh check` and `nsh test` on a change before it is pushed (CONTRIBUTING).
 name: CI
 # A run from the button is named for the branch; one for a pull request by what it is.
-run-name: ci: ${{ github.event.pull_request.title || github.ref_name }}
+run-name: "ci: ${{ github.event.pull_request.title || github.ref_name }}"
 
 on:
   pull_request:

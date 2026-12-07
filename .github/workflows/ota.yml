@@ -19,7 +19,7 @@
 # change before starting this. Starting it takes write access to the repository.
 name: OTA
 # A run from the button is named by its first steps, which read the version and the build.
-run-name: ota: ${{ github.ref_name }}
+run-name: "ota: ${{ github.ref_name }}"
 
 on:
   workflow_dispatch:

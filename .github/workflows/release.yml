@@ -14,7 +14,7 @@
 # Starting either takes write access to the repository.
 name: Release
 # A run started by a pushed tag is named for it; one from the button is named by its first step, which reads the version.
-run-name: release: ${{ github.ref_name }}
+run-name: "release: ${{ github.ref_name }}"
 
 on:
   push:
