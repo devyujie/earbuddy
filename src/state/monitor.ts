@@ -1,26 +1,12 @@
 import { effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
-import { Bluetooth, type Battery, type Desktop, type Device, type Snapshot } from "earbuddy-native";
+import { Bluetooth, type Desktop, type Device, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
 import { settings, type LevelSource, type Settings } from "./settings";
 
-type Role = "left" | "right" | "case" | "unnamed";
+type Role = "left" | "right" | "unnamed";
 
-/**
- * The batteries of a device that are an earbud's, without the charging case's.
- * The case is compared with nothing: its charge stands beside the earbuds' own,
- * as the lowest of them all or as the one the tray was told to show.
- */
-export function earbuds(device: Device): Battery[] {
-  return device.batteries.filter((battery) => battery.role !== "case");
-}
-
-/** The charging case's battery, where the device tells of one; `null` where it does not. */
-export function caseOf(device: Device): Battery | null {
-  return device.batteries.find((battery) => battery.role === "case") ?? null;
-}
-
-/** The lowest of a device's charges as they are shown, the charging case's among them; `null` when none is reported. */
+/** The lowest of a device's charges; `null` when none is reported. */
 export function lowestOf(device: Device): number | null {
   const levels = device.batteries.map((battery) => battery.level);
   return levels.length === 0 ? null : Math.min(...levels);
@@ -30,7 +16,6 @@ export function lowestOf(device: Device): number | null {
 export function roleLabel(role: Role, name: string | null | undefined): string {
   if (role === "left") return s("left");
   if (role === "right") return s("right");
-  if (role === "case") return s("case");
   return name ?? s("battery");
 }
 
@@ -39,7 +24,7 @@ export function batteryLabel(name: string | null | undefined, role: Role, level:
   return `${roleLabel(role, name)} ${level}%`;
 }
 
-/** A device's charge as text: "左耳 80% · 右耳 75%", and the charging case's last where the device tells of it. */
+/** A device's charge as text: "左耳 80% · 右耳 75%". */
 export function batteryText(device: Device): string {
   if (device.connected !== true) return s("disconnected");
   const list = device.batteries;
@@ -55,23 +40,16 @@ export function timeText(seconds: number | null | undefined): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** The charge of `device` that `source` names; `null` when it has none. The earbuds are compared among themselves; the lowest is of all it reports. */
+/** The charge of `device` that `source` names; `null` when it has none. Each earbud's own stands as the lower of them, the one that runs out first. */
 export function levelOf(device: Device, source: LevelSource): number | null {
-  const ofRole = (role: "left" | "right" | "case") => device.batteries.find((battery) => battery.role === role)?.level ?? null;
-  const buds = earbuds(device).map((battery) => battery.level);
-  const shown = device.batteries.map((battery) => battery.level);
-  switch (source) {
-    case "left":
-    case "right":
-      // A device with one charge of its own, named nothing, is read as that charge whichever side is asked for.
-      return ofRole(source) ?? buds[0] ?? null;
-    case "case":
-      return ofRole("case");
-    case "average":
-      return buds.length === 0 ? null : Math.round(buds.reduce((sum, level) => sum + level, 0) / buds.length);
-    default:
-      return shown.length === 0 ? null : Math.min(...shown);
-  }
+  const all = device.batteries.map((battery) => battery.level);
+  if (all.length === 0) return null;
+  return source === "average" ? Math.round(all.reduce((sum, level) => sum + level, 0) / all.length) : Math.min(...all);
+}
+
+/** The choices of charge that make a difference for this device: a device connected and reporting one charge reads the same either way. */
+export function sourcesOf(device: Device | null): readonly LevelSource[] {
+  return device !== null && device.connected === true && device.batteries.length === 1 ? ["average"] : ["each", "average"];
 }
 
 /** How a charge stands: enough, low, under the line, or not read. */
@@ -132,9 +110,8 @@ export function trayStatus(devices: Device[], config: Settings, read = true): Tr
   if (!read) return WAITING;
   const pinned = config.pinnedDevice ? devices.find((device) => device.id === config.pinnedDevice) : undefined;
   const connected = devices.filter((device) => device.connected === true);
-  // The device the user chose, else what is connected and says its charge,
-  // else what is connected, else the first there is.
-  const device = pinned ?? connected.find((item) => lowestOf(item) !== null) ?? connected[0] ?? devices[0] ?? null;
+  // The device the user chose, else what is connected and says its charge, else what is connected, else the first there is.
+  const device = pinned ?? connected.find((item) => item.batteries.length > 0) ?? connected[0] ?? devices[0] ?? null;
   if (!device) return { state: "none", level: null, device: null, tooltip: s("noDevices") };
   if (device.connected !== true) return { state: "away", level: null, device, tooltip: `${device.name} · ${s("disconnected")}` };
   const level = levelOf(device, config.source);
@@ -144,9 +121,13 @@ export function trayStatus(devices: Device[], config: Settings, read = true): Tr
   return { state: "level", level, device, tooltip };
 }
 
-/** The icon's color on the taskbar: the taskbar's own text, or red when the charge warns. */
+/** Green in the two taskbars, for a device that is connected: the interface's own color for a charge that is enough. */
+const GREEN = { light: "#1e9e3e", dark: "#30d158" } as const;
+
+/** The icon's color on the taskbar: the taskbar's own text; red when the charge warns, green when the device is connected and says no charge. */
 export function trayColor(status: TrayStatus, config: Settings, light: boolean): string {
   if (status.state === "level" && status.level !== null && config.lowThreshold > 0 && status.level <= config.lowThreshold) return light ? "#d92b2b" : "#ff6b6b";
+  if (status.state === "unknown") return light ? GREEN.light : GREEN.dark;
   return light ? "#1b1d22" : "#f4f5f7";
 }
 

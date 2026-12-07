@@ -20,8 +20,6 @@ export const CURVES = {
   out: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-/** How long a slide takes, in milliseconds. */
-export const SLIDE_MS = 520;
-/** The old page's fade out and the new page's fade in. */
-export const FADE_OUT_MS = 160;
-export const FADE_IN_MS = 300;
+/** The old page's fade out and the new page's fade in: the new one is all there in a blink. */
+export const FADE_OUT_MS = 110;
+export const FADE_IN_MS = 150;

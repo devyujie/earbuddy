@@ -1,6 +1,7 @@
 # Renders the app's icon: assets/mark.svg drawn as assets/icon.png (1024 by 1024, the
 # corners transparent) with Edge in headless mode, then checks what came out. The
-# packaged app and the installer take icon.png; mark.svg is its source.
+# packaged app and the installer take icon.png; mark.svg is its source. The window's
+# title bar takes the same picture small, assets/mark@4x.png (scripts\mark-small.ps1).
 #   powershell -File scripts\render-icon.ps1
 param([string]$Repo = (Split-Path -Parent $PSScriptRoot))
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -30,3 +31,5 @@ $size = "$($image.Width)x$($image.Height)"
 $image.Dispose()
 "$png ($size); the corner is rgba($($corner.A), $($corner.R), $($corner.G), $($corner.B)), the tile's top is rgb($($middle.R), $($middle.G), $($middle.B))"
 if ($size -ne "1024x1024" -or $corner.A -ne 0 -or $middle.B -lt 200) { throw "the icon did not come out as drawn" }
+# The window's title bar shows the same picture, small: made from what was just drawn.
+& (Join-Path $PSScriptRoot "mark-small.ps1") -Repo $Repo

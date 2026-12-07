@@ -1,6 +1,6 @@
 // `nsh test` runs this file in a headless runner: the ring a charge is drawn
-// as, and the marks of the earbuds and the charging case, read back out of
-// the image sources they become.
+// as, and the marks of the earbuds, read back out of the image sources they
+// become.
 import { expect, test } from "nsh/test";
 import { glyphSrc, ringSrc, type GlyphName } from "./glyphs";
 
@@ -44,7 +44,7 @@ test("the track is whole whatever the charge", () => {
   );
 });
 
-const MARKS: readonly GlyphName[] = ["buds", "bud-left", "bud-right", "case"];
+const MARKS: readonly GlyphName[] = ["buds", "bud-left", "bud-right"];
 
 /** The paths of a mark: the `d` of each, in their order. */
 function outlines(mark: GlyphName): string[] {
@@ -84,11 +84,10 @@ test("every mark is one color in a square box, its hollows by the even-odd rule"
 });
 
 test("each earbud is alone in the middle of its own square, and the pair fills a wider one", () => {
-  // The boxes were measured off the icons: an earbud is tall, the case wide, the pair wider still.
+  // The boxes were measured off the icons: an earbud is tall, the pair wider.
   expect(box("bud-left")).toEqual([-4.5, 10.59, 59.44, 59.44]);
   expect(box("bud-right")).toEqual([44.79, 27.75, 59.47, 59.47]);
   expect(box("buds")).toEqual([3.04, 2.07, 93.67, 93.67]);
-  expect(box("case")).toEqual([1.32, 1.32, 97.36, 97.36]);
 });
 
 test("the pair is the left earbud's paths and then the right's", () => {
@@ -100,12 +99,9 @@ test("the pair is the left earbud's paths and then the right's", () => {
 });
 
 test("what is hollow in a mark is an outline within the path that holds it", () => {
-  // The stem is solid; the dome holds its sensor; the ear's tip, its vent; the case's body, its light.
+  // The stem is solid; the dome holds its sensor; the ear's tip, its vent.
   const [stem, dome, tip] = outlines("bud-left");
   expect(outlinesIn(stem)).toBe(1);
   expect(outlinesIn(dome)).toBe(2);
   expect(outlinesIn(tip)).toBe(2);
-  const [lid, body] = outlines("case");
-  expect(outlinesIn(lid)).toBe(1);
-  expect(outlinesIn(body)).toBe(2);
 });

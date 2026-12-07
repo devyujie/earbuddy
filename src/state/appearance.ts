@@ -2,15 +2,15 @@ import { effect, reduceMotion, setColorScheme } from "nsh";
 import { settings } from "./settings";
 
 /**
- * Whether things move as they change: the app's own setting, and the
- * system's word on motion (Windows' "Animation effects", which `reduceMotion`
- * reports). Off, every change is where it ends.
+ * Whether things move as they change: the system's word on motion (Windows'
+ * "Animation effects", which `reduceMotion` reports). Off, every change is
+ * where it ends.
  */
 export function motion(): boolean {
   try {
-    return settings().animate && !reduceMotion();
+    return !reduceMotion();
   } catch {
-    return settings().animate;
+    return true;
   }
 }
 

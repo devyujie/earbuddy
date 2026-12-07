@@ -1,28 +1,31 @@
 import {
   Image,
+  Scroll,
   Text,
   View,
+  effect,
   signal,
   token,
+  untracked,
   type Accessor,
   type Bounds,
   type JSX,
-  type LayoutAnimationAnimation,
+  type ScrollRef,
   type ViewRef,
   type ViewStyle,
 } from "nsh";
-import { Button as Pressable, Select, type SelectItem, Switch as BaseSwitch, Toggle as BaseToggle, ToggleGroup } from "nsh/base";
+import { Button as Pressable, Select, Slider, Switch as BaseSwitch, Tab, Tabs, type SelectItem, type SliderValue } from "nsh/base";
 import { s } from "../lib/i18n";
 import { traySvg, type TrayMode } from "../lib/trayIcons";
 import { motion } from "../state/appearance";
 import type { LevelState } from "../state/monitor";
+import { isSought, rowOf } from "./settingsIndex";
 import { CONTROL_RADIUS, FIELD_CLASS, PILL_CLASS, fieldStyle, filledStyle } from "./glass";
 import { iconSrc, type IconName } from "./icons";
 
 export type { IconName };
-import { CURVES, GLASS, SLIDE_MS } from "./material";
+import { CURVES, GLASS } from "./material";
 
-export { Text, View };
 
 /**
  * The app's parts, on the behavior `nsh/base` owns: each wraps one of its
@@ -50,9 +53,6 @@ export const ROLE = {
   /** An identifier, an address, a timestamp. */
   mono: "font-mono text-[13px] leading-[18px]",
 } as const;
-
-/** A slide's curve for `animateLayout`: fast out, a small overshoot, then settled. */
-export const SLIDE: LayoutAnimationAnimation = { type: "bezier", duration: SLIDE_MS, bezier: [0.34, 1.28, 0.64, 1] };
 
 // ============ Icons ============
 
@@ -120,7 +120,7 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 active:opacity-80 ${props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.filled ? PILL_CLASS : FIELD_CLASS}`}
       style={props.filled ? filledStyle() : fieldStyle()}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
@@ -141,8 +141,9 @@ export interface Segment<T> {
 
 /**
  * One of a few choices, as segments of one control whose thumb slides under
- * the chosen one. The keyboard and the pressed state are `nsh/base`'s; the
- * thumb's place is each segment's frame, read once it is laid out.
+ * the chosen one. The list is `nsh/base`'s `Tabs`: its presses, its keyboard
+ * and its indicator are the runtime's, so the thumb's travel is drawn by it
+ * and nothing is measured or animated from here.
  */
 export function Segmented<T extends string | number>(props: {
   label: string;
@@ -150,40 +151,8 @@ export function Segmented<T extends string | number>(props: {
   value: Accessor<T>;
   onChange: (value: T) => void;
 }) {
-  const frames = signal<ReadonlyMap<number, Bounds>>(new Map());
-  const placed = signal(false);
-  const chosen = () => props.options.findIndex((option) => option.value === props.value());
-  const frame = () => frames().get(chosen());
-  let thumb: ViewRef | null = null;
-
-  const laid = (at: number, bounds: Bounds) => {
-    const old = frames().get(at);
-    if (old && old.origin.x === bounds.origin.x && old.size.width === bounds.size.width) return;
-    const next = new Map(frames());
-    next.set(at, bounds);
-    frames.set(next);
-    // The first place of the thumb is a jump: there is nothing to slide from.
-    if (!placed()) requestAnimationFrame(() => placed.set(true));
-  };
-  const choose = (value: T) => {
-    props.onChange(value);
-    if (motion()) thumb?.animateLayout(SLIDE);
-  };
-  const thumbStyle = (): ViewStyle => {
-    const own = frame();
-    if (!own) return { opacity: 0 };
-    return GLASS
-      ? {
-          left: own.origin.x,
-          width: own.size.width,
-          borderRadius: 999,
-          backgroundColor: token("segment-thumb"),
-          boxShadow: "0 1px 3px #00000024, 0 3px 8px #0000000f",
-        }
-      : { left: own.origin.x, width: own.size.width, borderRadius: 6, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("border")}` };
-  };
   return (
-    <ToggleGroup
+    <Tabs
       accessibilityLabel={props.label}
       class={`relative flex-row items-center p-0.5 ${GLASS ? "rounded-full" : "rounded-md"}`}
       style={
@@ -191,20 +160,20 @@ export function Segmented<T extends string | number>(props: {
           ? { borderRadius: CONTROL_RADIUS, backgroundColor: token("segment-track") }
           : { borderRadius: 6, backgroundColor: token("background"), boxShadow: `inset 0 0 0 1px ${token("input")}` }
       }
+      indicatorClass={`absolute inset-y-0.5 ${GLASS ? "rounded-full" : "rounded-md"}`}
+      indicatorStyle={
+        GLASS
+          ? { borderRadius: 999, backgroundColor: token("segment-thumb"), boxShadow: "0 1px 3px #00000024, 0 3px 8px #0000000f" }
+          : { borderRadius: 6, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("border")}` }
+      }
     >
-      <View ref={(node) => (thumb = node)} class="absolute bottom-0.5 top-0.5 rounded-full" style={thumbStyle()} />
-      {props.options.map((option, at) => (
-        <BaseToggle
-          pressed={option.value === props.value()}
-          onChange={() => choose(option.value)}
-          onLayout={(event) => laid(at, event.bounds)}
-          class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5"
-        >
+      {props.options.map((option) => (
+        <Tab selected={option.value === props.value()} onPress={() => props.onChange(option.value)} class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5">
           <If when={option.tray}>{() => <TrayGlyph mode={option.tray as TrayMode} />}</If>
           <Text class="whitespace-nowrap text-[13px] leading-[18px] text-foreground">{option.label}</Text>
-        </BaseToggle>
+        </Tab>
       ))}
-    </ToggleGroup>
+    </Tabs>
   );
 }
 
@@ -262,11 +231,88 @@ export function DropDown(props: { label: string; items: SelectItem[]; value: Acc
   );
   const popup = "rounded-lg border border-border bg-popover p-1";
   const item = "h-8 flex-row items-center rounded-md px-2.5 focus:bg-accent selected:bg-accent";
-  const itemStyle = () => ({ color: token("foreground"), fontSize: 13, lineHeight: 18 });
+  // The choices stand a pixel apart above and below, two between one and the next.
+  const itemStyle = () => ({ color: token("foreground"), fontSize: 13, lineHeight: 18, marginTop: 1, marginBottom: 1 });
   return <Select items={props.items} value={props.value()} onChange={(event) => props.onChange(event.value ?? "")} accessibilityLabel={props.label} placement="bottom" offset={6} trigger={trigger} popupClass={popup} itemClass={item} itemStyle={itemStyle()} />;
 }
 
+/**
+ * A value along a track, with one thumb: for a setting that is a measure
+ * rather than a choice. `onChange` is asked as the thumb moves, so that what
+ * it tunes follows it.
+ */
+export function Range(props: { label: string; value: number; least: number; most: number; onChange: (value: number) => void; testID?: string }) {
+  const one = (value: SliderValue): number => (typeof value === "number" ? value : props.value);
+  return (
+    <Slider
+      value={props.value}
+      min={props.least}
+      max={props.most}
+      step={5}
+      onChange={(event) => props.onChange(one(event.value))}
+      accessibilityLabel={props.label}
+      testID={props.testID}
+      class="w-[240px]"
+      trackClass="h-6 justify-center"
+      indicatorClass="h-[6px] rounded-full"
+      indicatorStyle={{ backgroundColor: token("segment-track") }}
+      rangeClass="rounded-full"
+      rangeStyle={{ backgroundColor: token("foreground") }}
+      thumbClass="size-4 rounded-full"
+      thumbStyle={{ backgroundColor: "#ffffff", boxShadow: "0 1px 3px #0000002e, 0 0 0 0.5px #0000001a" }}
+    />
+  );
+}
+
 // ============ Layout ============
+
+/**
+ * A page whose first line stays: its title at the top of the paper, and what
+ * else the page has under it, scrolling on its own when the window is short.
+ * Each time `shown` turns true, the page being come to, its content stands
+ * at the top again. `top` is what stands at the title's right.
+ */
+export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
+  let scroll: ScrollRef | null = null;
+  let seen = false;
+  effect(() => {
+    const shown = props.shown();
+    untracked(() => {
+      if (seen && shown) scroll?.scrollTo({ y: 0 });
+    });
+    seen = true;
+  });
+  return (
+    <View class="min-h-0 flex-1 flex-col">
+      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pt-6">
+        <Text class={ROLE.title}>{props.title()}</Text>
+        <View class="shrink-0 flex-row items-center gap-3">
+          {props.state}
+          {props.top}
+        </View>
+      </View>
+      <Scroll ref={(node) => (scroll = node)} class="min-h-0 flex-1" contentClass="flex-col px-8 pb-6">
+        {props.children}
+      </Scroll>
+    </View>
+  );
+}
+
+/** The top of a page that scrolls whole, as the home page does: gone back to whenever `shown` turns true. */
+export function useTopmost(shown: Accessor<boolean>): (node: ScrollRef | null) => void {
+  let scroll: ScrollRef | null = null;
+  let seen = false;
+  effect(() => {
+    const here = shown();
+    untracked(() => {
+      if (seen && here) scroll?.scrollTo({ y: 0 });
+    });
+    seen = true;
+  });
+  return (node) => {
+    scroll = node;
+  };
+}
 
 /** The page's first line: its title, and the state of what it shows at the far end. */
 export function PageHead(props: { title: Accessor<string>; state?: JSX.Element }) {
@@ -293,10 +339,19 @@ export function Section(props: { title: string; children?: JSX.Element }) {
   );
 }
 
-/** A setting's row: what it is and what it does on the left, its control on the right. */
-export function Row(props: { title: string; hint?: string; children?: JSX.Element; stacked?: boolean; first?: boolean }) {
+/**
+ * A setting's row: what it is and what it does on the left, its control on
+ * the right. A row the search knows (`setting`) is kept where it is, and
+ * lights up for a moment when it is the one found.
+ */
+export function Row(props: { title: string; hint?: string; children?: JSX.Element; stacked?: boolean; first?: boolean; setting?: string }) {
+  const lit = () => isSought(props.setting);
   return (
-    <View class={`${props.stacked ? "flex-col gap-5" : "flex-row items-center gap-6"} ${props.first ? "" : "border-t border-border"} min-h-[56px] py-2`}>
+    <View
+      ref={props.setting === undefined ? undefined : rowOf(props.setting)}
+      class={`${props.stacked ? "flex-col gap-6" : "flex-row items-center gap-6"} ${props.first ? "" : "border-t border-border"} -mx-2 min-h-[56px] px-2 py-2`}
+      style={{ borderRadius: 8, backgroundColor: lit() ? token("accent") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
+    >
       <View class="min-w-0 flex-1 flex-col">
         <Text class="text-sm font-medium leading-5">{props.title}</Text>
         <If when={props.hint}>
@@ -337,10 +392,10 @@ export function TableHead(props: { head: readonly string[] }) {
   );
 }
 
-/** A table's row: one cell per column, a hairline under it. */
+/** A table's row: one cell per column, a hairline under it; what a cell holds stands at the middle of the row, a cell of one line and one of two alike. */
 export function Tr(props: { cells: readonly JSX.Element[] }) {
   return (
-    <View class="flex-row items-baseline gap-4 border-b border-border py-2.5">
+    <View class="flex-row items-center gap-4 border-b border-border py-2.5">
       {props.cells.map((cell, at) => (
         <View class={`min-w-0 flex-col ${at === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at)}>
           {cell}

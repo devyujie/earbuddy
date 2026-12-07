@@ -17,17 +17,31 @@ let asked: string[] = [];
 /** The settings the app starts with, over what a test names. */
 const saved = (over: Record<string, unknown>): Record<string, string> => ({ "earbuddy.settings.v1": JSON.stringify(over) });
 
-/** Stands in the runtime's updater: what the last check found, a download over at once, and a word when what came is unpacked; the restart itself is the runtime's, so it is not seen here. */
-const feed = (checkForUpdate: () => unknown): Record<string, Record<string, () => unknown>> => ({
-  "nsh/updater": {
-    checkForUpdate,
-    downloadUpdate: () => "downloaded",
-    installOnQuit: () => {
-      asked.push("waits for the end");
-      return true;
+/** Stands in the runtime's updater: what the last check found, a download over at once, and a word when what came is unpacked or restarted into; the restart itself is the runtime's, so it is not seen here. */
+const feed =
+  (checkForUpdate: () => unknown): Record<string, Record<string, () => unknown>> =>
+  ({
+    "nsh/updater": {
+      checkForUpdate,
+      // No newer package of the code: an app update is what this feed speaks of.
+      checkForPackage: () => null,
+      downloadUpdate: () => "downloaded",
+      installOnQuit: () => {
+        asked.push("waits for the end");
+        return true;
+      },
     },
+  });
+
+/** Stands in the runtime's updater for a newer package of the code alone: no newer app, a package found and downloaded at once, and a word at the restart into it. */
+const packageFeed: Record<string, Record<string, () => unknown>> = {
+  "nsh/updater": {
+    checkForUpdate: () => null,
+    checkForPackage: () => ({ version: "1.2.0", build: 8 }),
+    downloadPackage: () => "downloaded",
+    restartToPackage: () => void asked.push("restarts into the package"),
   },
-});
+};
 
 /** Resolves once `kept` holds: the app goes on with what it started between a step and the next. */
 async function until(kept: () => boolean): Promise<void> {
@@ -93,16 +107,39 @@ test("the settings page ends in a link that shows the licences, and their close 
   expect(app.texts()).not.toContain("Lucide");
 
   await app.press(word("开源许可", "Open-source licences"));
-  // What the app carries: its code, the interface's icons, and Noun Project's two with who made them.
+  // What the app carries: its code, the interface's icons, Noun Project's earbud with who made it, and the tray's digits.
   expect(app.texts()).toContain("EarBuddy");
   expect(app.texts()).toContain("Lucide");
   expect(app.texts()).toContain("Jerry Cannary");
-  expect(app.texts()).toContain("Abbidzart");
-  expect(app.texts().filter((text) => text === "Noun Project").length).toBe(2);
-  expect(app.texts().filter((text) => text === "CC BY 3.0").length).toBe(2);
+  expect(app.texts()).not.toContain("Abbidzart");
+  expect(app.texts()).toContain("Tabler Icons");
+  expect(app.texts().filter((text) => text === "Noun Project").length).toBe(1);
+  expect(app.texts().filter((text) => text === "CC BY 3.0").length).toBe(1);
+  expect(app.texts().filter((text) => text === "MIT").length).toBe(2);
 
   await app.press("id:licences-close");
   expect(app.texts()).not.toContain("Lucide");
+});
+
+test("the search at the top of the settings finds a setting and takes the page to its row", async () => {
+  const app = await open("./App.tsx", DESKTOP);
+  const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
+  await app.press(word("设置", "Settings"));
+  // The transparency's slider is a long way down the page, out of the window while the page stands at its top.
+  const before = app.layout("id:frost");
+  expect(before !== null && (before.y >= 720 || before.clipped)).toBe(true);
+
+  await app.press("id:settings-search");
+  await app.type("id:settings-search-dialog", word("透明", "transparen"));
+  // Return chooses the setting found first.
+  await app.submit("id:settings-search-dialog");
+  await app.waitUntil(() => !app.shows("id:settings-search-dialog"), { timeout: 4000 });
+  // The page is still the one shown, and the row is in the window.
+  expect(app.viewStyle("id:page-settings")?.opacity).toBe(1);
+  await app.waitUntil(() => {
+    const after = app.layout("id:frost");
+    return after !== null && !after.clipped && after.y >= 0 && after.y < 720;
+  }, { timeout: 4000 });
 });
 
 test("the window's three show the pointer: the close one red, the others washed", async () => {
@@ -138,7 +175,7 @@ test("the window's three show the pointer: the close one red, the others washed"
   await app.press(word("设置", "Settings"));
   await app.scroll("id:update-action", 2000);
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
-  expect(app.texts()).toContain(word("当前版本 1.1.0", "Version 1.1.0"));
+  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
   expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart."));
   await app.press("id:update-action");
@@ -192,8 +229,19 @@ test("the window's three show the pointer: the close one red, the others washed"
   finds = () => NEWER;
   await app.press("id:update-action");
   await onScreen("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart.");
-  expect(app.texts()).toContain(word("当前版本 1.1.0", "Version 1.1.0"));
+  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
   expect(app.shows("id:update-card")).toBe(true);
+});
+
+(UPDATES ? test : test.skip)("a newer package of the code alone is shown as an update is, and the restart goes into it: nothing waits for the end of the run", async () => {
+  asked = [];
+  const app = await open("./App.tsx", { ...DESKTOP, modules: packageFeed });
+  const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
+  await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
+  expect(app.texts()).toContain(word("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded"));
+  await app.press("id:update-action");
+  await until(() => asked.length > 0);
+  expect(asked).toEqual(["restarts into the package"]);
 });
 
 (UPDATES ? test : test.skip)("with the window away at the start, the update is unpacked, the app is started again, and the run that follows comes back with the window away", async () => {

@@ -1,8 +1,15 @@
 import { signal, Storage } from "nsh";
 import type { TrayMode } from "../lib/trayIcons";
 
-/** Which of a device's charges the tray shows: the lowest of what it reports (the charging case's included), one part's, or the earbuds' average. */
-export type LevelSource = "lowest" | "left" | "right" | "case" | "average";
+/**
+ * How a device's charge is read: each earbud's own (the tray shows the
+ * lower of them), or the earbuds' average. Only a device that reports two
+ * tells the two apart: for one that reports a single charge they are the same.
+ */
+export type LevelSource = "each" | "average";
+
+/** The colors of the usage heatmap: as it comes (the look of the component it follows), or one of that component's other themes. */
+export type HeatmapTheme = "default" | "blue" | "orange" | "purple" | "red";
 
 /** The app's appearance: the system's, or one of its own. */
 export type Appearance = "system" | "light" | "dark";
@@ -20,7 +27,7 @@ export interface Settings {
   appearance: Appearance;
   /** How the tray's icon shows the charge. */
   trayMode: TrayMode;
-  /** Which battery the tray shows. */
+  /** Which of a device's charges stands for it. */
   source: LevelSource;
   /** The device the tray follows, by its address; `null` for whichever audio device is connected. */
   pinnedDevice: string | null;
@@ -30,10 +37,18 @@ export interface Settings {
   lowThreshold: number;
   /** Whether a low charge also posts a Windows notification. */
   lowNotify: boolean;
-  /** Whether pages and controls move as they change (a cross-fade, a sliding thumb). */
-  animate: boolean;
   /** Leave out the devices that are not audio (a mouse, a keyboard). */
   audioOnly: boolean;
+  /** The colors of the usage heatmap. */
+  heatmapTheme: HeatmapTheme;
+  /** Whether the heatmap names the days of the week. */
+  heatmapWeeks: boolean;
+  /** Whether the heatmap names the months. */
+  heatmapMonths: boolean;
+  /** Whether the heatmap shows its scale, from less to more. */
+  heatmapScale: boolean;
+  /** How much frost the panes keep, in percent: as designed at `FROST_FULL`, and less of it below, with more of what is behind showing through. */
+  frost: number;
   /** Whether the app opens its window when it starts. */
   showOnStart: boolean;
   /** What the window's close button does. */
@@ -46,13 +61,17 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   appearance: "system",
   trayMode: "percent",
-  source: "lowest",
+  source: "each",
   pinnedDevice: null,
   intervalSeconds: 5,
   lowThreshold: 20,
   lowNotify: true,
-  animate: true,
   audioOnly: true,
+  heatmapTheme: "default",
+  heatmapWeeks: true,
+  heatmapMonths: true,
+  heatmapScale: true,
+  frost: 100,
   showOnStart: true,
   closeAction: "hide",
   checkUpdates: true,
@@ -61,15 +80,21 @@ export const DEFAULT_SETTINGS: Settings = {
 /** The readings between which the settings page lets the user choose. */
 export const INTERVALS = [2, 5, 10, 15, 30, 60, 120];
 export const THRESHOLDS = [0, 10, 20, 30, 40, 50];
+/** What the panes of the window keep of their frost, from this to all of it. */
+export const FROST_LEAST = 30;
+export const FROST_FULL = 100;
 
 const KEY = "earbuddy.settings.v1";
 const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
-const SOURCES: readonly LevelSource[] = ["lowest", "left", "right", "case", "average"];
+const HEATMAP_THEMES: readonly HeatmapTheme[] = ["default", "blue", "orange", "purple", "red"];
 const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
 const LANGUAGES: readonly Language[] = ["system", "zh", "en"];
 const CLOSE_ACTIONS: readonly CloseAction[] = ["hide", "quit"];
 
-/** The settings with what was saved over them, dropping what does not read (an older version's, a corrupt entry). */
+/**
+ * The settings with what was saved over them, dropping what does not read
+ * (an older version's, a corrupt entry).
+ */
 export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
   const next = { ...base };
   if (saved === null || typeof saved !== "object") return next;
@@ -77,12 +102,16 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if (LANGUAGES.includes(record.language as Language)) next.language = record.language as Language;
   if (TRAY_MODES.includes(record.trayMode as TrayMode)) next.trayMode = record.trayMode as TrayMode;
   if (APPEARANCES.includes(record.appearance as Appearance)) next.appearance = record.appearance as Appearance;
-  if (SOURCES.includes(record.source as LevelSource)) next.source = record.source as LevelSource;
+  // An earlier version had the lowest, one side's and the charging case's: each is an earbud's own now, and the average stays what it was.
+  if (record.source === "average") next.source = "average";
+  else if (typeof record.source === "string") next.source = "each";
+  if (HEATMAP_THEMES.includes(record.heatmapTheme as HeatmapTheme)) next.heatmapTheme = record.heatmapTheme as HeatmapTheme;
+  if (typeof record.frost === "number" && record.frost >= FROST_LEAST && record.frost <= FROST_FULL) next.frost = record.frost;
   if (CLOSE_ACTIONS.includes(record.closeAction as CloseAction)) next.closeAction = record.closeAction as CloseAction;
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
   if (typeof record.intervalSeconds === "number" && INTERVALS.includes(record.intervalSeconds)) next.intervalSeconds = record.intervalSeconds;
   if (typeof record.lowThreshold === "number" && THRESHOLDS.includes(record.lowThreshold)) next.lowThreshold = record.lowThreshold;
-  for (const flag of ["lowNotify", "animate", "audioOnly", "showOnStart", "checkUpdates"] as const) {
+  for (const flag of ["lowNotify", "audioOnly", "heatmapWeeks", "heatmapMonths", "heatmapScale", "showOnStart", "checkUpdates"] as const) {
     if (typeof record[flag] === "boolean") next[flag] = record[flag];
   }
   return next;

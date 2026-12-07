@@ -11,6 +11,8 @@ export function connectionTold(device: Device): string {
       return t("Windows 把它记为已连接", "Windows marks it connected");
     case "present":
       return t("它的设备在电脑旁（低功耗蓝牙）", "it is present, by Bluetooth LE");
+    case "driver":
+      return t("它的驱动没有报告它断开", "its driver does not report it away");
     default:
       return t("没有看到它连接的迹象", "nothing says it is connected");
   }

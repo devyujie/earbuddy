@@ -4,6 +4,7 @@ import { bindMainWindow, focusMain, hideMain, mainShown, showMain } from "./src/
 import { followAppearance } from "./src/state/appearance";
 import { checkNotifyPermission, startMonitor, watchLowBattery } from "./src/state/monitor";
 import { loadSettings, settings } from "./src/state/settings";
+import { loadUsage, saveUsage, startUsage } from "./src/state/usage";
 import { followUpdateChecks, windowBeforeUpdate } from "./src/state/updater";
 import { Shell } from "./src/ui/Shell";
 import { GLASS } from "./src/ui/material";
@@ -31,6 +32,9 @@ function App() {
     const kept = await windowBeforeUpdate();
     if (mainShown() === null) mainShown.set(kept === null ? settings().showOnStart : kept === "shown");
   });
+  // The record of use is read once, then kept as the earbuds are used, and saved as the app quits.
+  void loadUsage().then(() => startUsage());
+  cleanup(Application.on("quit", () => saveUsage()));
 
   // Launching the app again, or the system asking for it, brings its window.
   cleanup(Application.on("reopen", () => showMain()));

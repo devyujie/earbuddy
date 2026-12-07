@@ -1,4 +1,5 @@
 import { token, type ViewStyle } from "nsh";
+import { FROST_FULL, settings } from "../state/settings";
 import { GLASS } from "./material";
 
 /**
@@ -11,6 +12,23 @@ import { GLASS } from "./material";
  * Without the material (Windows 10) the same views are flat sheets with a
  * hairline: the design's other mode.
  */
+
+/** The panes whose frost the transparency setting tunes: the window's own tint, the sidebar and the paper. */
+export type Pane = "glass" | "sidebar-glass" | "pane";
+
+/** `color` with as much of its transparency kept as `keep` says (1: as it is; less, and more of what is behind shows through). */
+export function thinned(color: string, keep: number): string {
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
+  if (!hex) return color;
+  const alpha = Math.round((hex[2] ? parseInt(hex[2], 16) : 255) * Math.max(0, Math.min(1, keep)));
+  return `#${hex[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
+/** A pane's tint as its token names it, keeping the frost the setting says of it (all of it at 100 percent). */
+export function frost(pane: Pane): string | undefined {
+  const color = token(pane);
+  return color === undefined ? color : thinned(color, settings().frost / FROST_FULL);
+}
 
 /** A control's corner, in points: a pill over glass, six on paper alone. (A style, where a class of the component's own would win over a class of the app's.) */
 export const CONTROL_RADIUS = GLASS ? 999 : 6;

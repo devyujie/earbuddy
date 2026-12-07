@@ -1,10 +1,10 @@
-import { token } from "nsh";
+import { createMotion, Text, token, View } from "nsh";
 import { s } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { GLASS } from "./material";
 import { lensStyle } from "./glass";
 import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type UpdateState } from "../state/updater";
-import { Button, Text, View } from "./kit";
+import { Button } from "./kit";
 
 /**
  * What the interface says of the update, in a sentence and with what can
@@ -84,7 +84,14 @@ export function UpdateButton() {
  * waiting for a restart, one to be fetched by hand, or one that did not
  * come. Nothing while there is nothing to say.
  */
+/** Whether there is something to say: the block is made then, and goes when there is not. */
 export function UpdateCard() {
+  const phase = () => updateState().phase;
+  return <If when={UPDATES && (phase() === "downloading" || phase() === "ready" || phase() === "manual" || phase() === "failed")}>{() => <Block />}</If>;
+}
+
+/** The block itself, while there is something to say: it drops in as it is made. */
+function Block() {
   const line = () => updateLine(updateState(), true);
   const measure = () => updateMeasure();
   const phase = () => updateState().phase;
@@ -95,28 +102,26 @@ export function UpdateCard() {
     return whole === null ? 0 : Math.min(1, updateState().received / whole);
   };
   const done = () => (phase() === "downloading" ? null : action(updateState()));
+  // It is made at this moment, and it drops in now; the motion is made with it, and only then.
+  const appear = createMotion({ enter: "fadeInDown" });
   return (
-    <>
-      <If when={UPDATES && (phase() === "downloading" || phase() === "ready" || phase() === "manual" || phase() === "failed")}>
-        <View
-          class={`flex-col ${GLASS ? "mb-2 rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-3 pl-0.5 pr-0.5 pt-3"}`}
-          style={GLASS ? lensStyle() : undefined}
-          testID="update-card"
-        >
-          <View class="flex-row items-start justify-between gap-2">
-            <Text class="min-w-0 flex-1 text-[13px] font-medium leading-[18px]">{line()}</Text>
-            <If when={measure() !== ""}>
-              <Text class="shrink-0 text-[13px] leading-[18px] text-muted-foreground">{measure()}</Text>
-            </If>
-          </View>
-          <If when={track() !== null}>
-            <View class="mt-2 h-1 w-full overflow-hidden rounded-full" style={{ backgroundColor: token("ring-track") }} testID="update-progress">
-              <View class="h-full rounded-full" style={{ width: `${share() * 100}%`, backgroundColor: token("foreground") }} />
-            </View>
-          </If>
-          <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} onPress={() => done()?.onPress()} /></View>}</If>
+    <View
+      class={`flex-col ${GLASS ? "mb-2 rounded-lg px-2.5 pb-2.5 pt-3" : "border-t border-border pb-3 pl-0.5 pr-0.5 pt-3"}`}
+      style={{ ...appear.style, ...(GLASS ? lensStyle() : undefined) }}
+      testID="update-card"
+    >
+      <View class="flex-row items-start justify-between gap-2">
+        <Text class="min-w-0 flex-1 text-[13px] font-medium leading-[18px]">{line()}</Text>
+        <If when={measure() !== ""}>
+          <Text class="shrink-0 text-[13px] leading-[18px] text-muted-foreground">{measure()}</Text>
+        </If>
+      </View>
+      <If when={track() !== null}>
+        <View class="mt-2 h-1 w-full overflow-hidden rounded-full" style={{ backgroundColor: token("ring-track") }} testID="update-progress">
+          <View class="h-full rounded-full" style={{ width: `${share() * 100}%`, backgroundColor: token("foreground") }} />
         </View>
       </If>
-    </>
+      <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} onPress={() => done()?.onPress()} /></View>}</If>
+    </View>
   );
 }
