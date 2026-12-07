@@ -1,98 +1,92 @@
-<p align="center">
-  <img src="assets/icon.png" width="128" height="128" alt="EarBuddy">
-</p>
-<h1 align="center">EarBuddy</h1>
-<p align="center"><strong>耳机电量，一眼就知道。</strong></p>
-<p align="center">
-  <a href="README.en.md">English</a> ·
-  <a href="#功能">功能</a> ·
-  <a href="#截图">截图</a> ·
-  <a href="#安装">安装</a> ·
-  <a href="#开发">开发</a> ·
-  <a href="#构建">构建</a> ·
-  <a href="#项目结构">项目结构</a> ·
-  <a href="#参与贡献">参与贡献</a>
-</p>
+<div align="center">
+  <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
+  <h1>EarBuddy</h1>
+  <p><strong>耳机电量，一眼就知道。</strong></p>
+  <p>
+    <strong>简体中文</strong> ·
+    <a href="README.en.md">English</a> ·
+    <a href="README.ja.md">日本語</a> ·
+    <a href="README.ko.md">한국어</a> ·
+    <a href="https://github.com/devyujie/earbuddy/releases">下载安装包</a>
+  </p>
+</div>
 
-常驻 Windows 任务栏的蓝牙耳机电量监控。托盘图标显示电量，左键单击打开主界面，右键打开菜单。读的是 Windows 自己记下的电量，不向耳机发指令。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-zh-dark.png">
+  <img alt="EarBuddy 首页：左右耳两个电量环，下方是一年的使用记录热力图" src="assets/promo/home-zh.png">
+</picture>
 
-## 功能
+EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh](https://nsh.dev) 写成，不用 Electron。它读的是 Windows 自己记下的电量，不向耳机发指令，耳机休眠时也不去打扰它。
 
-- **托盘图标跟着读数变**。百分比、电量条、信号塔三种样式；显示哪块电量可以选：最低的、左耳、右耳、充电盒、平均，也可以固定跟随某一台设备。图标颜色跟任务栏走，电量低于提醒线时变红，可以同时发一条 Windows 通知。
-- **电量画成圆环**。左耳、右耳各一个环，设备上报了充电盒的电量时多一个环。已连接、偏低、低于提醒线、没有连接各有颜色，旁边写着状态。
-- **三个页面加一块侧栏**。首页是每一块电量的圆环；设备页列出配对过的耳机和读取详情；设置页管图标、读取、提醒、语言、外观、窗口、启动和更新。
-- **窗口按钮**。右上角有最小化、最大化、关闭。关闭按钮做什么可以选：只收起主界面，或者退出程序。
-- **自己更新**。启动时查一次，运行期间每 6 小时再查。有新版本就在后台下载，侧栏底部显示进度；下载完，窗口关着就自己重启换上，开着就等一点“重新启动”。检查可以在设置里关掉。更新包从 GitHub 下载，请求照 Windows 的系统代理设置走；连不上 GitHub 的网络收不到更新。
-- **中文和英文**。跟随系统或自选，界面、托盘菜单和通知一起换。
-- **毛玻璃窗体**。Windows 11 22H2 及以上用系统毛玻璃，更早的 Windows 上是同样布局的纯色版。
+> 安装包没有数字签名。第一次运行时 SmartScreen 会提示“已保护你的电脑”，点“更多信息”，再点“仍要运行”。
 
-## 截图
+## 托盘里的一眼
 
-上排中文，下排英文；前三张浅色，后三张深色。
+- **图标跟着读数变。** 百分比、电量条、信号塔三种样式，颜色跟随任务栏的深浅。电量低于提醒线时变红，可以同时发一条 Windows 通知。
+- **显示哪块电量，你来定。** “单耳”取各只耳机里最低的那块，“平均”取它们的平均。设备只报一个电量时，只有“平均”可选。
+- **跟着哪台设备，你来定。** 默认是当前连着、会上报电量那一台；也可以固定一台，它没连着时图标变淡。
+- **连着但没读数，一眼能看出来。** 这时图标是一只绿色的耳机；没连着时是淡色的。
 
-| <img src="docs/screenshots/home-zh-light.png" alt="首页（浅色）" width="130"> | <img src="docs/screenshots/devices-zh-light.png" alt="设备页（浅色）" width="130"> | <img src="docs/screenshots/settings-zh-light.png" alt="设置页（浅色）" width="130"> | <img src="docs/screenshots/home-zh-dark.png" alt="首页（深色）" width="130"> | <img src="docs/screenshots/devices-zh-dark.png" alt="设备页（深色）" width="130"> | <img src="docs/screenshots/settings-zh-dark.png" alt="设置页（深色）" width="130"> |
-| --- | --- | --- | --- | --- | --- |
-| <img src="docs/screenshots/home-en-light.png" alt="Home (light)" width="130"> | <img src="docs/screenshots/devices-en-light.png" alt="Devices (light)" width="130"> | <img src="docs/screenshots/settings-en-light.png" alt="Settings (light)" width="130"> | <img src="docs/screenshots/home-en-dark.png" alt="Home (dark)" width="130"> | <img src="docs/screenshots/devices-en-dark.png" alt="Devices (dark)" width="130"> | <img src="docs/screenshots/settings-en-dark.png" alt="Settings (dark)" width="130"> |
+## 首页：电量环和使用记录
 
-## 安装
+- **电量画成环。** 左耳、右耳各一个环，每次回到首页，环从 0 转到当前电量。
+- **耳机连着的时候，环里的耳机可以拖。** 往任意方向拖出去，松手后带一点弹性回到中间。
+- **用了多久，都有记录。** 耳机连着电脑的时长按天累加，连上、断开时更新，每分钟记一次。首页下方的热力图按年或按月看：年是每周一列的格子，月是带日期的日历。鼠标停在哪一天，就写着那天用了多久。
+- **记录只存在本机。** 和设置一起放在应用的数据目录里，卸载重装也还在。
 
-1. Windows 10 1809 及以上，或 Windows 11，64 位。
-2. 在 [Releases](https://github.com/devyujie/earbuddy/releases) 下载 `EarBuddy-Setup-<版本>.exe`，双击安装。按用户安装，不需要管理员权限，覆盖安装即可升级；1.1.0 及以后的版本会自己更新。
-3. 安装包没有数字签名，第一次运行时 SmartScreen 会提示“已保护你的电脑”，点“更多信息”再点“仍要运行”。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-zh-dark.png">
+  <img alt="EarBuddy 设备页：这台电脑配对过的耳机、各自的连接状态和上次连接时间" src="assets/promo/devices-zh.png">
+</picture>
 
-## 开发
+## 设备页
 
-### 环境
+- **每台耳机的状态在一行里。** 连没连着、电量多少、上次什么时候连的。
+- **想看细的，展开“读取详情”。** Windows 把它的电量记在了哪里、靠什么判断已连接，都列在那一行下面。
 
-- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。
-- Rust 稳定版，MSVC 工具链：<https://rustup.rs>。
-- Visual Studio 2022 生成工具，勾选“使用 C++ 的桌面开发”：<https://visualstudio.microsoft.com/visual-cpp-build-tools/>。
-- Git：<https://git-scm.com/download/win>。
+## 设置页
 
-### 命令
+- **找不到哪一项，搜一下。** 点顶部的搜索框或按 `Ctrl+K`，输入名字，回车就跳到那一行并高亮。
+- **热力图随你调。** 五种主题色（默认的绿、蓝、橙、紫、红），照样子选；周标签、月份标签和颜色指示器各自可以关掉。
+- **窗口的透明度可以调。** Windows 11 上，面板的毛玻璃有一个滑块，往左更透，往右更实。
+- **其余的都在这里。** 托盘样式、读数的间隔、提醒线、关闭按钮的作用、开机自启、在线更新。每一项改了立即生效，并保存在本机。
+- **读数不对时，一键复制诊断信息。** 设置页底部的“诊断信息”把每台设备在 Windows 里的记录整理好，贴进 issue 就行。
 
-```sh
-git clone https://github.com/devyujie/earbuddy.git
-cd earbuddy
-nsh run        # 开发运行：改 TSX 热更新，改 Rust 重新编译
-nsh check      # cargo check，再 TypeScript 类型检查
-nsh test       # cargo test，再无头运行 TS 测试
-nsh build      # 把界面打包成字节码
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-zh-dark.png">
+  <img alt="EarBuddy 设置页：顶部的搜索框、托盘图标在各档电量下的样子、样式和读取间隔的分段开关" src="assets/promo/settings-zh.png">
+</picture>
 
-界面设计稿是 [`design/ui-sketch.html`](design/ui-sketch.html)，浏览器直接打开；地址栏参数如 `?p=home&s=low&glass=0&motion=0&theme=dark`。
+## 自己更新
 
-## 构建
+- **启动时查一次，之后每 6 小时查一次。** 有新版本就在后台下载，侧栏底部显示进度。下载完，窗口关着就自己重启换上，开着就等你点“重新启动”。
+- **只改了界面的版本走 OTA。** 新代码打成一个几百 KB 的签名包，下次启动直接运行它，不用重装；新包启动失败时，应用自动回到上一个版本。
+- **更新照 Windows 的代理设置走。** 更新包从 GitHub 下载，连不上 GitHub 的网络收不到更新。
 
-```sh
-nsh package --target windows -o out
-```
+## 下载
 
-输出程序目录 `EarBuddy/`（免安装，可直接运行）、压缩包 `EarBuddy.zip`、Inno Setup 脚本 `EarBuddy.iss`，以及更新用的压缩包 `EarBuddy-<版本>-windows-x86_64.zip`。发版用 `scripts\build-installer.ps1` 出安装包，`scripts\update-manifest.ps1` 出更新清单。
+前往 [GitHub Releases](https://github.com/devyujie/earbuddy/releases)：
 
-## 项目结构
+| 平台 | 安装包 | 要求 |
+| --- | --- | --- |
+| **Windows**（x64） | `EarBuddy-Setup-<版本>.exe`，或免安装的 `EarBuddy-<版本>-win-portable.zip` | Windows 10（1809）或 Windows 11；毛玻璃窗体要 Windows 11 22H2 及以上，更早的系统上是同样布局的纯色版 |
 
-```text
-earbuddy/
-├── App.tsx                 入口：托盘、主窗口
-├── nsh.json                应用配置：名称、版本、更新源、窗口、主题颜色
-├── src/
-│   ├── lib/                文案、托盘图标的矢量、耳机轮廓、许可清单、仓库地址
-│   ├── state/              读数、设置、外观、更新
-│   └── ui/                 Shell、三个页面、电量圆环、基础件、玻璃材质、图标、弹窗、托盘、更新状态
-├── ext/earbuddy-native/    Rust 模块：枚举设备、读电量、画托盘位图
-├── assets/                 应用图标
-├── design/                 界面设计稿（HTML）
-├── docs/                   设计规范原文、截图、第三方许可原文
-├── scripts/                安装包、更新清单、重试、图标生成脚本
-├── .github/workflows/      CI 和发版流程
-└── .agents/skills/         给 Agent 用的 skill
-```
+> 按用户安装，不需要管理员权限，覆盖安装即可升级；1.1.0 及以后的版本会自己更新。
 
-## 参与贡献
+## 支持的耳机
 
-提问题和提交代码见 [CONTRIBUTING.md](CONTRIBUTING.md)。读数不对时，在首页或设备页点“复制诊断信息”，把结果贴进 issue。
+会上报电量的蓝牙耳机都行，经典蓝牙和低功耗蓝牙都可以。电量由 Windows 记下，EarBuddy 只读不问。有的耳机只报一个电量，有的要连上并播放几秒声音后才报；充电盒的电量不读。
 
-## 许可证
+界面语言是简体中文和 English，可以跟随系统或自选。
 
-[MIT](LICENSE)，作者 bluedev_。第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## 文档与参与
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)：搭环境、跑测试、提交代码、发版。
+- [docs/dev/](docs/dev/README.md)：开发笔记，Windows 怎么记电量和连接、nsh 的坑、更新和 OTA 的做法。
+- [CHANGELOG.md](CHANGELOG.md)：每个版本改了什么。
+
+## 反馈
+
+欢迎通过 [Issues](https://github.com/devyujie/earbuddy/issues) 提交 Bug 与建议。
+
+EarBuddy 以 [MIT](LICENSE) 发布，作者 bluedev_；用到的第三方内容见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

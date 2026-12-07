@@ -1,98 +1,92 @@
-<p align="center">
-  <img src="assets/icon.png" width="128" height="128" alt="EarBuddy">
-</p>
-<h1 align="center">EarBuddy</h1>
-<p align="center"><strong>Your earbuds' battery, at a glance.</strong></p>
-<p align="center">
-  <a href="README.md">中文</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#screenshots">Screenshots</a> ·
-  <a href="#install">Install</a> ·
-  <a href="#development">Development</a> ·
-  <a href="#build">Build</a> ·
-  <a href="#project-layout">Project layout</a> ·
-  <a href="#contributing">Contributing</a>
-</p>
+<div align="center">
+  <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
+  <h1>EarBuddy</h1>
+  <p><strong>Your earbuds' battery, at a glance.</strong></p>
+  <p>
+    <a href="README.md">简体中文</a> ·
+    <strong>English</strong> ·
+    <a href="README.ja.md">日本語</a> ·
+    <a href="README.ko.md">한국어</a> ·
+    <a href="https://github.com/devyujie/earbuddy/releases">Download</a>
+  </p>
+</div>
 
-A Bluetooth earbud battery monitor that lives in the Windows taskbar. The tray icon shows the charge; a left click opens the window, a right click opens the menu. It reads the charge Windows keeps itself; no command goes to the earbuds.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-en-dark.png">
+  <img alt="EarBuddy's home page: a charge ring for each earbud, and the year of use as a heatmap under them" src="assets/promo/home-en.png">
+</picture>
 
-## Features
+EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar. It is written with [nsh](https://nsh.dev), with no Electron. It reads the charge Windows keeps itself: no command goes to the earbuds, and a sleeping earbud is left alone.
 
-- **A tray icon that follows the reading.** Three styles: percent, battery bar, signal bars. Choose which battery it shows: the lowest, left, right, the charging case or the average, or pin it to one device. The icon takes the taskbar's color, turns red under the warning line and can post a Windows notification.
-- **The charge drawn as rings.** One ring for the left earbud, one for the right, one more for the charging case when the device reports it. Connected, low, under the line and not connected each have a color, with the state written beside it.
-- **Three pages and a sidebar.** Home shows a ring for each battery; Devices lists every paired earbud with how it is read; Settings covers the icon, reading, warnings, language, appearance, the window, startup and updates.
-- **Window buttons.** Minimize, maximize and close at the top right. Choose what the close button does: hide the window, or quit the app.
-- **It updates itself.** A look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress at the foot of the sidebar; once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. The look can be turned off in the settings. The update comes from GitHub, by way of the proxy Windows' settings name; on a network that cannot reach GitHub, none arrives.
-- **Chinese and English.** Follow the system or pick one; the interface, the tray menu and the notifications change together.
-- **A frosted window.** The system's acrylic on Windows 11 22H2 and later; the same layout in flat colors on earlier Windows.
+> The installer is not code-signed: SmartScreen says "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
 
-## Screenshots
+## A glance at the tray
 
-Chinese on the first row, English on the second; the first three light, the last three dark.
+- **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color. It turns red under the warning line, and can post a Windows notification.
+- **Which charge, your choice.** "Each ear" stands for the lowest of the earbuds' own, "Average" for their mean. A device that reports a single charge has the average alone.
+- **Which device, your choice.** Automatic is what is connected and reports a charge; one can be pinned instead, and the icon goes faint while it is away.
+- **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected.
 
-| <img src="docs/screenshots/home-zh-light.png" alt="Home (Chinese, light)" width="130"> | <img src="docs/screenshots/devices-zh-light.png" alt="Devices (Chinese, light)" width="130"> | <img src="docs/screenshots/settings-zh-light.png" alt="Settings (Chinese, light)" width="130"> | <img src="docs/screenshots/home-zh-dark.png" alt="Home (Chinese, dark)" width="130"> | <img src="docs/screenshots/devices-zh-dark.png" alt="Devices (Chinese, dark)" width="130"> | <img src="docs/screenshots/settings-zh-dark.png" alt="Settings (Chinese, dark)" width="130"> |
-| --- | --- | --- | --- | --- | --- |
-| <img src="docs/screenshots/home-en-light.png" alt="Home (light)" width="130"> | <img src="docs/screenshots/devices-en-light.png" alt="Devices (light)" width="130"> | <img src="docs/screenshots/settings-en-light.png" alt="Settings (light)" width="130"> | <img src="docs/screenshots/home-en-dark.png" alt="Home (dark)" width="130"> | <img src="docs/screenshots/devices-en-dark.png" alt="Devices (dark)" width="130"> | <img src="docs/screenshots/settings-en-dark.png" alt="Settings (dark)" width="130"> |
+## Home: the rings and the record
 
-## Install
+- **The charge drawn as rings.** One ring for the left earbud and one for the right; each time the page is come back to, every ring sweeps round from nothing to its charge.
+- **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle.
+- **How long they were used is kept.** The time the earbuds are connected adds up by the day: it is counted again as one connects or goes, and once a minute. The heatmap at the foot of the page shows it by year (a column of days a week) or by month (a calendar), and says how long a day was under the pointer.
+- **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
 
-1. Windows 10 1809 or later, or Windows 11, 64-bit.
-2. Download `EarBuddy-Setup-<version>.exe` from [Releases](https://github.com/devyujie/earbuddy/releases) and run it. It installs per user, needs no administrator rights, and installing over an older version upgrades it; from 1.1.0 on, the app updates itself.
-3. The installer is not code-signed: SmartScreen says "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-en-dark.png">
+  <img alt="EarBuddy's Devices page: the earbuds paired with this computer, each with its connection and when it was last connected" src="assets/promo/devices-en.png">
+</picture>
 
-## Development
+## Devices
 
-### Requirements
+- **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected.
+- **For the detail, open “Details”.** Where Windows keeps its charge and how a connection is told are listed under that row.
 
-- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal.
-- Stable Rust with the MSVC toolchain: <https://rustup.rs>.
-- Visual Studio 2022 Build Tools with "Desktop development with C++": <https://visualstudio.microsoft.com/visual-cpp-build-tools/>.
-- Git: <https://git-scm.com/download/win>.
+## Settings
 
-### Commands
+- **Can't find a setting? Search.** Press the field at the top, or `Ctrl+K`, type, and Return goes to the row and lights it up.
+- **The heatmap as you like it.** Five colors (the default green, blue, orange, purple and red), picked from how they look; the week labels, the month labels and the color indicator each switch off.
+- **The panes can be more or less see-through.** On Windows 11 the frosted panes have a slider: left shows more of what is behind, right less.
+- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, what the close button does, starting at login, and the update. A change takes effect at once and is kept on this computer.
+- **When a reading looks wrong, copy the diagnostics.** “Copy diagnostics” at the end of the settings page gathers what Windows keeps of every device, ready to paste into an issue.
 
-```sh
-git clone https://github.com/devyujie/earbuddy.git
-cd earbuddy
-nsh run        # develop: TSX hot-reloads, Rust rebuilds
-nsh check      # cargo check, then the TypeScript type check
-nsh test       # cargo test, then the headless TS tests
-nsh build      # bundles the interface into bytecode
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">
+  <img alt="EarBuddy's Settings page: the search field at the top, the tray icon at each charge, and the segmented controls for the style and the reading's pace" src="assets/promo/settings-en.png">
+</picture>
 
-The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html); open it in a browser. URL parameters: `?p=home&s=low&glass=0&motion=0&theme=dark`.
+## It updates itself
 
-## Build
+- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress at the foot of the sidebar. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open.
+- **A version that changes the interface alone comes as an OTA update.** The new code is a signed package of a few hundred kilobytes that the next start runs, with nothing installed; should the new code fail as it starts, the app goes back to what it ran before.
+- **The update goes by Windows' proxy settings.** It comes from GitHub, so on a network that cannot reach GitHub, none arrives.
 
-```sh
-nsh package --target windows -o out
-```
+## Download
 
-This writes the program folder `EarBuddy/` (it runs as is, without installing), the archive `EarBuddy.zip`, the Inno Setup script `EarBuddy.iss`, and the update archive `EarBuddy-<version>-windows-x86_64.zip`. A release has `scripts\build-installer.ps1` make the installer and `scripts\update-manifest.ps1` write what the update reads.
+From [GitHub Releases](https://github.com/devyujie/earbuddy/releases):
 
-## Project layout
+| Platform | Package | Needs |
+| --- | --- | --- |
+| **Windows** (x64) | `EarBuddy-Setup-<version>.exe`, or `EarBuddy-<version>-win-portable.zip` to run as is | Windows 10 (1809) or Windows 11; the frosted window is on Windows 11 22H2 and later, and the same layout in flat colors on earlier systems |
 
-```text
-earbuddy/
-├── App.tsx                 entry: the tray and the main window
-├── nsh.json                app config: name, version, update source, window, theme colors
-├── src/
-│   ├── lib/                strings, the tray icon's vectors, the earbud outlines, licences, repository URL
-│   ├── state/              readings, settings, appearance, the update
-│   └── ui/                 Shell, the three pages, the charge rings, base parts, glass, icons, the dialog, the tray, the update's block
-├── ext/earbuddy-native/    Rust module: enumerates devices, reads charges, draws the tray bitmap
-├── assets/                 the app icon
-├── design/                 the interface design sketch (HTML)
-├── docs/                   design references, screenshots, third-party license texts
-├── scripts/                installer, update manifest, retry and icon scripts
-├── .github/workflows/      CI and the release workflow
-└── .agents/skills/         skills for coding agents
-```
+> It installs per user, needs no administrator rights, and installing over an older version upgrades it; from 1.1.0 on, the app updates itself.
 
-## Contributing
+## Supported earbuds
 
-See [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for issues and pull requests. When a reading looks wrong, press "Copy diagnostics" on Home or Devices and paste the result into the issue.
+Any Bluetooth earbuds that report a charge, over Classic and LE alike. Windows keeps the charge; EarBuddy only reads. Some report a single charge, and some only after a few seconds of sound; the charging case's charge is not read.
 
-## License
+The interface is in Simplified Chinese and English, following the system or as chosen.
 
-[MIT](LICENSE), by bluedev_. Third-party licences are in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
+## Documentation and contributing
+
+- [CONTRIBUTING.en.md](CONTRIBUTING.en.md): setting up, running the tests, submitting code, releasing.
+- [docs/dev/](docs/dev/README.md): development notes (in Chinese) on how Windows keeps a charge and a connection, nsh's pitfalls, and the update and OTA.
+- [CHANGELOG.en.md](CHANGELOG.en.md): what each version changed.
+
+## Feedback
+
+Bugs and suggestions are welcome through [Issues](https://github.com/devyujie/earbuddy/issues).
+
+EarBuddy is released under the [MIT license](LICENSE), by bluedev_; the third-party content it carries is in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
