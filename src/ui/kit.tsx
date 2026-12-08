@@ -297,6 +297,8 @@ const GLIDE = "w-full transition duration-180 ease-[cubic-bezier(0.2,0,0,1)]";
 export function Bar(props: { value?: number; unknown?: boolean; label: string; testID?: string }) {
   const sweep = createAnimatedValue(0);
   const travel = createAnimatedValue(0);
+  // How far the sweep has got across the track: the two nodes are made once, here, and not each time the bar's styles are read.
+  const swept = sweep.mul(travel);
   // Two thirds of the track: how far the third that sweeps crosses.
   const cross = (bounds: Bounds) => travel.set((bounds.size.width * 2) / 3);
   effect(() => {
@@ -305,18 +307,26 @@ export function Bar(props: { value?: number; unknown?: boolean; label: string; t
     else void sweep.keyframes([0, 1], { duration: 800, easing: Easing.bezier(0.42, 0, 0.58, 1), iterations: "infinite", direction: "alternate" });
   });
   cleanup(() => void sweep.stop());
-  const fill = { height: 4, borderRadius: 2, backgroundColor: token("foreground") };
-  const share = Math.max(0, Math.min(100, props.value ?? 0));
   return (
     <Progress
-      value={props.unknown ? undefined : share}
+      value={props.unknown ? undefined : Math.max(0, Math.min(100, props.value ?? 0))}
       indeterminate={props.unknown}
       accessibilityLabel={props.label}
       testID={props.testID}
       onLayout={(event) => cross(event.bounds)}
-      trackStyle={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: token("ring-track") }}
+      trackStyle={{
+        height: 4,
+        borderRadius: 2,
+        overflow: "hidden",
+        backgroundColor: token("ring-track"),
+      }}
+      // Read where they show, so that the fill follows the value as it comes, and the colors as the appearance changes.
       indicatorClass={props.unknown ? "w-1/3" : motion() ? GLIDE : "w-full"}
-      indicatorStyle={props.unknown ? { ...fill, transform: [{ translateX: sweep.mul(travel) }] } : { ...fill, translate: `${share - 100}% 0` }}
+      indicatorStyle={
+        props.unknown
+          ? { height: 4, borderRadius: 2, backgroundColor: token("foreground"), transform: [{ translateX: swept }] }
+          : { height: 4, borderRadius: 2, backgroundColor: token("foreground"), translate: `${Math.max(0, Math.min(100, props.value ?? 0)) - 100}% 0` }
+      }
     />
   );
 }
