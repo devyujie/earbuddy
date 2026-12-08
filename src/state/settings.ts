@@ -63,7 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: "system",
   hours: "system",
   trayMode: "percent",
-  source: "each",
+  source: "average",
   pinnedDevice: null,
   intervalSeconds: 5,
   lowThreshold: 20,
@@ -72,13 +72,13 @@ export const DEFAULT_SETTINGS: Settings = {
   heatmapWeeks: true,
   heatmapMonths: true,
   heatmapScale: true,
-  showOnStart: true,
+  showOnStart: false,
   closeAction: "hide",
   checkUpdates: true,
 };
 
 /** The readings between which the settings page lets the user choose. */
-export const INTERVALS = [2, 5, 10, 15, 30, 60, 120];
+export const INTERVALS = [2, 5, 10, 15, 30, 60];
 export const THRESHOLDS = [0, 10, 20, 30, 40, 50];
 
 const KEY = "earbuddy.settings.v1";
@@ -123,25 +123,39 @@ export function setting<K extends keyof Settings>(key: K): Settings[K] {
   return settings()[key];
 }
 
-/** Starts from what was saved, where something was. */
+/** Whether nothing was saved as the settings were read: the app's first run on this computer, where what Windows keeps rather than the app is put to the defaults too (starting at sign-in). Once is enough: the settings are written at once, so that no later start, update or hot update reads as a first one. */
+export const firstRun = signal(false);
+
+/** Starts from what was saved, where something was. What was saved is written back as it reads now: a setting added since takes its default into the record, a setting removed leaves it, and what does not read is dropped. */
 export async function loadSettings(): Promise<void> {
   let saved: unknown = null;
+  // What was saved but does not read is no first run: a computer that had the app before keeps its own.
+  let unreadable = false;
   try {
     saved = JSON.parse((await Storage.getItem(KEY)) ?? "null");
   } catch (error) {
+    unreadable = true;
     console.warn("settings: not read", error);
   }
+  firstRun.set(saved === null && !unreadable);
   settings.set(withSaved(saved));
+  // Not waited for: the window does not wait on it, and nothing reads the record again before it is written.
+  if (JSON.stringify(saved) !== JSON.stringify(settings())) void keep();
 }
 
-/** Changes settings and saves them. */
-export async function update(patch: Partial<Settings>): Promise<void> {
-  settings.update((current) => withSaved(patch, current));
+/** Writes the settings as they are. */
+async function keep(): Promise<void> {
   try {
     await Storage.setItem(KEY, JSON.stringify(settings()));
   } catch (error) {
     console.warn("settings: not saved", error);
   }
+}
+
+/** Changes settings and saves them. */
+export async function update(patch: Partial<Settings>): Promise<void> {
+  settings.update((current) => withSaved(patch, current));
+  await keep();
 }
 
 /** Back to the defaults, and saved. */

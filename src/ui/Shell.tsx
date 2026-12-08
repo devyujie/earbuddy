@@ -5,7 +5,7 @@ import appIcon from "../../assets/mark@4x.png";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
-import { batteryText, linkOf, monitor, refreshDevices } from "../state/monitor";
+import { chargeText, linkOf, monitor, refreshDevices } from "../state/monitor";
 import { momentText } from "../lib/moment";
 import { settings } from "../state/settings";
 import { Devices } from "./Devices";
@@ -206,7 +206,8 @@ function DeviceCard() {
     if (!read()) return "";
     if (now === null) return s("sideEmpty");
     if (now.connected !== true) return s("sideLast", { time: momentText(now.lastConnected) });
-    return now.batteries.length > 0 ? batteryText(now) : s("noReadingShort");
+    // The charge the tray follows, as its line beside the name: the average alone where that is what follows, else every charge.
+    return now.batteries.length > 0 ? chargeText(now, settings().source) : s("noReadingShort");
   };
   return (
     <View

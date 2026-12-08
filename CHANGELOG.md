@@ -29,6 +29,9 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
 - 设置页行与行之间的分割线是直的，不带圆角。
+- 设置页各部分的标题放大，和下面的每一行分得开；标题下面留出一截，滚动的内容不再贴着它。
+- “恢复默认设置”先弹窗确认；所有确认弹窗的“取消”改成描边按钮，和确认区分开。
+- 取值的默认改成平均电量：托盘、首页和侧栏跟着显示平均；读取间隔去掉 2 分钟；“启动”一节的说明去掉。
 - 设置页的几行改了名字，说得更短：样式改叫“图标样式”，电量的取值是“最低 / 平均”，关闭按钮是“留在托盘 / 退出”，去掉了几处说明。
 - 电量环的出现动画由运行时逐帧绘制：弧从空扫到电量，耳机图标跟着浮出来，应用再忙也不掉帧。
 - 侧栏的高亮块无论隔几页都在 110 毫秒内到位，和页面一起换过去。
@@ -52,6 +55,8 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 贡献指南写明界面文字四种语言各一条，以及诊断弹窗的流程。
 - 不再维护设计稿，`design/` 目录去掉了。
 - 去掉“面板透明度”的滑块，面板保持设计时的透明度。
+- 默认值只在第一次运行时生效：那一刻写进存储，之后的应用更新和热更新不再触发。设置项有增减时，读到的设置按现在的样子归一并写回。
+- 装好后的样子：图标是百分比，显示平均电量，每 5 秒读一次，提醒线 20%，允许通知，随 Windows 登录自启（第一次运行时开启），启动时只在托盘里，其余跟随系统。
 
 <!-- en -->
 
@@ -76,6 +81,9 @@ Each version lists its Chinese entries first and its English entries after, in f
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
 - The lines between the rows of the settings page are straight, with no rounded ends.
+- The titles of the settings page's parts are larger, apart from the rows under them, and there is room under the page's title, so that what scrolls no longer lies against it.
+- “Reset to defaults” asks first; the Cancel of every confirming dialog is an outlined button, apart from the confirm beside it.
+- The charge followed from the start is the average, in the tray, on the home page and in the sidebar; the two-minute reading interval is gone, and so are the descriptions of the Startup part.
 - Some rows of the settings page are named otherwise and say less: Icon style, the charge as Lowest or Average, the close button as Stay in tray or Quit, and a few descriptions are gone.
 - The rings' appearance is drawn by the runtime frame by frame: the arc sweeps from empty to the charge and the mark comes up with it, keeping up with the clock however busy the app is.
 - The sidebar's lens arrives within 110 ms however many pages it crosses, with the page.
@@ -99,6 +107,8 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The contributing guide says that the interface's words come in four languages, and how the diagnostics dialog goes.
 - The design sketch is no longer kept: the `design/` folder is gone.
 - The “Panel transparency” slider is gone: the panes keep the transparency they were designed with.
+- The defaults take effect once, on the first run, and are written to the storage then; an update or a hot update does not trigger them again. When settings are added or removed, what was saved is read as the settings are now and written back.
+- As installed: the icon shows the percent of the average charge, read every 5 s, the warning line at 20%, notifications allowed, starting at sign-in (turned on at the first run), in the tray alone at its start, and the rest as the system has it.
 
 ## [1.2.0] - 2026-12-07
 
