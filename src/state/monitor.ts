@@ -32,6 +32,12 @@ export function batteryText(device: Device): string {
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
 }
 
+/** The charge the tray follows, in words for the line beside a device's name: the average where the setting has it and there are two to average (the home page draws one ring then), else every charge of it. */
+export function chargeText(device: Device, source: LevelSource): string {
+  if (source !== "average" || device.connected !== true || device.batteries.length < 2) return batteryText(device);
+  return s("chargeAverage", { level: levelOf(device, source) ?? 0 });
+}
+
 /** The charge of `device` that `source` names; `null` when it has none. Each earbud's own stands as the lower of them, the one that runs out first. */
 export function levelOf(device: Device, source: LevelSource): number | null {
   const all = device.batteries.map((battery) => battery.level);

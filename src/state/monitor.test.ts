@@ -3,7 +3,7 @@
 import { expect, test } from "nsh/test";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
-import { batteryText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, trayColor, trayStatus } from "./monitor";
+import { batteryText, chargeText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, trayColor, trayStatus } from "./monitor";
 import { DEFAULT_SETTINGS, withSaved } from "./settings";
 
 function device(overrides: Partial<Device>): Device {
@@ -38,10 +38,14 @@ function pair(): Device {
 
 test("the tray shows what is connected and says its charge", () => {
   const keyboard = device({ id: "000000000001", name: "Keyboard", isAudio: false, connected: false, reportsBattery: false });
-  const shown = trayStatus([keyboard, pair()], DEFAULT_SETTINGS);
+  // The lowest of the two, where that is what is followed; their average is what the app starts with.
+  const lowest = { ...DEFAULT_SETTINGS, source: "each" as const };
+  const shown = trayStatus([keyboard, pair()], lowest);
   expect(shown.state).toBe("level");
   expect(shown.level).toBe(45);
   expect(shown.device?.name).toBe("Buds");
+  expect(DEFAULT_SETTINGS.source).toBe("average");
+  expect(trayStatus([pair()], DEFAULT_SETTINGS).level).toBe(53);
   expect(trayStatus([], DEFAULT_SETTINGS).state).toBe("none");
   const away = trayStatus([keyboard], DEFAULT_SETTINGS);
   expect(away.state).toBe("away");
@@ -71,6 +75,9 @@ test("the tray shows the lowest of the earbuds' charges, or their average, as th
 test("nothing is left of the charging case: a choice of it, saved by an earlier version, shows each earbud's own now", () => {
   expect(withSaved({ source: "case" }).source).toBe("each");
   expect(batteryText(pair())).toBe(`${s("left")} 60% · ${s("right")} 45%`);
+  // What the tray follows, as the line beside a device's name says it: every charge, or the average alone where that is what follows.
+  expect(chargeText(pair(), "each")).toBe(`${s("left")} 60% · ${s("right")} 45%`);
+  expect(chargeText(pair(), "average")).toBe(s("chargeAverage", { level: 53 }));
   // A battery the device calls neither side is read as its one charge, whatever side is asked for.
   const alone = device({ batteries: [{ name: null, role: "unnamed", level: 80 }] });
   expect(roleLabel("unnamed", null)).toBe(s("battery"));

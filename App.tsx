@@ -3,12 +3,12 @@ import { Application, Window } from "nsh/desktop";
 import { bindMainWindow, focusMain, hideMain, mainShown, showMain } from "./src/state/app";
 import { followAppearance } from "./src/state/appearance";
 import { checkNotifyPermission, startMonitor, watchLowBattery } from "./src/state/monitor";
-import { loadSettings, settings } from "./src/state/settings";
+import { firstRun, loadSettings, settings } from "./src/state/settings";
 import { loadUsage, saveUsage, startUsage } from "./src/state/usage";
 import { followUpdateChecks, windowBeforeUpdate } from "./src/state/updater";
 import { Shell } from "./src/ui/Shell";
 import { GLASS } from "./src/ui/material";
-import { checkLaunchAtLogin, startTray } from "./src/ui/TrayLayer";
+import { checkLaunchAtLogin, setLaunchAtLogin, startTray } from "./src/ui/TrayLayer";
 
 /**
  * The app: a tray icon that says the earbuds' charge, and a window that is
@@ -28,6 +28,8 @@ function App() {
   void checkLaunchAtLogin();
   // The window waits for the settings, which say whether it opens at all.
   void loadSettings().then(async () => {
+    // A first run is as the defaults have it all, and one of them is kept by Windows: the app starts at sign-in.
+    if (firstRun()) void setLaunchAtLogin(true);
     // After a restart into an update the app comes back as it stood, the window shown or away; any other start follows the setting.
     const kept = await windowBeforeUpdate();
     if (mainShown() === null) mainShown.set(kept === null ? settings().showOnStart : kept === "shown");

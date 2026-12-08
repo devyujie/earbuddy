@@ -46,7 +46,9 @@ import { CURVES, GLASS } from "./material";
 export const ROLE = {
   /** The page's title. */
   title: "text-[20px] font-medium leading-[26px] tracking-[-0.02em]",
-  /** A section's title. */
+  /** A part of a page's title, over rows of their own titles: larger than those, to stand apart from them. */
+  section: "text-[18px] font-medium leading-6 tracking-[-0.02em]",
+  /** A section's title in a dialog or aside. */
   heading: "text-base font-medium leading-6 tracking-[-0.02em]",
   /** The one sentence under a title that says what the page shows. */
   lede: "text-[16px] leading-6 text-muted-foreground",
@@ -114,8 +116,8 @@ export function Status(props: { tone: Accessor<LevelState>; text: Accessor<strin
 
 // ============ Controls ============
 
-/** A button with a verb on it. `filled` is the page's one main action. */
-export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
+/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm. */
+export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
   const ink = () => (props.filled ? token("fill-ink") : token("foreground"));
   return (
     <Pressable
@@ -123,8 +125,8 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.filled ? PILL_CLASS : FIELD_CLASS}`}
-      style={props.filled ? filledStyle() : fieldStyle()}
+      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
       <Text class="whitespace-nowrap text-[13px] font-medium leading-[18px]" style={{ color: ink() }}>
@@ -340,7 +342,8 @@ export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>;
   });
   return (
     <View class="min-h-0 flex-1 flex-col">
-      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pt-6">
+      {/* Room under the title, so that what scrolls under it is never read as the title's own lines. */}
+      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
         <Text class={ROLE.title}>{props.title()}</Text>
         <View class="shrink-0 flex-row items-center gap-3">
           {props.state}
@@ -385,11 +388,11 @@ export function Lede(props: { children?: JSX.Element }) {
   return <View class="mt-1.5 max-w-[672px] flex-col">{props.children}</View>;
 }
 
-/** A part of a page: its title, then twelve points, then what it holds. */
-export function Section(props: { title: string; children?: JSX.Element }) {
+/** A part of a page: its title, then twelve points, then what it holds. The first part of a page stands nearer, under the title's own room. */
+export function Section(props: { title: string; first?: boolean; children?: JSX.Element }) {
   return (
-    <View class="mt-8 flex-col">
-      <Text class={ROLE.heading}>{props.title}</Text>
+    <View class={`${props.first ? "mt-3" : "mt-8"} flex-col`}>
+      <Text class={ROLE.section}>{props.title}</Text>
       <View class="mt-3 flex-col">{props.children}</View>
     </View>
   );

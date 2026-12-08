@@ -6,12 +6,12 @@ import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown, page } from "../state/app";
 import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
-import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
+import { INTERVALS, THRESHOLDS, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
-import { DiagnoseButton } from "./actions";
+import { DiagnoseButton, ResetButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
-import { Button, DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
+import { DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
 import { UpdateButton, updateLine } from "./Update";
 
@@ -51,7 +51,7 @@ export function SettingsPage() {
   const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
     <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
-      <Section title={s("trayIconSection")}>
+      <Section title={s("trayIconSection")} first>
         <Row title={s("style")} setting="style" hint={s("trayPreviewTitle")} first>
           <Segmented<TrayMode> label={s("trayIcon")} options={styles()} value={() => config().trayMode} onChange={(trayMode) => void update({ trayMode })} />
         </Row>
@@ -119,14 +119,14 @@ export function SettingsPage() {
       </Section>
 
       <Section title={s("startup")}>
-        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : s("openAtLoginHint")}>
+        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined}>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
         </Row>
-        <Row title={s("showAtStart")} setting="start" hint={s("showAtStartHint")}>
+        <Row title={s("showAtStart")} setting="start">
           <Switch on={() => config().showOnStart} onChange={(showOnStart) => void update({ showOnStart })} label={s("showAtStart")} />
         </Row>
         <Row title={s("resetTitle")} setting="reset">
-          <Button label={s("reset")} small testID="reset" onPress={() => void resetSettings()} />
+          <ResetButton />
         </Row>
       </Section>
 

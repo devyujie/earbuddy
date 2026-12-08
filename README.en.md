@@ -34,7 +34,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 ## A glance at the tray
 
 - **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color It turns red under the warning line, and can post a Windows notification.
-- **Which charge, your choice.** "Lowest" stands for the lowest of the earbuds' own, "Average" for their mean. A device that reports a single charge has the average alone.
+- **Which charge, your choice.** "Lowest" stands for the lowest of the earbuds' own, "Average" for their mean. A device that reports a single charge has the average alone. Average is what it starts with.
 - **Which device, your choice.** Automatic is what is connected and reports a charge; one can be pinned instead, and the icon goes faint while it is away.
 - **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected.
 
@@ -59,7 +59,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **Can't find a setting? Search.** Press the field at the top, or `Ctrl+K`, type, and Return goes to the row and lights it up.
 - **The heatmap as you like it.** Five colors (the default green, blue, orange, purple and red), picked from how they look; the week labels, the month labels and the color indicator each switch off.
-- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, how times are written, what the close button does, starting at login, and the update. A change takes effect at once and is kept on this computer.
+- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, how times are written, what the close button does, starting at login (on from the start), and the update. A change takes effect at once and is kept on this computer; resetting asks first.
 - **When a reading looks wrong, copy the diagnostics.** A dialog says first what would be copied: the app's version, its settings, the Windows version, the Bluetooth adapter and what was read of each device. Device addresses turn into placeholders, and no computer name, user name or file is taken. Only once agreed is it copied, to paste into an issue.
 
 <picture>
