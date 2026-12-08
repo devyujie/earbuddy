@@ -179,3 +179,15 @@ jobs:
           name: EarBuddy ${{ env.version }}
           files: dist/*
           body_path: .nsh/out/release-notes.md
+
+      # The README's badge of the OTA says there is no package yet for this version (scripts/ota-badge.ps1 -None):
+      # an app runs a package only when its build is higher than its own, and this app has the package of its own.
+      # The four files behind the badge are put on main here; the app is out whatever becomes of this.
+      - name: The README's badge
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          ./scripts/ota-badge.ps1 -None
+          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be written ($LASTEXITCODE)" }
+          ./scripts/badge-commit.ps1 -Message "chore(badges): v${{ env.version }} 还没有热更新包"
+          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be put on main ($LASTEXITCODE)" }

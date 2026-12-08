@@ -2,6 +2,15 @@
   <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
   <h1>EarBuddy</h1>
   <p><strong>イヤホンのバッテリー残量を、ひと目で。</strong></p>
+  <!-- badges -->
+  <p>
+    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="スター" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E3%82%B9%E3%82%BF%E3%83%BC"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新バージョン" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3"></a>
+    <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="OTA 更新" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.ja.json&amp;style=flat-square"></a>
+    <img alt="対応 OS: Windows 10 / 11" src="https://img.shields.io/badge/%E5%AF%BE%E5%BF%9C%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+  </p>
+  <!-- /badges -->
   <p>
     <a href="README.md">简体中文</a> ·
     <a href="README.en.md">English</a> ·

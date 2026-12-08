@@ -2,6 +2,15 @@
   <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
   <h1>EarBuddy</h1>
   <p><strong>耳机电量，一眼就知道。</strong></p>
+  <!-- badges -->
+  <p>
+    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="星标" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E6%98%9F%E6%A0%87"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC"></a>
+    <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="热更新" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.zh.json&amp;style=flat-square"></a>
+    <img alt="平台: Windows 10 / 11" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+  </p>
+  <!-- /badges -->
   <p>
     <strong>简体中文</strong> ·
     <a href="README.en.md">English</a> ·
