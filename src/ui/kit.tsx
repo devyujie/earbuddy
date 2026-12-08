@@ -319,7 +319,7 @@ export function Bar(props: { value?: number; unknown?: boolean; label: string; t
   const cross = (bounds: Bounds) => travel.set((bounds.size.width * 2) / 3);
   effect(() => {
     void sweep.stop();
-    if (motion()) sweep.set(0.5);
+    if (!motion()) sweep.set(0.5);
     else void sweep.keyframes([0, 1], { duration: 800, easing: Easing.bezier(0.42, 0, 0.58, 1), iterations: "infinite", direction: "alternate" });
   });
   cleanup(() => void sweep.stop());
@@ -449,7 +449,7 @@ interface Column {
 }
 
 /** The four columns of a device table: the device and the charge share what is left (the charge takes more, for a sentence), the state and the date are fixed. The state's is wide enough for its longest short word, "Waiting for charge". */
-const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 132 }, { grow: 4 }, { width: 108 }];
+const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 132 }, { grow: 4 }, { width: 136 }];
 const column = (at: number): ViewStyle => {
   const spec = COLUMNS[at];
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };

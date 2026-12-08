@@ -297,15 +297,14 @@ pub fn scan() -> Snapshot {
         let away = u32_of(&node, &DEVPKEY_DEVICE_DEVNODE_STATUS).is_some_and(reported_away);
 
         let nodes = nodes_of.remove(&address).unwrap_or_default();
-        // When it was last with the computer: when it last connected, as Windows notes it, or else when a node last heard it say its charge. Windows notes both by the clock of the zone the computer is in, and `local_filetime` says each as the moment it was.
+        // When it was last with the computer: when it last connected, as Windows notes it, or else when a node last heard it say its charge. The two are not written alike: the moment of the connection is noted by the clock of the zone the computer is in (so `local_filetime` says it as the moment it was), and what a node heard is by UTC, as a FILETIME usually is (seen while a device was connected and reporting: it read as the moment itself).
         let last_connected = match node.property(&DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
-            Some(Property::Filetime(time)) if time != 0 => Some(time),
+            Some(Property::Filetime(time)) if time != 0 => Some(local_filetime(time)),
             _ => None,
         }
         .into_iter()
-        // A note that is no time at all (0) goes as it came: the zone would turn it into a moment.
+        // A note that is no time at all (0) would read as 1970: it goes without being compared.
         .chain(nodes.heard.iter().copied().filter(|time| *time != 0))
-        .map(local_filetime)
         .max()
         .map(filetime_to_unix);
         // Whether Windows says of the earbuds, all their nodes together, that

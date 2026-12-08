@@ -3,7 +3,7 @@
 import { expect, test } from "nsh/test";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
-import { batteryText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, timeText, trayColor, trayStatus } from "./monitor";
+import { batteryText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, trayColor, trayStatus } from "./monitor";
 import { DEFAULT_SETTINGS, withSaved } from "./settings";
 
 function device(overrides: Partial<Device>): Device {
@@ -99,11 +99,6 @@ test("a charge that warns is red, on a dark taskbar or a light one", () => {
   const fine = trayStatus([device({ batteries: [{ name: null, role: "left", level: 80 }], lowest: 80 })], DEFAULT_SETTINGS);
   expect(trayColor(fine, DEFAULT_SETTINGS, false)).toBe("#f4f5f7");
   expect(trayColor(fine, DEFAULT_SETTINGS, true)).toBe("#1b1d22");
-});
-
-test("a moment reads as month, day and time; no moment is no date", () => {
-  expect(timeText(new Date(2026, 11, 4, 9, 5).getTime() / 1000)).toBe("12-04 09:05");
-  expect(timeText(null)).not.toMatch(/^\d\d-\d\d/);
 });
 
 test("the device the user chose is shown, connected or not", () => {

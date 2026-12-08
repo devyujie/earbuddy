@@ -5,7 +5,8 @@ import appIcon from "../../assets/mark@4x.png";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
-import { batteryText, linkOf, monitor, refreshDevices, timeText } from "../state/monitor";
+import { batteryText, linkOf, monitor, refreshDevices } from "../state/monitor";
+import { momentText } from "../lib/moment";
 import { settings } from "../state/settings";
 import { Devices } from "./Devices";
 import { Home } from "./Home";
@@ -181,7 +182,7 @@ function DeviceCard() {
     const now = device();
     if (!read()) return "";
     if (now === null) return s("sideEmpty");
-    if (now.connected !== true) return `${s("lastConnected")} ${timeText(now.lastConnected)}`;
+    if (now.connected !== true) return s("sideLast", { time: momentText(now.lastConnected) });
     return now.batteries.length > 0 ? batteryText(now) : s("noReadingShort");
   };
   return (

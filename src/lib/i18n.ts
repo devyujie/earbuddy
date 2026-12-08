@@ -76,6 +76,8 @@ export const strings = {
   services: { zh: "有的服务", en: "Its services" },
   instance: { zh: "设备节点", en: "Device node" },
   lastConnected: { zh: "上次连接", en: "Last connected" },
+  // As the sidebar card says it, with the moment: a label and its value in Chinese; a colon before it in English, where the moment may begin with "Yesterday,".
+  sideLast: { zh: "上次连接 {time}", en: "Last connected: {time}" },
   never: { zh: "从未", en: "Never" },
   audioOnly: { zh: "仅显示耳机等音频设备", en: "Show audio devices only" },
   lowBattery: { zh: "耳机电量偏低", en: "Earbud battery is low" },
@@ -157,11 +159,17 @@ export const strings = {
   thisReading: { zh: "这次读到的", en: "What was read" },
   readingKept: { zh: "Windows 把它的电量记在{where}，每 {n} 秒读一次。", en: "Windows keeps its charge in {where} and it is read every {n} s." },
   now: { zh: "现在", en: "Now" },
+  // How a moment of today or of yesterday is named, before its time.
+  today: { zh: "今天", en: "Today" },
+  yesterday: { zh: "昨天", en: "Yesterday" },
+  // The halves of a day, where the clock counts by twelves.
+  am: { zh: "上午", en: "AM" },
+  pm: { zh: "下午", en: "PM" },
   reportsWhenConnected: { zh: "连上后若上报电量，会显示在这里", en: "Its charge shows here once it reports one" },
   colDevice: { zh: "设备", en: "Device" },
   colState: { zh: "状态", en: "State" },
   colCharge: { zh: "电量", en: "Charge" },
-  ledeAway: { zh: "耳机现在没有连着。上次连接 {time}。", en: "The earbuds are not connected now. Last connected {time}." },
+  ledeAway: { zh: "耳机现在没有连着。上次连接 {time}。", en: "The earbuds are not connected now. Last connected: {time}." },
   copyFailedShort: { zh: "没能复制", en: "Not copied" },
   resetTitle: { zh: "恢复默认设置", en: "Reset to defaults" },
   // The sidebar's card, where the words have to be short.
@@ -241,6 +249,9 @@ export const strings = {
   frostHint: { zh: "Windows 11 的毛玻璃：往左更透，往右更实。", en: "Windows 11's frosted glass: left shows more of what is behind, right less." },
   retry: { zh: "重试", en: "Retry" },
 } as const;
+
+/** The months by their short English names, where a date is written in English. */
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
 /** `strings[key]` in the app's language, `{n}` and `{ms}` filled in from `values`. */
 export function s(key: keyof typeof strings, values?: Record<string, string | number>): string {

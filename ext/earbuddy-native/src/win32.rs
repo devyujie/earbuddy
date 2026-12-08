@@ -629,13 +629,16 @@ struct TimeZoneInformation {
 
 /// A FILETIME as the clock where the computer is says it, as one by UTC.
 ///
-/// Windows notes a Bluetooth device's last connection, and a node's last
-/// hearing its charge, by the clock of the zone the computer is in, written
-/// as a FILETIME as if that clock were UTC's: on a computer at UTC+8 it reads
-/// a moment eight hours later than the one it names (seen on Windows 11
-/// 26300: a device that went away at 23:09 was noted at `07:09` the day
-/// after). The rest takes a FILETIME to be by UTC, so it is said here as the
-/// moment it was, by the zone as it is set now.
+/// Windows notes a Bluetooth device's last connection by the clock of the
+/// zone the computer is in, written as a FILETIME as if that clock were
+/// UTC's: on a computer at UTC+8 it reads a moment eight hours later than
+/// the one it names (seen on Windows 11 26300: a device that went away at
+/// 23:09 was noted at `07:09` the day after). What a hands-free node heard
+/// of a device's charge is by UTC, as a FILETIME usually is, and is not
+/// passed here (seen on the same Windows: while a device was connected and
+/// reporting, it read as the moment itself). The rest takes a FILETIME to be
+/// by UTC, so the note is said here as the moment it was, by the zone as it
+/// is set now.
 pub fn local_filetime(filetime: u64) -> u64 {
     const MINUTE: u64 = 10_000_000 * 60;
     let whole = filetime / MINUTE * MINUTE;

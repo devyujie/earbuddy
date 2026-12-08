@@ -1,5 +1,5 @@
 import type { HeatmapTheme } from "../state/settings";
-import { t } from "../lib/i18n";
+import { MONTHS, t } from "../lib/i18n";
 import { dayOf, type Usage } from "../state/usage";
 
 /**
@@ -106,7 +106,7 @@ export function weekdayName(at: number): string {
 /** A month, as the heatmap names it over its weeks. */
 export function monthName(at: number): string {
   const date = new Date(at);
-  return t(`${date.getMonth() + 1}月`, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getMonth()]);
+  return t(`${date.getMonth() + 1}月`, MONTHS[date.getMonth()]);
 }
 
 /** A day, as a tooltip names it: "12月3日", "Dec 3". */

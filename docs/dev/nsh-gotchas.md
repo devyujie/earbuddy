@@ -47,7 +47,8 @@
 - 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
 - 组件函数体只跑一次：在函数体里直接读的信号只读到那一刻的值，之后变了也不会重来。电量环的图（`const strip = sheet()`）和热力图的格子（`const record = usage()`）都这样停住过，应用开着就一直是最初的样子。信号要在 JSX 的属性和子节点、`computed`、`effect` 里读。
 - 要浮在整个窗口上面的东西用 `<Overlay class="inset-0">`：它画在根视图的最上层，不被所在的页面、滚动区裁剪，`pointerEvents: "none"` 时不挡手势。视图在根视图里的位置用 `ref.measure()` 拿 `pagePosition`（异步的，下一次布局后才有）。
-- 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。
+- 写时刻用 nsh 的 `Intl`（`new Intl.DateTimeFormat(语言, { timeZone, hourCycle })`，时区和小时制取自 `localeSettings()`）：`timeZone` 只认设备自己的时区、`UTC`、`+08:00` 这种偏移，以及 `nsh.json` 的 `timeZones` 列出的名字，写别的会抛 `RangeError`；它不翻译月份（`zh-CN` 也给出 `Dec 5`），也没有“上午/下午”。所以 EarBuddy 只用它的 `formatToParts` 取数字，文字自己拼（`src/lib/moment.ts`）。无头测试里设备时区是 `UTC`。
+- 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。动效关着时（`motion()` 为假）它停在正中。
 - 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
 - 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
 - 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。

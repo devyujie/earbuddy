@@ -327,8 +327,8 @@ test("the rings say what is read and stand empty when the earbuds go, and the re
   await app.press("id:device-refresh");
   await until(() => app.texts().some((text) => text === word("未连接", "Not connected")));
   expect(charges()).toEqual([]);
-  // When they were last with the computer is said by the clock of the system.
-  expect(app.texts().filter((text) => text.includes("12-07 10:01")).length).toBeGreaterThan(0);
+  // When they were last with the computer is said as of today, by the clock the test gives the system (how a moment is written in every clock is in src/lib/moment.test.ts).
+  expect(app.texts().filter((text) => text.includes(word("今天 ", "Today,"))).length).toBeGreaterThan(1);
   // What was counted stands, and is kept.
   await until(() => (JSON.parse(app.storage()["earbuddy.usage.v1"] ?? "{}")["2026-12-07"] ?? 0) >= 60);
 });

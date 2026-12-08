@@ -57,7 +57,7 @@ nsh build      # 把界面打包成字节码
 - `Text`、`View`、`Image` 这些宿主元素只从 `"nsh"` 导入，不从别的模块转手。经别的模块导入时它们被当成普通组件，子节点按嵌套深度成倍重复构建。
 - 组件函数只跑一次：信号在用到的地方读（文字、样式、`computed`、`effect` 里），不在函数体开头读；成排的内容用 `<Each>`，别在 `.map()` 里创建重组件。在函数体开头读了的，之后变了也不会重来。
 - 弹窗都用 `src/ui/kit.tsx` 的 `Card`（居中的卡片，后面压暗），进度条用它的 `Bar`（`nsh/base` 的 `Progress`）。开源许可、设备详情是现成的例子。
-- 时间一律按系统时区显示。Windows 按本机时钟登记的时刻（上次连接这些）在 Rust 读取处由 `local_filetime` 换算成真正的时刻，界面里不再加时差。
+- 时间一律按系统时区显示。Windows 按本机时钟登记的时刻（上次连接）在 Rust 读取处由 `local_filetime` 换算成真正的时刻；界面上把时刻写成文字只用 `src/lib/moment.ts` 的 `momentText`（系统的时区、系统的 12 或 24 小时制、应用的语言），别处不要再拼时间。
 - 界面上哪里慢，用 `nsh test <文件> --trace` 看每次提交的操作数和耗时。
 - 应用级测试里要换读数、拨时间，照[开发笔记](docs/dev/nsh-gotchas.md#无头测试)的做法：`"Bluetooth.refresh"` 的替身加侧栏的刷新按钮，`clock` 的手动时钟。
 - 设置页加一项时，在 `src/ui/settingsIndex.ts` 登记它的名字和关键字，并给那一行 `Row` 传 `setting`，顶部的搜索才找得到它。

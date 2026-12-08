@@ -32,14 +32,6 @@ export function batteryText(device: Device): string {
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
 }
 
-/** A moment as "MM-DD HH:mm" by the clock of the system, where the person is; the word for never without one. */
-export function timeText(seconds: number | null | undefined): string {
-  if (seconds == null) return s("never");
-  const date = new Date(seconds * 1000);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 /** The charge of `device` that `source` names; `null` when it has none. Each earbud's own stands as the lower of them, the one that runs out first. */
 export function levelOf(device: Device, source: LevelSource): number | null {
   const all = device.batteries.map((battery) => battery.level);

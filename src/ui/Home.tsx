@@ -1,8 +1,9 @@
 import { Scroll, effect, signal, Text, type Accessor, View } from "nsh";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
+import { momentText } from "../lib/moment";
 import { page } from "../state/app";
-import { levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf, timeText } from "../state/monitor";
+import { levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf } from "../state/monitor";
 import { settings } from "../state/settings";
 import { ReadButton } from "./actions";
 import { ChargeRings, type ChargeRing } from "./charge";
@@ -117,7 +118,7 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
   const lede = (): string => {
     const now = device();
     if (now === null) return "";
-    if (now.connected !== true) return s("ledeAway", { time: timeText(now.lastConnected) });
+    if (now.connected !== true) return s("ledeAway", { time: momentText(now.lastConnected) });
     const low = stand(now);
     if (low === null) return s("ledeWaiting");
     const values = { part: low.part, level: low.level, threshold: config().lowThreshold };

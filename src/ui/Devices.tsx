@@ -4,7 +4,8 @@ import type { Device } from "earbuddy-native";
 import { s, t } from "../lib/i18n";
 import { page } from "../state/app";
 import { chargeKeptIn, connectionTold, serviceName } from "../state/diagnostics";
-import { batteryText, linkOf, monitor, timeText } from "../state/monitor";
+import { batteryText, linkOf, monitor } from "../state/monitor";
+import { momentText } from "../lib/moment";
 import { settings } from "../state/settings";
 import { Card, Facts, NameCell, Page, ROLE, Section, Status, TableHead, Tr } from "./kit";
 
@@ -61,7 +62,7 @@ function One(props: { device: Accessor<Device> }) {
         // The moment it last connected, and under it, at the width the name and its address take, the way into what was read of it.
         <View class="flex-col items-end">
           <View class="h-5 items-end justify-center">
-            <Text class={ROLE.meta}>{now().connected === true ? s("now") : timeText(now().lastConnected)}</Text>
+            <Text class={ROLE.meta}>{now().connected === true ? s("now") : momentText(now().lastConnected)}</Text>
           </View>
           <View class="h-[18px] items-end justify-center">
             <Pressable onPress={() => opened.set(now().id)} role="button" accessibilityLabel={`${now().name} · ${s("details")}`} testID="device-details-open" class="active:opacity-70" style={{ cursor: "pointer" }}>
@@ -98,7 +99,7 @@ function Details(props: { device: Accessor<Device | null> }) {
             rows={[
               [s("colState"), () => link().text],
               [s("colCharge"), () => (at()?.connected === true ? batteryText(at()!) : s("reportsWhenConnected"))],
-              [s("lastConnected"), () => (at()?.connected === true ? s("now") : timeText(at()?.lastConnected))],
+              [s("lastConnected"), () => (at()?.connected === true ? s("now") : momentText(at()?.lastConnected))],
               [s("address"), () => at()?.address ?? "", "mono"],
               [s("howTold"), () => (at() === null ? "" : connectionTold(at()!))],
               [s("keptIn"), () => (at() === null ? "" : chargeKeptIn(at()!))],
