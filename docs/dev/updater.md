@@ -32,7 +32,7 @@ nsh 自己的 HTTP 客户端在进程启动时随引擎建好，全局一份。�
 
 JS 侧每次检查之前调 `System.followProxy()`，它从第一次起就把这条路装上，之后系统里有没有代理都由它自己每次现读：有就走代理，没有就直连。走代理时连接 8 秒（`PROXY_CONNECT`）还没建起来就不再等，同一个请求改成直连再发一次，代理程序没开也能更新。到本机回环的请求不走代理。
 
-一次请求怎么走的，结束后记在 `route()` 里（`System.updateRoute()`）：`"direct"`、`"proxy"`、`"proxy then direct"`；没连上的记 `"direct, not reached"` 或 `"neither reached"`，试过但没应答的不算连上。设置页“网络”一行据此写上次检查更新成没成（`src/state/diagnostics.ts` 的 `routeLine`）；这个值在 Rust 里，没有信号会为它通知，所以界面上读它时顺带读 `updateState` 和 `looked` 两个信号，一次检查结束时它们会变，文字就重新读一遍。
+一次请求怎么走的，结束后记在 `route()` 里（`System.updateRoute()`）：`"direct"`、`"proxy"`、`"proxy then direct"`；没连上的记 `"direct, not reached"` 或 `"neither reached"`，试过但没应答的不算连上。它只进诊断报告的 `network:` 一行（`src/state/diagnostics.ts` 的 `networkLine`），设置页上没有它的位置。
 
 `net.rs` 对 ureq 的依赖声明要和 nsh-core 一样（`~3.5.2`，带 `platform-verifier`、`socks-proxy`），否则会重复编译一份。
 

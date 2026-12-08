@@ -20,14 +20,6 @@ export type Language = "system" | "zh" | "en" | "ja" | "ko";
 /** How the hours are counted in a time: as the system counts them, by twelves or by twenty-fours. */
 export type Hours = "system" | "12" | "24";
 
-/**
- * What color the tray's icon is drawn in: as the taskbar calls for (dark on
- * a light one, light on a dark one), read from Windows' own setting; or one
- * of the two, fixed, for a taskbar that does not look as Windows says (a
- * transparent one, one another program has redrawn).
- */
-export type TrayInk = "taskbar" | "dark" | "light";
-
 /** What the window's close button does: the window goes and the app stays in the tray, or the app ends. */
 export type CloseAction = "hide" | "quit";
 
@@ -40,8 +32,6 @@ export interface Settings {
   hours: Hours;
   /** How the tray's icon shows the charge. */
   trayMode: TrayMode;
-  /** What color the tray's icon is drawn in. */
-  trayInk: TrayInk;
   /** Which of a device's charges stands for it. */
   source: LevelSource;
   /** The device the tray follows, by its address; `null` for whichever device is connected. Only devices that are audio are shown at all (the app reads earbuds; a mouse or a keyboard has no charge to show). */
@@ -73,7 +63,6 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: "system",
   hours: "system",
   trayMode: "percent",
-  trayInk: "taskbar",
   source: "each",
   pinnedDevice: null,
   intervalSeconds: 5,
@@ -94,7 +83,6 @@ export const THRESHOLDS = [0, 10, 20, 30, 40, 50];
 
 const KEY = "earbuddy.settings.v1";
 const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
-const TRAY_INKS: readonly TrayInk[] = ["taskbar", "dark", "light"];
 const HEATMAP_THEMES: readonly HeatmapTheme[] = ["default", "blue", "orange", "purple", "red"];
 const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
 const LANGUAGES: readonly Language[] = ["system", "zh", "en", "ja", "ko"];
@@ -111,7 +99,6 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   const record = saved as Record<string, unknown>;
   if (LANGUAGES.includes(record.language as Language)) next.language = record.language as Language;
   if (TRAY_MODES.includes(record.trayMode as TrayMode)) next.trayMode = record.trayMode as TrayMode;
-  if (TRAY_INKS.includes(record.trayInk as TrayInk)) next.trayInk = record.trayInk as TrayInk;
   if (HOURS.includes(record.hours as Hours)) next.hours = record.hours as Hours;
   if (APPEARANCES.includes(record.appearance as Appearance)) next.appearance = record.appearance as Appearance;
   // An earlier version had the lowest, one side's and the charging case's: each is an earbud's own now, and the average stays what it was.

@@ -412,8 +412,11 @@ export function Row(props: { title: string; hint?: string; children?: JSX.Elemen
       <If when={!props.first}>
         <View class="absolute left-0 right-0 top-0" style={{ height: 1, backgroundColor: token("border") }} />
       </If>
-      <View class={`min-w-0 flex-1 flex-col ${props.stacked ? "gap-2.5" : ""}`}>
-        <Text class="text-sm font-medium leading-5">{props.title}</Text>
+      <View class="min-w-0 flex-1 flex-col">
+        {/* No title where none is given: a row that only carries what stands under the row before. */}
+        <If when={props.title !== ""}>
+          <Text class="text-sm font-medium leading-5">{props.title}</Text>
+        </If>
         <If when={props.hint}>
           <Text class={`mt-0.5 ${ROLE.meta}`}>{props.hint}</Text>
         </If>

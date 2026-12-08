@@ -15,8 +15,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
 - 界面新增日语和韩语，可以跟随系统，也可以自选；日语、韩语的 README 换成各自语言的截图。
 - 设置里新增“时间格式”：跟随系统、12 小时制、24 小时制。
-- 设置页“更新”一节新增“网络”一行：写着现在经不经系统代理，以及上次检查更新成没成。
-- 托盘图标多了一项“图标颜色”：默认跟随任务栏的深浅；任务栏透明、或被别的软件改过样子而看不清时，可以固定成深色图标或浅色图标。设置的预览按所选的颜色画。
 
 ### 体验优化
 
@@ -30,7 +28,8 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
-- 设置页行与行之间的分割线是直的，不带圆角；托盘预览的标题下方留出间距。
+- 设置页行与行之间的分割线是直的，不带圆角。
+- 设置页的几行改了名字，说得更短：样式改叫“图标样式”，电量的取值是“最低 / 平均”，关闭按钮是“留在托盘 / 退出”，去掉了几处说明。
 - 电量环的出现动画由运行时逐帧绘制：弧从空扫到电量，耳机图标跟着浮出来，应用再忙也不掉帧。
 - 侧栏的高亮块无论隔几页都在 110 毫秒内到位，和页面一起换过去。
 - 首页电量下面的那句话重写了。
@@ -63,8 +62,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
 - The interface is in Japanese and Korean too, following the system or as chosen; the Japanese and Korean READMEs have screenshots in their own languages.
 - A “Time format” setting: as the system counts the hours, 12-hour or 24-hour.
-- A “Network” line in the settings' Updates section: whether the system's proxy is in use, and whether the last check for an update went through.
-- A new “Icon color” setting for the tray: it follows the taskbar's look; where the taskbar is transparent or another program has redrawn it and the icon is hard to read, it can be fixed to dark or light icons. The preview is drawn in the color chosen.
 
 ### Improvements
 
@@ -78,7 +75,8 @@ Each version lists its Chinese entries first and its English entries after, in f
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
-- The lines between the rows of the settings page are straight, with no rounded ends; there is room under the title of the tray's preview.
+- The lines between the rows of the settings page are straight, with no rounded ends.
+- Some rows of the settings page are named otherwise and say less: Icon style, the charge as Lowest or Average, the close button as Stay in tray or Quit, and a few descriptions are gone.
 - The rings' appearance is drawn by the runtime frame by frame: the arc sweeps from empty to the charge and the mark comes up with it, keeping up with the clock however busy the app is.
 - The sidebar's lens arrives within 110 ms however many pages it crosses, with the page.
 - The sentence under the charge on the home page is written anew.

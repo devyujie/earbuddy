@@ -101,13 +101,6 @@ test("a charge that warns is red, on a dark taskbar or a light one", () => {
   expect(trayColor(fine, DEFAULT_SETTINGS, true)).toBe("#1b1d22");
 });
 
-test("the color of the tray's icon follows the taskbar unless it is fixed, and a value that does not read leaves it following", () => {
-  expect(DEFAULT_SETTINGS.trayInk).toBe("taskbar");
-  expect(withSaved({ trayInk: "dark" }).trayInk).toBe("dark");
-  expect(withSaved({ trayInk: "light" }).trayInk).toBe("light");
-  expect(withSaved({ trayInk: "plaid" }).trayInk).toBe("taskbar");
-});
-
 test("the device the user chose is shown, connected or not", () => {
   const keyboard = device({ id: "000000000001", name: "Keyboard", isAudio: false, connected: false, reportsBattery: false });
   const shown = trayStatus([pair(), keyboard], { ...DEFAULT_SETTINGS, pinnedDevice: keyboard.id });

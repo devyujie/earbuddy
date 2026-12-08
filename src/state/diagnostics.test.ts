@@ -2,7 +2,7 @@
 // device whose charge does not show, and the report it can copy.
 import { expect, test } from "nsh/test";
 import type { Battery, Device } from "earbuddy-native";
-import { connectionTold, explain, report, routeLine } from "./diagnostics";
+import { connectionTold, explain, report } from "./diagnostics";
 
 function device(overrides: Partial<Device>): Device {
   return {
@@ -35,18 +35,6 @@ test("a connected device without a charge says so, and what told of the connecti
   // Away, or with a charge: other words.
   expect(explain(device({ connected: false, connectedBy: "nothing" }))).not.toContain(connectionTold(device({})));
   expect(explain(device({ batteries: charge, reportsBattery: true }))).not.toContain(connectionTold(device({})));
-});
-
-test("the network's line says whether the last check for an update went through, and of the proxy only where it did not answer", () => {
-  const said = (went: string): string => routeLine(went);
-  // Through the proxy and straight out are both a check that went through; a way with no answer stands apart, whichever were tried.
-  expect(said("proxy")).toBe(said("direct"));
-  expect(said("direct, not reached")).toBe(said("neither reached"));
-  const words = [said(""), said("proxy"), said("proxy then direct"), said("direct, not reached")];
-  expect(new Set(words).size).toBe(4);
-  // A word the Rust side does not say is as no check yet; and no line says where the request was bound for.
-  expect(said("else")).toBe(said(""));
-  expect(words.join(" ")).not.toContain("GitHub");
 });
 
 test("the report says of what Windows it is, and reads each device in full", async () => {

@@ -47,9 +47,7 @@ export function settings(): CommandItem[] {
   const updates = s("updateSection");
   const diagnostics = s("diagnosticsSection");
   return [
-    entry("preview", s("trayPreviewTitle"), tray),
-    entry("style", s("style"), tray, [s("percent"), s("bar"), s("signal")]),
-    entry("trayInk", s("trayInk"), tray, [s("inkTaskbar"), s("inkDark"), s("inkLight")]),
+    entry("style", s("style"), tray, [s("percent"), s("bar"), s("signal"), s("darkTaskbar"), s("lightTaskbar")]),
     entry("charge", s("whichBattery"), tray, [s("eachEar"), s("average")]),
     entry("device", s("followDevice"), tray, [s("automaticDevice")]),
     entry("every", s("readEvery"), read, [s("refreshInterval")]),
@@ -66,7 +64,7 @@ export function settings(): CommandItem[] {
     entry("login", s("openAtLogin"), startup),
     entry("start", s("showAtStart"), startup),
     entry("reset", s("resetTitle"), startup),
-    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")]), entry("updateRoute", s("network"), updates, [s("updateSection"), s("wayProxy"), s("wayDirect")])] : []),
+    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")])] : []),
     entry("diagnose", s("diagnosticsSection"), diagnostics, [s("address"), s("diagnose")]),
   ];
 }

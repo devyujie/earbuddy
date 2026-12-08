@@ -5,12 +5,10 @@ import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown, page } from "../state/app";
-import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource, TrayInk } from "../state/settings";
+import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
 import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
-import { proxyLine, routeLine } from "../state/diagnostics";
-import { looked, updateState } from "../state/updater";
 import { DiagnoseButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
 import { Button, DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
@@ -37,13 +35,6 @@ const styles = (): readonly Segment<TrayMode>[] => [
   { value: "signal", label: s("signal"), tray: "signal" },
 ];
 
-/** What color the tray's icon is drawn in, as the choices name it. */
-const inks = (): readonly Segment<TrayInk>[] => [
-  { value: "taskbar", label: s("inkTaskbar") },
-  { value: "dark", label: s("inkDark") },
-  { value: "light", label: s("inkLight") },
-];
-
 /** How the two ways of reading a charge are named. */
 const SOURCE_NAME = (): Record<LevelSource, string> => ({ each: s("eachEar"), average: s("average") });
 
@@ -61,20 +52,18 @@ export function SettingsPage() {
   return (
     <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
       <Section title={s("trayIconSection")}>
-        <Row title={s("trayPreviewTitle")} setting="preview" stacked first>
-          <TrayPreview />
-        </Row>
-        <Row title={s("style")} setting="style">
+        <Row title={s("style")} setting="style" hint={s("trayPreviewTitle")} first>
           <Segmented<TrayMode> label={s("trayIcon")} options={styles()} value={() => config().trayMode} onChange={(trayMode) => void update({ trayMode })} />
         </Row>
-        <Row title={s("trayInk")} setting="trayInk" hint={s("trayInkHint")}>
-          <Segmented<TrayInk> label={s("trayInk")} options={inks()} value={() => config().trayInk} onChange={(trayInk) => void update({ trayInk })} />
+        {/* Each charge as it looks on both taskbars, right under the style that draws it: no title of its own, and no line above. */}
+        <Row title="" stacked first>
+          <TrayPreview />
+        </Row>
+        <Row title={s("followDevice")} setting="device">
+          <DropDown label={s("followDevice")} items={devices()} value={() => config().pinnedDevice ?? ""} onChange={(id) => void update({ pinnedDevice: id === "" ? null : id })} />
         </Row>
         <Row title={s("whichBattery")} setting="charge">
           <Segmented<LevelSource> label={s("whichBattery")} options={sources()} value={source} onChange={(next) => void update({ source: next })} />
-        </Row>
-        <Row title={s("followDevice")} setting="device" hint={s("followDeviceHint")}>
-          <DropDown label={s("followDevice")} items={devices()} value={() => config().pinnedDevice ?? ""} onChange={(id) => void update({ pinnedDevice: id === "" ? null : id })} />
         </Row>
       </Section>
 
@@ -100,7 +89,7 @@ export function SettingsPage() {
         <Row title={s("language")} setting="language">
           <Segmented<string> label={s("language")} options={languages()} value={() => config().language} onChange={(language) => void update({ language: language as Language })} />
         </Row>
-        <Row title={s("timeFormat")} setting="timeFormat" hint={s("timeFormatHint")}>
+        <Row title={s("timeFormat")} setting="timeFormat">
           <Segmented<string> label={s("timeFormat")} options={countings()} value={() => config().hours} onChange={(hours) => void update({ hours: hours as Hours })} />
         </Row>
         <Row title={s("appearance")} setting="appearance">
@@ -143,14 +132,11 @@ export function SettingsPage() {
 
       <If when={UPDATES}>
         <Section title={s("updateSection")}>
-          <Row title={s("checkUpdates")} setting="updateCheck" hint={s("checkUpdatesHint")}>
+          <Row title={s("checkUpdates")} setting="updateCheck">
             <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
           </Row>
           <Row title={s("updateVersion", { version: appInfo().version ?? "" })} setting="updateNow" hint={updateLine()}>
             <UpdateButton />
-          </Row>
-          <Row title={s("network")} setting="updateRoute" hint={network(routeLine)}>
-            <Text class={ROLE.meta}>{network(proxyLine)}</Text>
           </Row>
         </Section>
       </If>
@@ -170,16 +156,6 @@ export function SettingsPage() {
 
 /** The options of the segmented controls that take a number or a word. */
 const paces = (): readonly Segment<number>[] => INTERVALS.map((seconds) => ({ value: seconds, label: pace(seconds) }));
-/**
- * A line of the network, read again as a look for an update goes on and as
- * it is over: which way a request reached the web is the Rust side's word,
- * which no signal tells of.
- */
-function network<T>(read: () => T): T {
-  void updateState();
-  void looked();
-  return read();
-}
 const lines = (): readonly Segment<number>[] => THRESHOLDS.map((percent) => ({ value: percent, label: percent === 0 ? s("off") : `${percent}%` }));
 const languages = (): readonly Segment<string>[] => [
   { value: "system", label: s("followSystem") },
@@ -275,10 +251,8 @@ function TrayPreview() {
     if (line > 0 && line !== 30 && line !== 80) cols.push({ label: s("previewTurnsRed", { n: line }), level: line, state: "level" });
     return [...cols, { label: s("previewNoReading"), level: null, state: "unknown" }, { label: s("disconnected"), level: null, state: "away" }];
   };
-  // Each taskbar as the tray draws on it: in the color the setting has, where it has one, on both alike; else as each calls for.
-  const dark = (light: boolean): boolean => (config().trayInk === "taskbar" ? light : monitor.taskbarLight());
   const icon = (sample: Sample, light: boolean): string =>
-    traySvg({ mode: config().trayMode, level: sample.level, state: sample.state, color: trayColor({ state: sample.state, level: sample.level, device: null, tooltip: "" }, config(), dark(light)) });
+    traySvg({ mode: config().trayMode, level: sample.level, state: sample.state, color: trayColor({ state: sample.state, level: sample.level, device: null, tooltip: "" }, config(), light) });
   const column = "w-[104px] shrink-0";
   return (
     <View class="flex-col gap-2">

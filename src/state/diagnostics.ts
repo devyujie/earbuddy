@@ -77,32 +77,6 @@ export function explain(device: Device): string {
 /** Whether the address of a proxy is this computer's own (`http://127.0.0.1:7890`), which a report may name: any other names a network of someone's, and is said of only as set. */
 const ownComputer = (address: string): boolean => /^http:\/\/(127\.\d+\.\d+\.\d+|\[::1\]|localhost)[:/]/.test(address);
 
-/** The way the update goes now, as the system names it: through its proxy where it names one, and straight out where none. */
-export function proxyLine(): string {
-  return System.proxy() === "" ? s("wayDirect") : s("wayProxy");
-}
-
-/**
- * How the last check for an update went, in words: whether it went through,
- * and where the proxy did not answer, that it went straight out after. The
- * way is the Rust side's word (`went`), told once a request is over, so that
- * a way which got no answer is not said to have reached.
- */
-export function routeLine(went: string = System.updateRoute()): string {
-  switch (went) {
-    case "proxy":
-    case "direct":
-      return s("routeDone");
-    case "proxy then direct":
-      return s("routeFallback");
-    case "direct, not reached":
-    case "neither reached":
-      return s("routeFailed");
-    default:
-      return s("routeUnknown");
-  }
-}
-
 /** The network as a report says of it: the proxy the system names (named by its address where that is this computer's own; any other is the name of someone's network, and is said only to be set) and how the last request went. */
 function networkLine(): string {
   const proxy = System.proxy();
