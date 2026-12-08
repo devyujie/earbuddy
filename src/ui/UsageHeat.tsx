@@ -2,7 +2,7 @@ import { Text, View, colorScheme, computed, signal, type Accessor } from "nsh";
 import { Cell, Plot, type ColorScale, type Scale } from "nsh/base/plot";
 import { s } from "../lib/i18n";
 import { settings } from "../state/settings";
-import { dayOf, durationText, guessed, today, usage, type Usage } from "../state/usage";
+import { dayOf, durationText, today, usage } from "../state/usage";
 import { dayName, fullest, levelOf, monthMarks, monthName, palette, weekdayName, yearWeeks } from "./heatmap";
 import { ROLE } from "./kit";
 
@@ -35,24 +35,14 @@ const WEEK_LABEL = 28;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One square: the band it is in along each axis, where its day stands on the scale (`0` to `4`), when its day begins, and what it says: the day's use in seconds, and how much of that was worked out from before the app was opened (the rest the app counted itself). */
+/** One square: the band it is in along each axis, where its day stands on the scale (`0` to `4`), when its day begins, and what it says: the day's use in seconds. */
 interface Square {
   column: string;
   row: string;
   tone: string;
   at: number;
   seconds: number;
-  guessed: number;
 }
-
-/** A day's use as one number, by day: what the app counted and what was worked out from before it was opened. */
-const both = computed((): Usage => {
-  const kept = usage();
-  const found = guessed();
-  const all: Usage = {};
-  for (const day of new Set([...Object.keys(kept), ...Object.keys(found)])) all[day] = (kept[day] ?? 0) + (found[day] ?? 0);
-  return all;
-});
 
 /** What the plot is given; it changes only as what the plot draws does. */
 interface Drawn {
@@ -82,7 +72,7 @@ export function UsageHeat() {
         <If when={width() > 0}>{() => <Year at={width} />}</If>
       </View>
       <View class="mt-4 flex-row items-center justify-between gap-6">
-        <Text class={ROLE.meta}>{s("usageToday", { time: durationText(both()[today()] ?? 0) })}</Text>
+        <Text class={ROLE.meta}>{s("usageToday", { time: durationText(usage()[today()] ?? 0) })}</Text>
         <If when={settings().heatmapScale}>
           <View class="flex-row items-center gap-1" testID="usage-scale">
             <Text class={ROLE.meta}>{s("usageLess")}</Text>
@@ -94,7 +84,7 @@ export function UsageHeat() {
           </View>
         </If>
       </View>
-      <If when={fullest(both()) === 0}>
+      <If when={fullest(usage()) === 0}>
         <Text class="mt-2 text-[13px] leading-[18px] text-muted-foreground">{s("usageEmpty")}</Text>
       </If>
     </View>
@@ -125,15 +115,14 @@ function shaped(room: number): Grid {
   const between = Math.max(GAP, (free - weeks * cell) / (weeks - 1));
   // The weeks end with the one of today, whose days still ahead are left out; today is where the record counts.
   const [year, month, day] = today().split("-").map(Number);
-  const record = both();
-  const found = guessed();
+  const record = usage();
   const days = yearWeeks(record, new Date(year, month - 1, day), weeks);
   const most = fullest(record);
   const squares: Square[] = [];
   days.forEach((week, column) =>
     week.forEach((day, row) => {
-      // Of a square: its color's place on the scale, and what it says (the day's use in all, and how much of that was worked out from before the app was opened).
-      if (day !== null) squares.push({ column: String(column), row: String(row), tone: String(levelOf(day.seconds, most)), at: day.at, seconds: day.seconds ?? 0, guessed: found[dayOf(new Date(day.at))] ?? 0 });
+      // Of a square: its color's place on the scale, and what it says (the day's use in seconds).
+      if (day !== null) squares.push({ column: String(column), row: String(row), tone: String(levelOf(day.seconds, most)), at: day.at, seconds: day.seconds ?? 0 });
     }),
   );
   return {
@@ -223,25 +212,20 @@ function Squares(props: { grid: Accessor<Grid>; drawn: Accessor<Drawn> }) {
   );
 }
 
-/** What the square said tells: its day and how long the earbuds were connected then, and, where part of that was worked out from before the app was opened, how it splits; all read as each is when it is drawn. */
+/** What the square said tells: its day and how long the earbuds were connected then, read as each is when it is drawn. */
 function Tip(props: { grid: Accessor<Grid>; said: Accessor<number | null> }) {
   const at = () => props.grid().squares[props.said() ?? -1]?.at;
   const day = (): string | undefined => {
     const found = at();
     return found === undefined ? undefined : dayOf(new Date(found));
   };
-  const seconds = () => both()[day() ?? ""] ?? 0;
-  // How much of the day's use was worked out from before the app was opened; the rest the app counted itself.
-  const worked = () => guessed()[day() ?? ""] ?? 0;
+  const seconds = () => usage()[day() ?? ""] ?? 0;
   return (
     <View class="flex-col rounded-md border border-border bg-popover px-2 py-1" style={{ boxShadow: "0 1px 3px #00000024" }} testID="usage-tip">
       <View class="flex-row items-center gap-1.5">
         <Text class="text-[13px] leading-[18px]">{at() === undefined ? "" : dayName(at()!)}</Text>
         <Text class="text-[13px] leading-[18px] text-muted-foreground">{at() === undefined ? "" : durationText(seconds())}</Text>
       </View>
-      <If when={worked() > 0}>
-        <Text class="mt-0.5 text-xs leading-4 text-muted-foreground">{s("usageSplit", { kept: durationText(seconds() - worked()), guessed: durationText(worked()) })}</Text>
-      </If>
     </View>
   );
 }

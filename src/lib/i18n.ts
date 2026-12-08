@@ -83,9 +83,6 @@ export const strings = {
   off: w("不提醒", "Off", "オフ", "끄기"),
   windowsNotify: w("同时发 Windows 通知", "Also send a Windows notification", "Windows 通知も送る", "Windows 알림도 보내기"),
   notifyAllowed: w("已获允许", "Allowed", "許可済み", "허용됨"),
-  notifyDenied: w("未允许", "Not allowed", "許可されていません", "허용되지 않음"),
-  stateUnavailable: w("不可用", "Not available", "利用できません", "사용할 수 없음"),
-  stateNotAsked: w("尚未询问", "Not asked yet", "まだ確認していません", "아직 요청 전"),
   noPermission: w("Windows 没有允许这个应用发送通知。", "Windows does not let this app notify.", "Windows がこのアプリの通知を許可していません。", "Windows에서 이 앱의 알림을 허용하지 않습니다."),
   notifyOnceHint: w("到达提醒线时发一条，充上电或断开后才会再次提醒。", "One when it reaches the line; it can warn again after a charge or a disconnect.", "警告線に達したら一度だけ通知します。充電するか接続が切れるまで、再通知はしません。", "경고선에 닿으면 한 번 알립니다. 충전하거나 연결이 끊어져야 다시 알립니다."),
   startup: w("启动", "Startup", "起動", "시작"),
@@ -94,8 +91,6 @@ export const strings = {
   openUnavailableHint: w("安装后才可以设置。", "(available once the app is installed)", "インストール後に設定できます。", "(설치 후 설정할 수 있습니다)"),
   showAtStart: w("启动时打开窗口", "Open the window at start", "起動時にウィンドウを開く", "시작 시 창 열기"),
   showAtStartHint: w("关闭后，启动时只出现在托盘里。", "Off: it starts in the tray alone.", "オフにすると、起動時はトレイにだけ表示されます。", "끄면 시작할 때 트레이에만 나타납니다."),
-  stateOn: w("已开启", "On", "オン", "켜짐"),
-  stateOff: w("已关闭", "Off", "オフ", "꺼짐"),
   lookSection: w("语言与外观", "Language and appearance", "言語と外観", "언어 및 모양"),
   language: w("界面语言", "Language", "表示言語", "표시 언어"),
   // Each language is named in itself, so someone who reads no other finds it.
@@ -202,9 +197,6 @@ export const strings = {
   closeButtonHint: w("选“关闭主界面”时，点 × 只收起窗口，EarBuddy 继续在托盘里工作；选“退出”则结束程序。", "On Hide window, the × only puts the window away and EarBuddy stays in the tray; on Quit, the app ends.", "「ウィンドウを隠す」では、× でウィンドウをしまうだけで EarBuddy はトレイで動き続けます。「終了」ではアプリが終わります。", "'창 숨기기'에서는 ×를 눌러도 창만 사라지고 EarBuddy는 트레이에서 계속 동작합니다. '종료'에서는 앱이 끝납니다."),
   closeHide: w("关闭主界面", "Hide window", "ウィンドウを隠す", "창 숨기기"),
   // The window's panes, on Windows 11.
-  paneSection: w("面板", "Panels", "パネル", "패널"),
-  frost: w("面板透明度", "Panel transparency", "パネルの透過", "패널 투명도"),
-  frostHint: w("Windows 11 的毛玻璃：往左更透，往右更实。", "Windows 11's frosted glass: left shows more of what is behind, right less.", "Windows 11 のすりガラスです。左ほど透け、右ほど濃くなります。", "Windows 11의 반투명 유리입니다. 왼쪽일수록 투명하고 오른쪽일수록 불투명합니다."),
   // The usage record, as a heatmap at the foot of the home page.
   usageTitle: w("使用记录", "Usage", "使用履歴", "사용 기록"),
   usageToday: w("今天 {time}", "Today {time}", "今日 {time}", "오늘 {time}"),
@@ -212,7 +204,6 @@ export const strings = {
   usageMore: w("多", "More", "多", "많음"),
   usageEmpty: w("连上耳机后，这里记下每天用了多久。", "Connect the earbuds, and how long each day they were used is kept here.", "イヤホンを接続すると、その日に使った時間をここに記録します。", "이어폰을 연결하면 날마다 얼마나 썼는지 여기에 기록됩니다."),
   // What a day's use is made of: the part kept while the app was open, and the part worked out from when the earbuds had connected before it was.
-  usageSplit: w("软件开启后 {kept} · 开启前推算 {guessed}", "While the app was open: {kept} · Before, estimated: {guessed}", "アプリ起動中の記録 {kept} · 起動前の推定 {guessed}", "앱 실행 중 기록 {kept} · 실행 전 추정 {guessed}"),
   durationUnder: w("不到 1 分钟", "under a minute", "1 分未満", "1분 미만"),
   durationMinutes: w("{n} 分钟", "{n} min", "{n} 分", "{n}분"),
   durationHour: w("{h} 小时", "{h} h", "{h} 時間", "{h}시간"),
@@ -263,14 +254,6 @@ export const strings = {
   routeDone: w("上次检查更新成功。", "The last update check went through.", "前回の更新確認は成功しました。", "지난번 업데이트 확인은 성공했습니다."),
   routeFallback: w("上次检查更新成功，系统代理没连上，改走了直连。", "The last update check went through: the system's proxy did not answer, so it went straight out.", "前回の更新確認は成功しました。システムのプロキシにつながらず、直接接続で行いました。", "지난번 업데이트 확인은 성공했습니다. 시스템 프록시에 연결되지 않아 직접 연결로 진행했습니다."),
   routeFailed: w("上次检查更新没成功。", "The last update check did not go through.", "前回の更新確認はできませんでした。", "지난번 업데이트 확인은 성공하지 못했습니다."),
-  // What the app asks of the system, listed at the end of the settings page and turned on and off in the Windows settings alone.
-  permissionsSection: w("权限", "Permissions", "アクセス権", "권한"),
-  permissionsIntro: w("EarBuddy 用到的系统能力。这里只列出现状，开关在 Windows 的设置里。", "What EarBuddy asks of the system, as it stands. It is listed here alone; each is turned on and off in the Windows settings.", "EarBuddy がシステムに求めるものです。ここでは表示するだけで、切り替えは Windows の設定で行います。", "EarBuddy가 시스템에 요청하는 항목입니다. 여기서는 보여 주기만 하며 켜고 끄는 것은 Windows 설정에서 합니다."),
-  permBluetooth: w("读取已配对的蓝牙设备", "Reading the paired Bluetooth devices", "ペアリング済みデバイスの読み取り", "페어링된 Bluetooth 기기 읽기"),
-  permNoAsk: w("无需授权", "No permission needed", "許可は不要", "권한 불필요"),
-  permNotify: w("发送 Windows 通知", "Sending Windows notifications", "Windows 通知の送信", "Windows 알림 보내기"),
-  permStartup: w("开机自动启动", "Starting at sign-in", "サインイン時に起動", "로그인 시 시작"),
-  permNetwork: w("联网检查更新", "The network, for its updates", "更新のための通信", "업데이트를 위한 네트워크 접근"),
   // The section the settings page ends in: the report of every device in full.
   diagnosticsSection: w("诊断", "Diagnostics", "診断", "진단"),
   diagnose: w("复制诊断信息", "Copy diagnostics", "診断情報をコピー", "진단 정보 복사"),

@@ -43,7 +43,6 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 - **The charge drawn as rings.** One ring for the left earbud and one for the right; each time the page is come back to, every ring sweeps round from nothing to its charge.
 - **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle. While it is away it shows over the whole window: the page's edge, the sidebar and the title bar do not clip it.
 - **How long they were used is kept.** The time the earbuds are connected adds up by the day: while they are connected, today's time and its square change as each minute of use ends; when they go, it is settled at once; and at midnight it moves to the new day. The heatmap at the foot of the page shows it by year, a column of days a week, and its tooltip follows the pointer, saying how long the day under it was used.
-- **The time before the app was opened counts too.** Start EarBuddy with the earbuds already connected, and it works the time back from when Windows says the connection began (twelve hours at the most). Rest on a square and the bubble says the two apart: what was counted while the app was open, and what was worked out from before.
 - **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
 
 <picture>
@@ -60,10 +59,8 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **Can't find a setting? Search.** Press the field at the top, or `Ctrl+K`, type, and Return goes to the row and lights it up.
 - **The heatmap as you like it.** Five colors (the default green, blue, orange, purple and red), picked from how they look; the week labels, the month labels and the color indicator each switch off.
-- **The panes can be more or less see-through.** On Windows 11 the frosted panes have a slider: left shows more of what is behind, right less.
 - **Everything else is here too.** The tray's style and icon color, how often the charge is read, the warning line, how times are written, what the close button does, starting at login, and the update. A change takes effect at once and is kept on this computer.
 - **When a reading looks wrong, copy the diagnostics.** A dialog says first what would be copied: the app's version, its settings, the Windows version, the Bluetooth adapter and what was read of each device. Device addresses turn into placeholders, and no computer name, user name or file is taken. Only once agreed is it copied, to paste into an issue.
-- **What the app asks of the system is in the open.** “Permissions”, at the end of the settings page, lists what EarBuddy uses of the system and how each stands; each is turned on and off in the Windows settings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">

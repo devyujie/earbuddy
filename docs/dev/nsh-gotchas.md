@@ -56,7 +56,6 @@
 - 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
 - 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。
 - `nsh/base` 的 `Select`：`itemClass` 里用 `focus:`、`selected:`。`spanStyle` 读到的颜色是 `#rrggbbaa`。
-- `nsh/base` 的 `Collapsible`：`open` 由应用给，`children` 是一直显示的标题（自己写成 `role="button"` 的 `Pressable` 去翻它），`content` 只在打开时才挂进树里，做一次后留着状态。`reveal` 是原生的高度动画，合上时内容等区域收完才离开树。它的类名是 `class`，不是 `className`；收起时那个区域仍在布局里（零高），外边距写在这个属性的 `style` 上，别写在内容的第一个子节点上。
 - nsh 的 SVG 渲染器支持 `fill-rule="evenodd"`（镂空）和起点为负的 `viewBox`（例如 `-4 0 15 15`）。镂空要写在同一条路径里：一个 `d` 里带两个闭合的轮廓。拆成两个 `<path>` 就各自填满，没有镂空。
 - TSX 里写成 `readonly ({ a: number } | { b: number })[]` 的类型会让解析报一连串语法错误。先声明一个 `interface`。
 
@@ -78,7 +77,6 @@
 - 一直循环的动画（下载中的转圈按钮、来回扫的进度条）让应用永远不“安静”，这时 `app.wait`、`app.waitUntil`、`press` 这些步骤会等到超时。测试里读界面用测试侧自己的轮询加 `app.texts()`；没有步骤经过时 `app.layout`、`app.shows` 读到的还是上一次布局。
 - `dragAndHold`、`touch` 只有无头模式能用，`drag` 在 Windows 上不支持自定义 `hold`。要看拖动中途的样子，临时在组件里把位移设好，再用 `nsh test --target windows` 截图。
 - 应用写进剪贴板的东西用 `app.clipboard()` 读，一开始是 `null`；“取消”和“确认复制”两条路就是这样分的（`App.test.tsx` 的诊断一条）。
-- 折叠着的内容不在树里：展开之前 `app.texts()`、`app.shows()` 里都没有它，按下标题后再等它出现。
 - 函数替身的调用一律返回 Promise，原函数是同步的也一样。同步的原生读取（`System.proxy()`、`System.updateRoute()`）没法用函数替身换成别的值：界面上读它们的文字，把读到的值当参数来测（`diagnostics.ts` 的 `routeLine(went)`），应用级测试里换不了。
 - `app.scroll(选择器, 距离)` 的选择器要落在滚动区里面：设置页顶部的搜索框（`id:settings-search`）不在，会报 `no scroll view matches`。用页面里的选项文字（“信号塔” / “Signal” / “電波” / “신호”）。
 

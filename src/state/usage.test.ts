@@ -1,7 +1,7 @@
 // `nsh test` runs this file in a headless runner: how the use of the earbuds
 // is counted by the day, kept and read back, and drawn as a heatmap.
 import { expect, test } from "nsh/test";
-import { count, dayBefore, dayOf, durationText, nextMidnight, nextStep, read, reckoned, spent, type Counting } from "../state/usage";
+import { count, dayBefore, dayOf, durationText, nextMidnight, nextStep, read, spent, type Counting } from "../state/usage";
 import { fullest, levelOf, monthMarks, palette, weekdayName, yearWeeks } from "../ui/heatmap";
 
 /** A local date, read back as the time it begins. */
@@ -82,27 +82,6 @@ test("the count wakes as each minute of use ends while an earbud is connected, a
   expect(nextMidnight(at(2026, 11, 31, 23, 59, 59))).toBe(at(2027, 0, 1));
   expect(nextMidnight(at(2026, 1, 28, 12))).toBe(at(2026, 2, 1));
   expect(nextMidnight(at(2024, 1, 28, 12))).toBe(at(2024, 1, 29));
-});
-
-test("the use before the app was opened is worked out from when the connection began, and not over what the app already counted", () => {
-  // Connected at nine, the app opened at two in the afternoon: five hours are worked out.
-  expect(reckoned({}, at(2026, 11, 7, 9), null, at(2026, 11, 7, 14))).toEqual({ record: { "2026-12-07": 5 * 3600 }, covered: at(2026, 11, 7, 14) });
-  // Restarted at three within the same connection: the hour since, and not the five hours again.
-  expect(reckoned({ "2026-12-07": 5 * 3600 }, at(2026, 11, 7, 9), at(2026, 11, 7, 14), at(2026, 11, 7, 15))).toEqual({ record: { "2026-12-07": 6 * 3600 }, covered: at(2026, 11, 7, 15) });
-  // The earbuds connect again at five: from then, whatever went on before.
-  expect(reckoned({}, at(2026, 11, 7, 17), at(2026, 11, 7, 15), at(2026, 11, 7, 19))).toEqual({ record: { "2026-12-07": 2 * 3600 }, covered: at(2026, 11, 7, 19) });
-  // Windows does not say when the connection began: nothing is worked out.
-  expect(reckoned({}, null, null, at(2026, 11, 7, 14))).toBeNull();
-  // Under a minute is nothing to say.
-  expect(reckoned({}, at(2026, 11, 7, 13, 59, 30), null, at(2026, 11, 7, 14))).toBeNull();
-  // Over midnight the time goes part to each day.
-  expect(reckoned({}, at(2026, 11, 7, 20), null, at(2026, 11, 8, 2))).toEqual({ record: { "2026-12-07": 4 * 3600, "2026-12-08": 2 * 3600 }, covered: at(2026, 11, 8, 2) });
-  // Two days of connection are no more than a night's: the last twelve hours.
-  expect(reckoned({}, at(2026, 11, 6, 18), null, at(2026, 11, 8, 15))).toEqual({ record: { "2026-12-08": 12 * 3600 }, covered: at(2026, 11, 8, 15) });
-  // A step of the count says up to when use is accounted: now while it runs, the moment it was seen gone, and nothing with none connected.
-  expect(count({ previous: at(2026, 11, 7, 9), since: at(2026, 11, 7, 9) }, {}, at(2026, 11, 7, 9, 2), true, at(2026, 11, 7, 9)).till).toBe(at(2026, 11, 7, 9, 2));
-  expect(count({ previous: at(2026, 11, 7, 9), since: at(2026, 11, 7, 9) }, {}, at(2026, 11, 7, 9, 5), false, at(2026, 11, 7, 9, 3)).till).toBe(at(2026, 11, 7, 9, 3));
-  expect(count({ previous: at(2026, 11, 7, 9), since: null }, {}, at(2026, 11, 7, 9, 5), false, at(2026, 11, 7, 9, 3)).till).toBeNull();
 });
 
 test("how full a day is, against the fullest one", () => {

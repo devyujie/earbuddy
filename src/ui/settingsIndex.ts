@@ -3,7 +3,6 @@ import type { CommandItem } from "nsh/base";
 import { UPDATES } from "../lib/features";
 import { s } from "../lib/i18n";
 import { page } from "../state/app";
-import { GLASS } from "./material";
 
 /**
  * The search over the settings page: every setting by its name, the words
@@ -64,13 +63,10 @@ export function settings(): CommandItem[] {
     entry("heatMonths", s("heatmapMonths"), heat),
     entry("heatScale", s("heatmapScale"), heat),
     entry("close", s("closeButton"), s("windowSection"), [s("closeHide"), s("quit")]),
-    // Only where the panes are frosted glass is there a transparency to set.
-    ...(GLASS ? [entry("frost", s("frost"), s("paneSection"))] : []),
     entry("login", s("openAtLogin"), startup),
     entry("start", s("showAtStart"), startup),
     entry("reset", s("resetTitle"), startup),
     ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")]), entry("updateRoute", s("network"), updates, [s("updateSection"), s("wayProxy"), s("wayDirect")])] : []),
-    entry("permissions", s("permissionsSection"), s("permissionsSection"), [s("permNotify"), s("permStartup")]),
     entry("diagnose", s("diagnosticsSection"), diagnostics, [s("address"), s("diagnose")]),
   ];
 }

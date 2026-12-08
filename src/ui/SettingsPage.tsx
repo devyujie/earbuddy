@@ -1,23 +1,19 @@
-import { Image, appInfo, colorScheme, openUrl, signal, Text, token, View } from "nsh";
-import { Button as Pressable, Collapsible } from "nsh/base";
+import { Image, appInfo, colorScheme, openUrl, Text, token, View } from "nsh";
+import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown, page } from "../state/app";
 import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource, TrayInk } from "../state/settings";
-import { FROST_FULL, FROST_LEAST, INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
+import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
 import { proxyLine, routeLine } from "../state/diagnostics";
 import { looked, updateState } from "../state/updater";
-import { motion } from "../state/appearance";
-import { Facts } from "./kit";
 import { DiagnoseButton } from "./actions";
-import { GLASS } from "./material";
 import { THEMES, palette } from "./heatmap";
-import { Button, DropDown, Icon, Page, Range, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
-import { rowOf } from "./settingsIndex";
+import { Button, DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
 import { UpdateButton, updateLine } from "./Update";
 
@@ -133,17 +129,6 @@ export function SettingsPage() {
         </Row>
       </Section>
 
-      <If when={GLASS}>
-        <Section title={s("paneSection")}>
-          <Row title={s("frost")} setting="frost" hint={s("frostHint")}>
-            <View class="flex-row items-center gap-3">
-            <Range label={s("frost")} value={config().frost} least={FROST_LEAST} most={FROST_FULL} onChange={(frost) => void update({ frost })} testID="frost" />
-            <Text class="w-9 shrink-0 text-right text-[13px] leading-[18px] text-muted-foreground tabular-nums" testID="frost-value">{config().frost}%</Text>
-          </View>
-          </Row>
-        </Section>
-      </If>
-
       <Section title={s("startup")}>
         <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : s("openAtLoginHint")}>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
@@ -169,8 +154,6 @@ export function SettingsPage() {
           </Row>
         </Section>
       </If>
-
-      <Permissions />
 
       <Section title={s("diagnosticsSection")}>
         <Row title={s("address")} setting="diagnose">
@@ -247,61 +230,6 @@ function ThemeChoice() {
         </Pressable>
       ))}
     </View>
-  );
-}
-
-/** Whether the permissions are listed open. */
-const permissionsOpen = signal(false);
-
-/**
- * What the app asks of the system, and how each stands: listed, and nothing
- * to switch here, for each is Windows' to give. It folds: the page is long
- * already, and this is read once in a while (`nsh/base`'s collapsible).
- */
-function Permissions() {
-  const notify = (): string => {
-    const permission = notifyPermission();
-    if (permission === "granted") return s("notifyAllowed");
-    if (permission === "denied") return s("notifyDenied");
-    if (permission === "unavailable") return s("stateUnavailable");
-    return s("stateNotAsked");
-  };
-  const startup = (): string => {
-    const known = launchAtLogin();
-    return known === null ? s("openUnavailableHint") : known ? s("stateOn") : s("stateOff");
-  };
-  return (
-    <Collapsible
-      open={permissionsOpen()}
-      reveal={motion()}
-      style={{ marginTop: 32 }}
-      accessibilityLabel={s("permissionsSection")}
-      content={
-        <View class="mt-3 flex-col gap-3" testID="permissions">
-          <Text class={ROLE.meta}>{s("permissionsIntro")}</Text>
-          {/* A wider lane than the dialogs': these labels say what is asked of the system, and would fold in two or three lines otherwise. */}
-          <Facts
-            lane={240}
-            rows={[
-              [s("permBluetooth"), () => s("permNoAsk")],
-              [s("permNotify"), notify],
-              [s("permNetwork"), () => (settings().checkUpdates ? s("stateOn") : s("stateOff"))],
-              [s("permStartup"), startup],
-            ]}
-          />
-        </View>
-      }
-    >
-      <Pressable onPress={() => permissionsOpen.update((open) => !open)} role="button" expanded={permissionsOpen()} accessibilityLabel={s("permissionsSection")} class="active:opacity-70" style={{ cursor: "pointer" }}>
-        <View ref={rowOf("permissions")} class="flex-row items-center gap-2">
-          <Text class={ROLE.heading}>{s("permissionsSection")}</Text>
-          {/* Turned down closed and up open, as it turns where things move. */}
-          <View style={{ rotate: permissionsOpen() ? "180deg" : "0deg", transitionProperty: "rotate", transitionDuration: motion() ? 180 : 0 }}>
-            <Icon name="chevron" color={token("muted-foreground")} />
-          </View>
-        </View>
-      </Pressable>
-    </Collapsible>
   );
 }
 

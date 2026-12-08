@@ -126,19 +126,19 @@ test("the search at the top of the settings finds a setting and takes the page t
   const app = await open("./App.tsx", DESKTOP);
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.press(word("设置", "Settings"));
-  // The transparency's slider is a long way down the page, out of the window while the page stands at its top.
-  const before = app.layout("id:frost");
+  // The reset button is a long way down the page, out of the window while the page stands at its top.
+  const before = app.layout("id:reset");
   expect(before !== null && (before.y >= 720 || before.clipped)).toBe(true);
 
   await app.press("id:settings-search");
-  await app.type("id:settings-search-dialog", word("透明", "transparen"));
+  await app.type("id:settings-search-dialog", word("恢复默认设置", "Reset to defaults"));
   // Return chooses the setting found first.
   await app.submit("id:settings-search-dialog");
   await app.waitUntil(() => !app.shows("id:settings-search-dialog"), { timeout: 4000 });
   // The page is still the one shown, and the row is in the window.
   expect(app.viewStyle("id:page-settings")?.opacity).toBe(1);
   await app.waitUntil(() => {
-    const after = app.layout("id:frost");
+    const after = app.layout("id:reset");
     return after !== null && !after.clipped && after.y >= 0 && after.y < 720;
   }, { timeout: 4000 });
 });
@@ -379,16 +379,12 @@ const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): 
   return at < 0 ? names[names.length - 1] : names[at];
 };
 
-test("copying the diagnostics asks first, says what goes into it, and copies once agreed; the permissions are listed, folded until asked", async () => {
+test("copying the diagnostics asks first, says what goes into it, and copies once agreed", async () => {
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
   await app.press(word("设置", "Settings"));
   await app.scroll(word("信号塔", "Signal"), 4000);
   await app.waitUntil(() => app.shows("id:diagnose"), { timeout: 5000 });
-  // The permissions are a heading alone until they are asked for, and nothing of them can be switched here.
-  await app.press(word("权限", "Permissions"));
-  await until(() => app.texts().some((text) => text === word("读取已配对的蓝牙设备", "Reading the paired Bluetooth devices")));
-  expect(app.texts().some((text) => text === word("无需授权", "No permission needed"))).toBe(true);
 
   expect(app.clipboard()).toBeNull();
   await app.press("id:diagnose");

@@ -20,31 +20,22 @@ import { monitor } from "./monitor";
  * - With none connected nothing is counted; the count still wakes at
  *   midnight, where the day the page speaks of ("today") changes.
  *
- * The app counts only while it runs. Where it starts and finds earbuds
- * already connected, it works out what went on before it was opened, from
- * when Windows says the connection began, and keeps that apart from what it
- * counted itself: the page says both ("after the app was opened", "worked
- * out from before"), for the first is read off the clock and the second is
- * a reckoning, true only where the earbuds stayed connected and the
- * computer awake the whole time.
+ * The app counts only while it runs. What went on before it was opened is
+ * not counted: Windows says of a connection that is still on when it began,
+ * and of one that came and went in between nothing, so the record keeps
+ * what the app saw itself.
  */
 
-/** Seconds of use by day that the app counted itself, a day named `YYYY-MM-DD` by the clock of the system. */
+/** Seconds of use by day that the app counted, a day named `YYYY-MM-DD` by the clock of the system. */
 export type Usage = Record<string, number>;
 
 const KEY = "earbuddy.usage.v1";
-const GUESSED = "earbuddy.usage.guessed.v1";
-const COVERED = "earbuddy.usage.covered.v1";
 
 /** Milliseconds of use between two steps of the count: how often today's use can grow on the page, which says it in minutes. */
 const STEP_MS = 60 * 1000;
 
 /** A silence longer than this between two steps is not use (the computer slept): none of it is counted. */
 const GAP_MS = 5 * 60 * 1000;
-
-/** The use before the app was opened is worked out from a minute at least, and for no more than this at one start: where Windows says the connection began longer before, the earbuds may have gone and come in between. */
-const RECKON_AT_LEAST_MS = 60 * 1000;
-const RECKON_MOST_MS = 12 * 60 * 60 * 1000;
 
 /** Every this many steps the record is saved while earbuds stay connected; it is saved at once when they connect or go. */
 const STEPS_PER_SAVE = 5;
@@ -54,9 +45,6 @@ export const KEPT_DAYS = 3 * 366;
 
 /** What the app counted, by day; empty until it is read. */
 export const usage = signal<Usage>({});
-
-/** What was worked out from before the app was opened, by day; empty until it is read. */
-export const guessed = signal<Usage>({});
 
 /** The day it is, as the record names it: what the page calls today. It changes at midnight by the clock of the system, whether or not an earbud is connected. */
 export const today = signal(dayOf(new Date()));
@@ -131,16 +119,13 @@ export interface Counting {
  * One step of the count: `now` is the moment of it, `on` whether an earbud
  * is connected, and `noticed` when the reading that last found the devices
  * different was made (the moment one connected or went). Says where the
- * count stands next, the record with what was spent since it stood, whether
- * anything was, and `till`: the moment the use of a connection is accounted
- * up to, now while it runs and the moment it was seen gone after it;
- * `null` where no connection runs and none just went.
+ * count stands next, the record with what was spent since it stood, and
+ * whether anything was.
  */
-export function count(state: Counting, record: Usage, now: number, on: boolean, noticed: number): { state: Counting; record: Usage; added: boolean; till: number | null } {
+export function count(state: Counting, record: Usage, now: number, on: boolean, noticed: number): { state: Counting; record: Usage; added: boolean } {
   let next = record;
   let added = false;
   let since = state.since;
-  let till: number | null = null;
   // Connected since the count stood, with no silence between (the computer asleep otherwise): the time till now is use, or till the reading that saw them go.
   if (state.since !== null && now - state.since <= GAP_MS) {
     const until = on ? now : Math.min(now, Math.max(state.since, noticed));
@@ -149,32 +134,13 @@ export function count(state: Counting, record: Usage, now: number, on: boolean, 
       added = true;
       since = until;
     }
-    till = on || added ? until : null;
   }
   if (!on) since = null;
   // Connected, and nothing to go on from before: the count begins when they were last seen, since this step so that it begins nowhere earlier.
   else if (since === null) since = Math.min(now, Math.max(state.previous, noticed));
   // Connected across a silence: what went on in it is not known (the computer was asleep, or the app busy), and none of it is use.
   else if (now - since > GAP_MS) since = now;
-  return { state: { previous: now, since }, record: next, added, till };
-}
-
-/**
- * The use before the app was opened, worked out once as it starts and
- * finds earbuds already connected: `since` is when Windows says that
- * connection began and `covered` the last moment the app ever accounted use
- * up to (none where it never did), so that the time it counted itself is
- * not reckoned again over a restart. The span is the connection's, from
- * then to `now`, and no more than a night's. Nothing comes of it under a
- * minute. The record is not changed; the one with the use added is
- * returned, with the moment it is accounted up to.
- */
-export function reckoned(record: Usage, since: number | null, covered: number | null, now: number): { record: Usage; covered: number } | null {
-  if (since === null) return null;
-  const from = Math.max(since, covered ?? 0);
-  if (now - from < RECKON_AT_LEAST_MS) return null;
-  const span = Math.min(now - from, RECKON_MOST_MS);
-  return { record: spent(record, now - span, span), covered: now };
+  return { state: { previous: now, since }, record: next, added };
 }
 
 /** One record as it was saved; empty where nothing reads. */
@@ -188,27 +154,20 @@ async function kept(key: string, name: string): Promise<Usage> {
   return read(saved);
 }
 
-/** The last moment the app ever accounted use up to, in milliseconds; `null` until it did. */
-let covered: number | null = null;
-
-/** Reads the records from the storage: what the app counted, what was worked out, and up to when use is accounted for. */
+/**
+ * Reads the record from the storage. What a reckoning of the time before
+ * the app was opened once kept beside it is dropped: the record counts what
+ * the app saw itself.
+ */
 export async function loadUsage(): Promise<void> {
   usage.set(await kept(KEY, "what it counted"));
-  guessed.set(await kept(GUESSED, "what was worked out"));
-  try {
-    const saved: unknown = JSON.parse((await Storage.getItem(COVERED)) ?? "null");
-    if (typeof saved === "number" && Number.isFinite(saved)) covered = saved;
-  } catch (error) {
-    console.warn("usage: not read up to when", error);
-  }
+  for (const gone of ["earbuddy.usage.guessed.v1", "earbuddy.usage.covered.v1"]) void Storage.removeItem(gone).catch(() => undefined);
 }
 
-/** Saves both records, and up to when the app has accounted for use. */
+/** Saves the record. */
 export async function saveUsage(): Promise<void> {
   try {
     await Storage.setItem(KEY, JSON.stringify(usage()));
-    await Storage.setItem(GUESSED, JSON.stringify(guessed()));
-    await Storage.setItem(COVERED, JSON.stringify(covered));
   } catch (error) {
     console.warn("usage: not saved", error);
   }
@@ -229,10 +188,9 @@ let started = false;
 
 /**
  * Counts the use while the app runs. Call once, in the app root, once the
- * records are read: settled when an earbud connects or goes, a minute's step
+ * record is read: settled when an earbud connects or goes, a minute's step
  * at the end of each minute of use while one stays, and a wake at midnight
- * whatever is connected. As the first reading arrives, what went on before
- * the app was opened is reckoned once.
+ * whatever is connected.
  */
 export function startUsage(): void {
   if (started) return;
@@ -246,23 +204,12 @@ export function startUsage(): void {
     const noticed = (snapshot.scannedAt ?? Date.now() / 1000) * 1000;
     const taken = count(state, usage(), Date.now(), on, noticed);
     state = taken.state;
-    if (taken.till !== null) covered = taken.till;
     if (taken.added) usage.set(taken.record);
     // Saved when it is asked (an earbud connected or went), whether or not the step added anything: what the steps before it counted may not be on disk yet; saved too when none is connected, and every few steps while one stays.
     if (force || (taken.added && (!on || ++steps >= STEPS_PER_SAVE))) {
       steps = 0;
       void saveUsage();
     }
-  };
-  // The use before the app was opened: from when the connection of the earbuds found connected began, where Windows says of it.
-  const reckon = () => {
-    const since = monitor.devices().filter((device) => device.isAudio && device.connected === true && device.connectedSince != null);
-    if (since.length === 0) return;
-    const taken = reckoned(guessed(), Math.min(...since.map((device) => device.connectedSince ?? 0)) * 1000, covered, Date.now());
-    if (taken === null) return;
-    guessed.set(taken.record);
-    covered = taken.covered;
-    void saveUsage();
   };
   let timer: ReturnType<typeof setTimeout> | null = null;
   // The next wake: the minute of use that ends next while an earbud is connected, midnight either way.
@@ -278,19 +225,13 @@ export function startUsage(): void {
     step(false);
     arm();
   };
-  // The first reading reckons what went on before the app was opened, then begins the count; every reading after it that finds the devices different (an earbud connected, one went, a charge changed) settles the count.
-  let seen = false;
+  // Every reading that finds the devices different (the first, an earbud connected, one went, a charge changed) settles the count.
   effect(() => {
     const snapshot = monitor.snapshot();
     // Nothing is read yet: the first reading is waited for.
     if (snapshot.scannedAt === null) return;
     untracked(() => {
-      if (seen) step(true);
-      else {
-        seen = true;
-        reckon();
-        step(true);
-      }
+      step(true);
       arm();
     });
   });

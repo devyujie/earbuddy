@@ -60,8 +60,6 @@ export interface Settings {
   heatmapMonths: boolean;
   /** Whether the heatmap shows its scale, from less to more. */
   heatmapScale: boolean;
-  /** How much frost the panes keep, in percent: as designed at `FROST_FULL`, and less of it below, with more of what is behind showing through. */
-  frost: number;
   /** Whether the app opens its window when it starts. */
   showOnStart: boolean;
   /** What the window's close button does. */
@@ -85,7 +83,6 @@ export const DEFAULT_SETTINGS: Settings = {
   heatmapWeeks: true,
   heatmapMonths: true,
   heatmapScale: true,
-  frost: 100,
   showOnStart: true,
   closeAction: "hide",
   checkUpdates: true,
@@ -94,9 +91,6 @@ export const DEFAULT_SETTINGS: Settings = {
 /** The readings between which the settings page lets the user choose. */
 export const INTERVALS = [2, 5, 10, 15, 30, 60, 120];
 export const THRESHOLDS = [0, 10, 20, 30, 40, 50];
-/** What the panes of the window keep of their frost, from this to all of it. */
-export const FROST_LEAST = 30;
-export const FROST_FULL = 100;
 
 const KEY = "earbuddy.settings.v1";
 const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
@@ -124,7 +118,6 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if (record.source === "average") next.source = "average";
   else if (typeof record.source === "string") next.source = "each";
   if (HEATMAP_THEMES.includes(record.heatmapTheme as HeatmapTheme)) next.heatmapTheme = record.heatmapTheme as HeatmapTheme;
-  if (typeof record.frost === "number" && record.frost >= FROST_LEAST && record.frost <= FROST_FULL) next.frost = record.frost;
   if (CLOSE_ACTIONS.includes(record.closeAction as CloseAction)) next.closeAction = record.closeAction as CloseAction;
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
   if (typeof record.intervalSeconds === "number" && INTERVALS.includes(record.intervalSeconds)) next.intervalSeconds = record.intervalSeconds;

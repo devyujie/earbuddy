@@ -17,7 +17,7 @@ import {
   type ViewRef,
   type ViewStyle,
 } from "nsh";
-import { Button as Pressable, Dialog, Progress, Select, Slider, Switch as BaseSwitch, Tab, Tabs, type SelectItem, type SliderValue } from "nsh/base";
+import { Button as Pressable, Dialog, Progress, Select, Switch as BaseSwitch, Tab, Tabs, type SelectItem } from "nsh/base";
 import { s } from "../lib/i18n";
 import { traySvg, type TrayMode } from "../lib/trayIcons";
 import { motion } from "../state/appearance";
@@ -238,41 +238,21 @@ export function DropDown(props: { label: string; items: SelectItem[]; value: Acc
   return <Select items={props.items} value={props.value()} onChange={(event) => props.onChange(event.value ?? "")} accessibilityLabel={props.label} placement="bottom" offset={6} trigger={trigger} popupClass={popup} itemClass={item} itemStyle={itemStyle()} />;
 }
 
-/**
- * A value along a track, with one thumb: for a setting that is a measure
- * rather than a choice. `onChange` is asked as the thumb moves, so that what
- * it tunes follows it.
- */
-export function Range(props: { label: string; value: number; least: number; most: number; onChange: (value: number) => void; testID?: string }) {
-  const one = (value: SliderValue): number => (typeof value === "number" ? value : props.value);
-  return (
-    <Slider
-      value={props.value}
-      min={props.least}
-      max={props.most}
-      step={5}
-      onChange={(event) => props.onChange(one(event.value))}
-      accessibilityLabel={props.label}
-      testID={props.testID}
-      class="w-[240px]"
-      trackClass="h-6 justify-center"
-      indicatorClass="h-[6px] rounded-full"
-      indicatorStyle={{ backgroundColor: token("segment-track") }}
-      rangeClass="rounded-full"
-      rangeStyle={{ backgroundColor: token("foreground") }}
-      thumbClass="size-4 rounded-full"
-      thumbStyle={{ backgroundColor: "#ffffff", boxShadow: "0 1px 3px #0000002e, 0 0 0 0.5px #0000001a" }}
-    />
-  );
-}
-
 // ============ Dialogs ============
 
 /**
- * A dialog with one card in the middle of the window, over the page dimmed
- * behind it: `nsh/base`'s `Dialog`, which takes Escape, a press beside the
- * card and the window's keys itself. Its title and a round close button
- * stand first; `width` is the card's. Every dialog of the app is this one.
+ * What a dialog leaves of the page behind it: blurred and dimmed, so that
+ * the page's own words do not run into the dialog's. Every dialog of the
+ * app has this behind it: `Card` here, and the search over the settings.
+ */
+export const BEHIND: ViewStyle = { backgroundColor: "#00000066", backdropFilter: "blur(8px)" };
+
+/**
+ * A dialog with one card in the middle of the window, over the page blurred
+ * and dimmed behind it: `nsh/base`'s `Dialog`, which takes Escape, a press
+ * beside the card and the window's keys itself. Its title and a round close
+ * button stand first; `width` is the card's. Every dialog of the app is this
+ * one.
  */
 export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
   return (
@@ -283,8 +263,8 @@ export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => 
       onOpenChange={(event) => {
         if (!event.open) props.hide();
       }}
-      // The layer fills the window: the card centres itself in it, over the dimmed page.
-      backdropClass="bg-black/30"
+      // The layer fills the window: the card centres itself in it, over the page behind.
+      backdropStyle={BEHIND}
       class="m-auto flex-col p-5"
       style={{ width: props.width ?? 520, borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040` }}
       testID={`${props.id}-dialog`}
@@ -425,10 +405,14 @@ export function Row(props: { title: string; hint?: string; children?: JSX.Elemen
   return (
     <View
       ref={props.setting === undefined ? undefined : rowOf(props.setting)}
-      class={`${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} ${props.first ? "" : "border-t border-border"} -mx-2 min-h-[56px] px-2 py-2`}
+      class={`relative ${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} -mx-2 min-h-[56px] px-2 py-2`}
       style={{ borderRadius: 8, backgroundColor: lit() ? token("accent") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
     >
-      <View class="min-w-0 flex-1 flex-col">
+      {/* The line from one row to the next, drawn on its own: as the row's own border it took the row's corners, which are rounded for the moment the search lights it. */}
+      <If when={!props.first}>
+        <View class="absolute left-0 right-0 top-0" style={{ height: 1, backgroundColor: token("border") }} />
+      </If>
+      <View class={`min-w-0 flex-1 flex-col ${props.stacked ? "gap-2.5" : ""}`}>
         <Text class="text-sm font-medium leading-5">{props.title}</Text>
         <If when={props.hint}>
           <Text class={`mt-0.5 ${ROLE.meta}`}>{props.hint}</Text>
@@ -493,17 +477,15 @@ export function NameCell(props: { name: string; address: string }) {
 
 /**
  * A label and its value, in two lanes: what something is read from or kept
- * in. `lane` is how wide the lane of the labels is, for a list whose labels
- * are longer than the usual. The value's color is its own: where the list
- * stands inside `nsh/base`'s `Collapsible`, a text with no color of its own
- * came out dark in the dark appearance.
+ * in. The value has a color of its own, so that it follows the appearance
+ * wherever the list stands.
  */
-export function Facts(props: { lane?: number; rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
+export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
   return (
     <View class="flex-col gap-2">
       {props.rows.map(([label, value, mono]) => (
         <View class="flex-row gap-6">
-          <Text class="shrink-0 text-[13px] leading-5 text-muted-foreground" style={{ width: props.lane ?? 136 }}>{label}</Text>
+          <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{label}</Text>
           <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{value()}</Text>
         </View>
       ))}

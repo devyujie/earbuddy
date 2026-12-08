@@ -11,12 +11,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 新增功能
 
 - 设置页的搜索打开时，后面的页面被模糊并压暗，搜索框和页面不再混在一起。
-- “面板透明度”滑块旁边显示百分比。
 - README 顶部的标签：星标数、最新版本、CI 的状态、热更新包的版本（还没有时显示“暂无”）、支持的系统。四种语言的 README 各用自己的文字。
 - 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
 - 界面新增日语和韩语，可以跟随系统，也可以自选；日语、韩语的 README 换成各自语言的截图。
 - 设置里新增“时间格式”：跟随系统、12 小时制、24 小时制。
-- 设置页末尾新增“权限”，点开列出 EarBuddy 用到的系统能力和各自的状态。这里只列出来，不能切换；开关都在 Windows 的设置里。
 - 设置页“更新”一节新增“网络”一行：写着现在经不经系统代理，以及上次检查更新成没成。
 - 托盘图标多了一项“图标颜色”：默认跟随任务栏的深浅；任务栏透明、或被别的软件改过样子而看不清时，可以固定成深色图标或浅色图标。设置的预览按所选的颜色画。
 
@@ -30,8 +28,9 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 首页右上角不再显示“状态记于几点”：它是上一次发现设备变化的时刻，容易看成当前时间。
 - 时刻按系统的时钟来写：系统的时区，系统的 12 或 24 小时制。今天和昨天的只写“今天 16:48”“昨天 21:14”，更早的写“12月5日 21:14”，不是今年的才带年份；英文是 “Today, 4:48 PM”“Dec 5, 4:48 PM”。首页、侧栏、设备页和详情弹窗用的是同一套写法。
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
-- 耳机已经连着时才打开 EarBuddy，使用记录从 Windows 记下的连接开始时间往前推算，最多 12 小时。鼠标停在格子上，气泡把“软件开启后记录的”和“开启前推算的”分开写。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
+- 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
+- 设置页行与行之间的分割线是直的，不带圆角；托盘预览的标题下方留出间距。
 - 电量环的出现动画由运行时逐帧绘制：弧从空扫到电量，耳机图标跟着浮出来，应用再忙也不掉帧。
 - 侧栏的高亮块无论隔几页都在 110 毫秒内到位，和页面一起换过去。
 - 首页电量下面的那句话重写了。
@@ -53,18 +52,17 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 去掉“仅显示耳机等音频设备”这个设置：EarBuddy 只列音频设备。
 - 贡献指南写明界面文字四种语言各一条，以及诊断弹窗的流程。
 - 不再维护设计稿，`design/` 目录去掉了。
+- 去掉“面板透明度”的滑块，面板保持设计时的透明度。
 
 <!-- en -->
 
 ### New Features
 
 - With the settings page's search open, the page behind it is blurred and dimmed, so the search no longer runs into it.
-- The “Panel transparency” slider says its share in percent.
 - Badges at the top of the README: the stars, the newest version, the state of CI, the version of the OTA package (“None” until there is one), and the systems supported. Each of the four READMEs says them in its own language.
 - “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
 - The interface is in Japanese and Korean too, following the system or as chosen; the Japanese and Korean READMEs have screenshots in their own languages.
 - A “Time format” setting: as the system counts the hours, 12-hour or 24-hour.
-- “Permissions” at the end of the settings page: open it for what EarBuddy uses of the system and how each stands. It is a list alone, with nothing to switch there; each is turned on and off in the Windows settings.
 - A “Network” line in the settings' Updates section: whether the system's proxy is in use, and whether the last check for an update went through.
 - A new “Icon color” setting for the tray: it follows the taskbar's look; where the taskbar is transparent or another program has redrawn it and the icon is hard to read, it can be fixed to dark or light icons. The preview is drawn in the color chosen.
 
@@ -78,8 +76,9 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The home page's title no longer says when the state was noted: it was the moment of the last change, and read as the time now.
 - A moment is written by the clock of the system: its time zone, and 12 or 24 hours as the system counts them. Today's and yesterday's are their time alone (“今天 16:48”, “昨天 21:14”), an earlier one its date (“12月5日 21:14”), with the year where it is not this one's; in English “Today, 4:48 PM” and “Dec 5, 4:48 PM”. The home page, the sidebar, the devices page and the details dialog all write it the same way.
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
-- Start EarBuddy with the earbuds already connected, and the usage record is worked back from when Windows says the connection began (twelve hours at the most). Rest on a square and the bubble says the two apart: what was counted while the app was open, and what was worked out from before.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
+- Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
+- The lines between the rows of the settings page are straight, with no rounded ends; there is room under the title of the tray's preview.
 - The rings' appearance is drawn by the runtime frame by frame: the arc sweeps from empty to the charge and the mark comes up with it, keeping up with the clock however busy the app is.
 - The sidebar's lens arrives within 110 ms however many pages it crosses, with the page.
 - The sentence under the charge on the home page is written anew.
@@ -101,6 +100,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The “Show audio devices only” setting is gone: EarBuddy lists audio devices alone.
 - The contributing guide says that the interface's words come in four languages, and how the diagnostics dialog goes.
 - The design sketch is no longer kept: the `design/` folder is gone.
+- The “Panel transparency” slider is gone: the panes keep the transparency they were designed with.
 
 ## [1.2.0] - 2026-12-07
 
