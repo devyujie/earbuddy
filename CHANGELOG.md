@@ -11,7 +11,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 新增功能
 
 - 设置页的搜索打开时，后面的页面被模糊并压暗，搜索框和页面不再混在一起。
-- README 顶部的标签：星标数、最新版本、CI 的状态、热更新包的版本（还没有时显示“暂无”）、支持的系统。四种语言的 README 各用自己的文字。
+- README 顶部的标签：星标数、最新版本、CI 的状态、支持的系统。四种语言的 README 各用自己的文字。
 - 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
 - 界面新增日语和韩语，可以跟随系统，也可以自选；日语、韩语的 README 换成各自语言的截图。
 - 设置里新增“时间格式”：跟随系统、12 小时制、24 小时制。
@@ -28,6 +28,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
+- “开源许可”弹窗放大，列表可以滚动；每一行只有名称和许可，作者只在该许可要求署名时出现。
 - 设置页行与行之间的分割线是直的，不带圆角。
 - 设置页各部分的标题放大，和下面的每一行分得开；标题下面留出一截，滚动的内容不再贴着它。
 - “恢复默认设置”先弹窗确认；所有确认弹窗的“取消”改成描边按钮，和确认区分开。
@@ -54,8 +55,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 去掉“仅显示耳机等音频设备”这个设置：EarBuddy 只列音频设备。
 - 贡献指南写明界面文字四种语言各一条，以及诊断弹窗的流程。
 - 不再维护设计稿，`design/` 目录去掉了。
+- `main` 只收 pull request：别的分支经 `dev` 攒到一起、复核过了，才合进去；`dev` 是默认分支。README 顶部“热更新包版本”的标签去掉了，它要工作流直接往 `main` 提交文件。
 - 去掉“面板透明度”的滑块，面板保持设计时的透明度。
 - 默认值只在第一次运行时生效：那一刻写进存储，之后的应用更新和热更新不再触发。设置项有增减时，读到的设置按现在的样子归一并写回。
+- 仓库用到的第三方内容集中记在一个文件里（`THIRD_PARTY_NOTICES.json`）：“开源许可”弹窗的列表和两份第三方声明顶部的一览表由它生成，CI 核对它们一致。
 - 装好后的样子：图标是百分比，显示平均电量，每 5 秒读一次，提醒线 20%，允许通知，随 Windows 登录自启（第一次运行时开启），启动时只在托盘里，其余跟随系统。
 
 <!-- en -->
@@ -63,7 +66,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### New Features
 
 - With the settings page's search open, the page behind it is blurred and dimmed, so the search no longer runs into it.
-- Badges at the top of the README: the stars, the newest version, the state of CI, the version of the OTA package (“None” until there is one), and the systems supported. Each of the four READMEs says them in its own language.
+- Badges at the top of the README: the stars, the newest version, the state of CI, and the systems supported. Each of the four READMEs says them in its own language.
 - “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
 - The interface is in Japanese and Korean too, following the system or as chosen; the Japanese and Korean READMEs have screenshots in their own languages.
 - A “Time format” setting: as the system counts the hours, 12-hour or 24-hour.
@@ -80,6 +83,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
+- The “Open-source licences” dialog is larger and its list scrolls; a line has a name and a licence, and a maker only where the licence asks for one.
 - The lines between the rows of the settings page are straight, with no rounded ends.
 - The titles of the settings page's parts are larger, apart from the rows under them, and there is room under the page's title, so that what scrolls no longer lies against it.
 - “Reset to defaults” asks first; the Cancel of every confirming dialog is an outlined button, apart from the confirm beside it.
@@ -106,8 +110,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The “Show audio devices only” setting is gone: EarBuddy lists audio devices alone.
 - The contributing guide says that the interface's words come in four languages, and how the diagnostics dialog goes.
 - The design sketch is no longer kept: the `design/` folder is gone.
+- `main` takes pull requests only: what is made elsewhere gathers on `dev`, is gone over, and is merged from there; `dev` is the default branch. The badge of the OTA version is gone from the top of the README, for it had a workflow commit to `main` straight.
 - The “Panel transparency” slider is gone: the panes keep the transparency they were designed with.
 - The defaults take effect once, on the first run, and are written to the storage then; an update or a hot update does not trigger them again. When settings are added or removed, what was saved is read as the settings are now and written back.
+- The third-party content the repository carries is listed in one file (`THIRD_PARTY_NOTICES.json`): it makes the list of the “Open-source licences” dialog and the overview table at the top of both notices, and CI checks that they agree.
 - As installed: the icon shows the percent of the average charge, read every 5 s, the warning line at 20%, notifications allowed, starting at sign-in (turned on at the first run), in the tray alone at its start, and the rest as the system has it.
 
 ## [1.2.0] - 2026-12-07

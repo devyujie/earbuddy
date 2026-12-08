@@ -4,6 +4,18 @@ English · [中文](THIRD_PARTY_NOTICES.md)
 
 EarBuddy's own code is released under the MIT license; the full text is in [LICENSE](LICENSE). The repository also carries the third-party content below. Each keeps its own license and copyright and is not covered by EarBuddy's MIT license.
 
+<!-- overview:start -->
+## Overview
+
+| Name | By | Licence | In the app |
+| --- | --- | --- | --- |
+| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | yes |
+| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | yes |
+| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | yes |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | no |
+| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc., Vercel's own terms | no |
+<!-- overview:end -->
+
 ## The ten skills under `.agents/skills/`
 
 - Source: [emilkowalski/skills](https://github.com/emilkowalski/skills), installed with `npx skills add emilkowalski/skills`; the commit hash is recorded in [skills-lock.json](skills-lock.json).

@@ -177,14 +177,3 @@ jobs:
           $files = (Get-ChildItem dist -File).FullName
           gh release create $env:tag @files --title "EarBuddy ${{ env.version }} (build ${{ env.build }})" --notes-file .nsh/out/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw "The release could not be made ($LASTEXITCODE)" }
-
-      # The README's badge of the package (an endpoint badge of shields.io) is four small files in the repository, one
-      # for each language of the READMEs: they are written and put on main here. The package is out whatever becomes of this.
-      - name: The README's badge
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          ./scripts/ota-badge.ps1 -Version "$env:version" -Build "$env:build"
-          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be written ($LASTEXITCODE)" }
-          ./scripts/badge-commit.ps1 -Message "chore(badges): 热更新包 v${{ env.version }}（构建 ${{ env.build }}）"
-          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be put on main ($LASTEXITCODE)" }

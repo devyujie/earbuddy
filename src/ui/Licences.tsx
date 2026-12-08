@@ -1,6 +1,6 @@
-import { Text, View, openUrl, token, type JSX } from "nsh";
+import { Scroll, Text, View, openUrl, token } from "nsh";
 import { Button as Pressable } from "nsh/base";
-import { LICENCES, NOUN_PROJECT, type Licence, type LicenceLine } from "../lib/credits";
+import { LICENCES, type LicenceLine } from "../lib/credits";
 import { s } from "../lib/i18n";
 import { licencesShown } from "../state/app";
 import { Card, ROLE } from "./kit";
@@ -10,10 +10,7 @@ const open = (url: string): void => {
   openUrl(url).catch((error: unknown) => console.warn("link:", error));
 };
 
-/**
- * A few words of the dialog, underlined as a link is where they open a page
- * (`strong` for a work's title).
- */
+/** Some words of the dialog, underlined as a link is where they open a page (`strong` for a name). */
 function Line(props: { line: LicenceLine; strong?: boolean }) {
   const cls = () => (props.strong ? "text-[13px] font-medium leading-[18px]" : ROLE.meta);
   const ink = () => ({ color: token("foreground") });
@@ -35,33 +32,42 @@ function Line(props: { line: LicenceLine; strong?: boolean }) {
   );
 }
 
-/** Under a work's title: its maker and Noun Project, or what the work is in the app. */
-function note(item: Licence): JSX.Element[] {
-  const { by, of } = item;
-  if (by === undefined) return [<Text class={ROLE.meta}>{of === undefined ? "" : s(of)}</Text>];
-  return [<Line line={by} />, <Text class={ROLE.meta}> · </Text>, <Line line={{ text: "Noun Project", url: NOUN_PROJECT }} />];
-}
+/** How tall one line of the list is, and how many lines show at the most: the rest are scrolled to. */
+const LINE_HEIGHT = 44;
+const LINES_SHOWN = 8;
 
 /**
- * The licences of what the app carries, over the page, from the settings
- * page's last link: the app's one kind of dialog (`Card`, a card on a
- * dimmed window). Escape, a press beside the card or its close button put
- * it away (`nsh/base`'s dialog under `Card`).
+ * The licences of what the app ships, over the page, from the settings page's
+ * last link: the app's one kind of dialog (`Card`, a card on a blurred
+ * window), wider than most, for a list runs across. One line for a work: its
+ * name, who made it where the licence asks that they be named (Noun
+ * Project's icons), and its licence, at the end of the line. Nothing more is
+ * said of any: the repository's notices have each in full. The list is
+ * `src/lib/credits.ts`, made from the repository's one list of third-party
+ * content (`scripts/notices.cjs`). Escape, a press beside the card or its
+ * close button put it away (`nsh/base`'s dialog under `Card`).
  */
 export function LicenceDialog() {
   return (
-    <Card id="licences" shown={licencesShown} hide={() => licencesShown.set(false)} title={() => s("licences")} label={s("licences")}>
-      <View class="flex-col">
+    <Card id="licences" shown={licencesShown} hide={() => licencesShown.set(false)} title={() => s("licences")} label={s("licences")} width={660}>
+      <Scroll class="w-full" style={{ height: Math.min(LICENCES.length, LINES_SHOWN) * LINE_HEIGHT }} contentClass="flex-col">
         {LICENCES.map((item, at) => (
-          <View class={`flex-row items-center justify-between gap-4 py-3 ${at > 0 ? "border-t border-border" : ""}`}>
-            <View class="min-w-0 flex-col gap-0.5">
-              <Line line={item.title} strong />
-              <View class="flex-row items-center">{note(item)}</View>
+          <View class={`flex-row items-center justify-between gap-6 ${at > 0 ? "border-t border-border" : ""}`} style={{ height: LINE_HEIGHT }}>
+            <View class="min-w-0 flex-row items-center gap-1.5">
+              <Line line={item.name} strong />
+              <If when={item.by !== undefined}>
+                <Text class={ROLE.meta}>·</Text>
+                <Line line={item.by ?? item.name} />
+              </If>
+              <If when={item.publisher !== undefined}>
+                <Text class={ROLE.meta}>·</Text>
+                <Line line={item.publisher ?? item.name} />
+              </If>
             </View>
             <Line line={item.licence} />
           </View>
         ))}
-      </View>
+      </Scroll>
     </Card>
   );
 }

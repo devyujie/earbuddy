@@ -7,7 +7,6 @@
     <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="스타" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%EC%8A%A4%ED%83%80"></a>
     <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="최신 버전" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="OTA 업데이트" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.ko.json&amp;style=flat-square"></a>
     <img alt="지원 OS: Windows 10 / 11" src="https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
   </p>
   <!-- /badges -->

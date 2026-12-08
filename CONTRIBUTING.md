@@ -11,11 +11,24 @@
 
 ## 怎么参与
 
-1. Fork 这个仓库，从最新的 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。
-2. 改代码，照下面的约定；文档和截图跟着一起改。
-3. 在自己机器上确认 `nsh check`、`nsh test` 通过。发出 pull request 后，CI 会再跑一遍类型检查、测试和构建。
-4. 发 pull request，写清改了什么、怎么验证的。
-5. 代码由维护者审阅、合并；发版也由维护者负责，贡献者不用管发版。
+仓库有两个长期的分支：`main` 是发布线，已发布的版本都来自它，只接受 pull request，不能直接推送；`dev` 是集成分支，开发的 pull request 都提到这里。
+
+1. Fork 这个仓库，把 `main` 更新到最新：最新的代码在 `main`。
+2. 从 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。
+3. 改代码，照下面的约定；文档和截图跟着一起改。
+4. 在自己机器上确认 `nsh check`、`nsh test` 通过。
+5. 发 pull request，**提到 `dev`**，写清改了什么、怎么验证的。CI 会再跑一遍：第三方声明和它的来源一致、类型检查、测试、构建。
+6. 维护者审阅后合进 `dev`。`dev` 上的改动攒到一起，复核过了再由维护者合进 `main`、发版；发版不用贡献者操心。
+
+从自己的 fork 开一个基于最新 `main` 的分支：
+
+```sh
+git clone https://github.com/<你的账号>/earbuddy.git
+cd earbuddy
+git remote add upstream https://github.com/devyujie/earbuddy.git
+git fetch upstream
+git checkout -b feat/<名字> upstream/main
+```
 
 提交信息用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`类型(范围): 标题`，标题用中文，写改了什么。类型从 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`chore`、`build`、`ci` 里选。
 
@@ -41,7 +54,8 @@ nsh build      # 把界面打包成字节码
 
 - `README.md`、`README.en.md`、`README.ja.md`、`README.ko.md`：四份结构一致，一起改。
 - `CHANGELOG.md`：一份文件，每个版本先中文、后英文；还没发布的改动记在 `Unreleased`。
-- `CONTRIBUTING.md`、`THIRD_PARTY_NOTICES.md` 和各自的 `.en.md`：流程或第三方内容变了就改。
+- `CONTRIBUTING.md`：贡献流程变了就改。
+- `THIRD_PARTY_NOTICES.json`：仓库用到的第三方内容都在这一份里。新用到别的图标、字体、代码或工具时加一条，运行 `node scripts/notices.cjs`：应用里“开源许可”弹窗的列表（`src/lib/credits.ts`）和两份 `THIRD_PARTY_NOTICES` 顶部的一览表都由它生成。许可要求署名文字的，再在两份声明的正文里各写一段。CI 核对这些生成物和来源一致。
 - `assets/promo/` 里 README 用的图片：界面变了就重拍。
 - `docs/dev/` 里的开发笔记：做法变了就改。
 
@@ -59,9 +73,9 @@ nsh build      # 把界面打包成字节码
 - 界面上哪里慢，用 `nsh test <文件> --trace` 看每次提交的操作数和耗时。
 - 应用级测试里要换读数、拨时间，照[开发笔记](docs/dev/nsh-gotchas.md#无头测试)的做法：`"Bluetooth.refresh"` 的替身加侧栏的刷新按钮，`clock` 的手动时钟。
 - 设置页加一项时，在 `src/ui/settingsIndex.ts` 登记它的名字和关键字，并给那一行 `Row` 传 `setting`，顶部的搜索才找得到它。
-- 电量只读耳机上报的：界面直接遍历 `device.batteries`；“单耳”取各只里最低的，“平均”取平均（`levelOf`、`sourcesOf`，在 `src/state/monitor.ts`）。
+- 电量只读耳机上报的：界面直接遍历 `device.batteries`；“最低”取各只里最低的，“平均”取平均（`levelOf`、`sourcesOf`，在 `src/state/monitor.ts`）。
 - 更新和 OTA 的流程在 `src/state/updater.ts`，走一个可替换的 `runtime` 端口，单元测试换掉它。
-- 新增第三方内容时，同步 `src/lib/credits.ts`（应用里“开源许可”弹窗的内容）和两份 `THIRD_PARTY_NOTICES`。
+- 第三方内容只在 `THIRD_PARTY_NOTICES.json` 登记；`src/lib/credits.ts` 是由它生成的，不手改。
 - 应用图标由 `scripts/make-icon.cjs` 和 `scripts/render-icon.ps1` 生成：换图标就改脚本，再依序运行。
 
 ## 写 nsh 时
