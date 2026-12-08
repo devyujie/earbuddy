@@ -152,7 +152,7 @@ const snapshot: Accessor<Snapshot> = latest;
 // takes nothing to filter.
 const devices: Accessor<Device[]> = () => {
   const list = snapshot().devices;
-  return settings().audioOnly ? list.filter((device) => device.isAudio) : list;
+  return list.filter((device) => device.isAudio);
 };
 
 /** The app's monitor, started by the app root. */

@@ -1,7 +1,8 @@
 import { signal, Text, type Accessor, View } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import type { Device } from "earbuddy-native";
-import { s, t } from "../lib/i18n";
+import { listJoin, noneOf } from "../state/diagnostics";
+import { s } from "../lib/i18n";
 import { page } from "../state/app";
 import { chargeKeptIn, connectionTold, serviceName } from "../state/diagnostics";
 import { batteryText, linkOf, monitor } from "../state/monitor";
@@ -83,7 +84,7 @@ function Details(props: { device: Accessor<Device | null> }) {
   const link = () => linkOf(at(), config().lowThreshold);
   const services = () => {
     const one = at();
-    return one === null || one.services.length === 0 ? t("无", "none") : one.services.map(serviceName).join(t("、", ", "));
+    return one === null || one.services.length === 0 ? noneOf() : one.services.map(serviceName).join(listJoin());
   };
   const reading = (): string => {
     const one = at();

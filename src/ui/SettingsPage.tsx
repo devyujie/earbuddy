@@ -1,18 +1,23 @@
-import { Image, appInfo, colorScheme, openUrl, Text, token, View } from "nsh";
-import { Button as Pressable } from "nsh/base";
+import { Image, appInfo, colorScheme, openUrl, signal, Text, token, View } from "nsh";
+import { Button as Pressable, Collapsible } from "nsh/base";
 import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown, page } from "../state/app";
-import type { Appearance, CloseAction, HeatmapTheme, Language, LevelSource } from "../state/settings";
+import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource, TrayInk } from "../state/settings";
 import { FROST_FULL, FROST_LEAST, INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
+import { proxyLine, routeLine } from "../state/diagnostics";
+import { looked, updateState } from "../state/updater";
+import { motion } from "../state/appearance";
+import { Facts } from "./kit";
 import { DiagnoseButton } from "./actions";
 import { GLASS } from "./material";
 import { THEMES, palette } from "./heatmap";
 import { Button, DropDown, Icon, Page, Range, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
+import { rowOf } from "./settingsIndex";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
 import { UpdateButton, updateLine } from "./Update";
 
@@ -36,12 +41,19 @@ const styles = (): readonly Segment<TrayMode>[] => [
   { value: "signal", label: s("signal"), tray: "signal" },
 ];
 
+/** What color the tray's icon is drawn in, as the choices name it. */
+const inks = (): readonly Segment<TrayInk>[] => [
+  { value: "taskbar", label: s("inkTaskbar") },
+  { value: "dark", label: s("inkDark") },
+  { value: "light", label: s("inkLight") },
+];
+
 /** How the two ways of reading a charge are named. */
 const SOURCE_NAME = (): Record<LevelSource, string> => ({ each: s("eachEar"), average: s("average") });
 
 /** How a pace reads: seconds under a minute, minutes from one. */
 function pace(seconds: number): string {
-  return seconds < 60 ? t(`${seconds} 秒`, `${seconds} s`) : t(`${seconds / 60} 分钟`, `${seconds / 60} min`);
+  return seconds < 60 ? t(`${seconds} 秒`, `${seconds} s`, `${seconds} 秒`, `${seconds}초`) : t(`${seconds / 60} 分钟`, `${seconds / 60} min`, `${seconds / 60} 分`, `${seconds / 60}분`);
 }
 
 /** The settings, each as it is now and as the person changes it. */
@@ -59,6 +71,9 @@ export function SettingsPage() {
         <Row title={s("style")} setting="style">
           <Segmented<TrayMode> label={s("trayIcon")} options={styles()} value={() => config().trayMode} onChange={(trayMode) => void update({ trayMode })} />
         </Row>
+        <Row title={s("trayInk")} setting="trayInk" hint={s("trayInkHint")}>
+          <Segmented<TrayInk> label={s("trayInk")} options={inks()} value={() => config().trayInk} onChange={(trayInk) => void update({ trayInk })} />
+        </Row>
         <Row title={s("whichBattery")} setting="charge">
           <Segmented<LevelSource> label={s("whichBattery")} options={sources()} value={source} onChange={(next) => void update({ source: next })} />
         </Row>
@@ -70,9 +85,6 @@ export function SettingsPage() {
       <Section title={s("readSection")}>
         <Row title={s("readEvery")} setting="every" hint={s("refreshIntervalHint")}>
           <Segmented<number> label={s("readEvery")} options={paces()} value={() => config().intervalSeconds} onChange={(intervalSeconds) => void update({ intervalSeconds })} />
-        </Row>
-        <Row title={s("audioOnlyShort")} setting="audio" hint={config().audioOnly ? s("audioOnlyHint") : s("audioOnlyHintAll")}>
-          <Switch on={() => config().audioOnly} onChange={(audioOnly) => void update({ audioOnly })} label={s("audioOnly")} />
         </Row>
       </Section>
 
@@ -91,6 +103,9 @@ export function SettingsPage() {
       <Section title={s("lookSection")}>
         <Row title={s("language")} setting="language">
           <Segmented<string> label={s("language")} options={languages()} value={() => config().language} onChange={(language) => void update({ language: language as Language })} />
+        </Row>
+        <Row title={s("timeFormat")} setting="timeFormat" hint={s("timeFormatHint")}>
+          <Segmented<string> label={s("timeFormat")} options={countings()} value={() => config().hours} onChange={(hours) => void update({ hours: hours as Hours })} />
         </Row>
         <Row title={s("appearance")} setting="appearance">
           <Segmented<string> label={s("appearance")} options={appearances()} value={() => config().appearance} onChange={(appearance) => void update({ appearance: appearance as Appearance })} />
@@ -149,8 +164,13 @@ export function SettingsPage() {
           <Row title={s("updateVersion", { version: appInfo().version ?? "" })} setting="updateNow" hint={updateLine()}>
             <UpdateButton />
           </Row>
+          <Row title={s("network")} setting="updateRoute" hint={network(routeLine)}>
+            <Text class={ROLE.meta}>{network(proxyLine)}</Text>
+          </Row>
         </Section>
       </If>
+
+      <Permissions />
 
       <Section title={s("diagnosticsSection")}>
         <Row title={s("address")} setting="diagnose">
@@ -167,11 +187,29 @@ export function SettingsPage() {
 
 /** The options of the segmented controls that take a number or a word. */
 const paces = (): readonly Segment<number>[] => INTERVALS.map((seconds) => ({ value: seconds, label: pace(seconds) }));
+/**
+ * A line of the network, read again as a look for an update goes on and as
+ * it is over: which way a request reached the web is the Rust side's word,
+ * which no signal tells of.
+ */
+function network<T>(read: () => T): T {
+  void updateState();
+  void looked();
+  return read();
+}
 const lines = (): readonly Segment<number>[] => THRESHOLDS.map((percent) => ({ value: percent, label: percent === 0 ? s("off") : `${percent}%` }));
 const languages = (): readonly Segment<string>[] => [
   { value: "system", label: s("followSystem") },
   { value: "zh", label: s("chinese") },
   { value: "en", label: s("english") },
+  { value: "ja", label: s("japanese") },
+  { value: "ko", label: s("korean") },
+];
+/** How the hours may be counted in a time. */
+const countings = (): readonly Segment<string>[] => [
+  { value: "system", label: s("hoursSystem") },
+  { value: "12", label: s("hours12") },
+  { value: "24", label: s("hours24") },
 ];
 const appearances = (): readonly Segment<string>[] => [
   { value: "system", label: s("followSystem") },
@@ -212,6 +250,61 @@ function ThemeChoice() {
   );
 }
 
+/** Whether the permissions are listed open. */
+const permissionsOpen = signal(false);
+
+/**
+ * What the app asks of the system, and how each stands: listed, and nothing
+ * to switch here, for each is Windows' to give. It folds: the page is long
+ * already, and this is read once in a while (`nsh/base`'s collapsible).
+ */
+function Permissions() {
+  const notify = (): string => {
+    const permission = notifyPermission();
+    if (permission === "granted") return s("notifyAllowed");
+    if (permission === "denied") return s("notifyDenied");
+    if (permission === "unavailable") return s("stateUnavailable");
+    return s("stateNotAsked");
+  };
+  const startup = (): string => {
+    const known = launchAtLogin();
+    return known === null ? s("openUnavailableHint") : known ? s("stateOn") : s("stateOff");
+  };
+  return (
+    <Collapsible
+      open={permissionsOpen()}
+      reveal={motion()}
+      style={{ marginTop: 32 }}
+      accessibilityLabel={s("permissionsSection")}
+      content={
+        <View class="mt-3 flex-col gap-3" testID="permissions">
+          <Text class={ROLE.meta}>{s("permissionsIntro")}</Text>
+          {/* A wider lane than the dialogs': these labels say what is asked of the system, and would fold in two or three lines otherwise. */}
+          <Facts
+            lane={240}
+            rows={[
+              [s("permBluetooth"), () => s("permNoAsk")],
+              [s("permNotify"), notify],
+              [s("permNetwork"), () => (settings().checkUpdates ? s("stateOn") : s("stateOff"))],
+              [s("permStartup"), startup],
+            ]}
+          />
+        </View>
+      }
+    >
+      <Pressable onPress={() => permissionsOpen.update((open) => !open)} role="button" expanded={permissionsOpen()} accessibilityLabel={s("permissionsSection")} class="active:opacity-70" style={{ cursor: "pointer" }}>
+        <View ref={rowOf("permissions")} class="flex-row items-center gap-2">
+          <Text class={ROLE.heading}>{s("permissionsSection")}</Text>
+          {/* Turned down closed and up open, as it turns where things move. */}
+          <View style={{ rotate: permissionsOpen() ? "180deg" : "0deg", transitionProperty: "rotate", transitionDuration: motion() ? 180 : 0 }}>
+            <Icon name="chevron" color={token("muted-foreground")} />
+          </View>
+        </View>
+      </Pressable>
+    </Collapsible>
+  );
+}
+
 /** The device the tray follows: automatic, or one of the devices, as the drop-down lists them. */
 function devices() {
   const list = monitor.devices().map((device) => ({ value: device.id, title: device.name }));
@@ -230,7 +323,7 @@ async function setNotify(on: boolean): Promise<void> {
 function notifyHint(): string {
   const permission = notifyPermission();
   if (permission === "denied") return s("noPermission");
-  if (permission === "unavailable") return t("这个环境里不能发送通知。", "Notifications cannot be sent here.");
+  if (permission === "unavailable") return t("这个环境里不能发送通知。", "Notifications cannot be sent here.", "この環境では通知を送れません。", "이 환경에서는 알림을 보낼 수 없습니다.");
   return s("notifyOnceHint");
 }
 
@@ -254,8 +347,10 @@ function TrayPreview() {
     if (line > 0 && line !== 30 && line !== 80) cols.push({ label: s("previewTurnsRed", { n: line }), level: line, state: "level" });
     return [...cols, { label: s("previewNoReading"), level: null, state: "unknown" }, { label: s("disconnected"), level: null, state: "away" }];
   };
+  // Each taskbar as the tray draws on it: in the color the setting has, where it has one, on both alike; else as each calls for.
+  const dark = (light: boolean): boolean => (config().trayInk === "taskbar" ? light : monitor.taskbarLight());
   const icon = (sample: Sample, light: boolean): string =>
-    traySvg({ mode: config().trayMode, level: sample.level, state: sample.state, color: trayColor({ state: sample.state, level: sample.level, device: null, tooltip: "" }, config(), light) });
+    traySvg({ mode: config().trayMode, level: sample.level, state: sample.state, color: trayColor({ state: sample.state, level: sample.level, device: null, tooltip: "" }, config(), dark(light)) });
   const column = "w-[104px] shrink-0";
   return (
     <View class="flex-col gap-2">

@@ -96,6 +96,11 @@ pub struct Device {
     /// connected, as Windows notes it, or else when it last said its charge;
     /// `null` when neither was ever noted.
     pub last_connected: Option<f64>,
+    /// When the connection it is in now began (Unix seconds): the arrival of
+    /// its first sound endpoint, which a Classic audio device has only while
+    /// it is connected and gets again at each one. `null` where that says
+    /// nothing: not connected, or no sound endpoint of its own.
+    pub connected_since: Option<f64>,
     /// Its class of device (Classic only), which says whether it is audio.
     pub class_of_device: Option<u32>,
     /// The device node Windows read it from.

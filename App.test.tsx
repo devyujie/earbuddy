@@ -372,3 +372,64 @@ test("without an earbud connected the record still changes day at midnight", asy
   expect(app.texts()).not.toContain(word("今天 1 小时", "Today 1 h"));
 });
 
+/** The sidebar's page, named as the interface names it at the moment (of the names given, the one it shows; else the last): the language may have changed since. */
+const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): string => {
+  const texts = app.texts();
+  const at = names.slice(0, -1).findIndex((name) => texts.includes(name));
+  return at < 0 ? names[names.length - 1] : names[at];
+};
+
+test("copying the diagnostics asks first, says what goes into it, and copies once agreed; the permissions are listed, folded until asked", async () => {
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  await app.press(word("设置", "Settings"));
+  await app.scroll(word("信号塔", "Signal"), 4000);
+  await app.waitUntil(() => app.shows("id:diagnose"), { timeout: 5000 });
+  // The permissions are a heading alone until they are asked for, and nothing of them can be switched here.
+  await app.press(word("权限", "Permissions"));
+  await until(() => app.texts().some((text) => text === word("读取已配对的蓝牙设备", "Reading the paired Bluetooth devices")));
+  expect(app.texts().some((text) => text === word("无需授权", "No permission needed"))).toBe(true);
+
+  expect(app.clipboard()).toBeNull();
+  await app.press("id:diagnose");
+  expect(app.texts()).toContain(word("复制诊断信息？", "Copy diagnostics?"));
+  expect(app.clipboard()).toBeNull();
+  // Cancelled, nothing is copied.
+  await app.press("id:diagnose-cancel");
+  await until(() => !app.texts().includes(word("复制诊断信息？", "Copy diagnostics?")));
+  expect(app.clipboard()).toBeNull();
+  await app.press("id:diagnose");
+  await app.press("id:diagnose-confirm");
+  await until(() => app.clipboard() !== null);
+  const report = app.clipboard() ?? "";
+  expect(report).toContain("EarBuddy ");
+  expect(report).toContain("settings: ");
+  expect(report).toContain("bluetooth adapter: ");
+  // Each device stands as "device 1", and where its address was, one made up for the report: no other address is in it.
+  expect(report).toContain("== device 1 · ");
+  expect(report).not.toMatch(/\b(?!AA:00:00:00:00:)[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/);
+});
+
+test("the interface reads in Japanese and Korean too, and the hours follow the setting", async () => {
+  // Yesterday at 21:14 by UTC, which is the clock the headless runner reports; ten at night now.
+  const yesterday = Date.UTC(2026, 11, 6, 21, 14) / 1000;
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", lastConnected: yesterday })], bluetoothAvailable: true, scannedAt: yesterday };
+  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: Date.UTC(2026, 11, 7, 22) }, storage: saved({ checkUpdates: false }), modules: devices });
+  await until(() => app.texts().some((text) => text.includes("21:14") || text.includes("9:14")));
+  await app.press(page(app, ["设置", "Settings", "設定"]));
+  await app.press("日本語");
+  await until(() => app.texts().includes("ホーム"));
+  expect(app.texts().some((text) => text === "時刻の形式")).toBe(true);
+  await app.press("한국어");
+  await until(() => app.texts().includes("홈"));
+  expect(app.texts().some((text) => text === "시간 형식")).toBe(true);
+  // The system counts by twelves (the runner's locale), and the setting can fix twenties.
+  await app.press(page(app, ["首页", "Home", "홈"]));
+  await until(() => app.texts().some((text) => text.includes("오후 9:14")));
+  await app.press("설정");
+  await app.press("24시간제");
+  await app.press("홈");
+  await until(() => app.texts().some((text) => text.includes("어제 21:14")));
+  expect(app.texts().some((text) => text.includes("오후 9:14"))).toBe(false);
+});
+

@@ -159,6 +159,8 @@ export const busy = (): boolean => updateState().phase === "checking" || updateS
  */
 export const unreached = (error: unknown): boolean => /timeout|connect|unreachable|dns|no route|network|os error 100(4[0-9]|5[0-9]|6[0-9])/i.test(String(error));
 
+export const looked = signal(0);
+
 /**
  * Looks for a newer version and, where there is one that can be installed
  * from here, downloads it and has it wait for the end of this run. Says
@@ -168,8 +170,20 @@ export const unreached = (error: unknown): boolean => /timeout|connect|unreachab
  * it looks, and it says when the app is the newest version or the source
  * does not answer. A look nobody asked for says nothing until there is an
  * update, and leaves what was said before when it gets no answer.
+ *
+ * `looked` counts as each look is over, asked for or not: which way its
+ * requests reached the web is the Rust side's word, which no signal tells
+ * of, so what shows it is read again as it counts.
  */
 export async function checkForUpdates(asked: boolean): Promise<Answer> {
+  try {
+    return await look(asked);
+  } finally {
+    looked.update((count) => count + 1);
+  }
+}
+
+async function look(asked: boolean): Promise<Answer> {
   if (!UPDATES || busy()) return "answered";
   // The update that waits for the end of this run already, if one does: found again, it needs nothing more.
   const waiting = updateState().phase === "ready" ? updateState().version : null;

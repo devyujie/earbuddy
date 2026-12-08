@@ -117,18 +117,37 @@ function Caption(props: { control: WindowControl; label: string; glyph: IconName
   );
 }
 
-/** The sidebar: the three pages as a tab list, with a lens under the one shown that the runtime moves to the next, and at its foot what the tray follows now, under a word of the update when there is one. */
+/** How long the lens takes to come under another page, in milliseconds: the same however far it goes, so that it arrives with the page, which comes in as it moves. */
+const LENS_MS = 110;
+
+/**
+ * The sidebar: the three pages as a tab list, with a lens under the one
+ * shown, and at its foot what the tray follows now, under a word of the
+ * update when there is one.
+ *
+ * The lens is the app's own view, moved by a transition of a fixed length:
+ * the list's own indicator takes as long as it is far to go, and from the
+ * first page to the last it lagged behind the page, which changes at once.
+ */
 function Sidebar() {
-  const lens = (): ViewStyle =>
-    GLASS
-      ? { borderRadius: ROW_RADIUS, backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` }
-      : { borderRadius: ROW_RADIUS, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("input")}` };
+  const lens = (): ViewStyle => ({
+    borderRadius: ROW_RADIUS,
+    ...(GLASS
+      ? { backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` }
+      : { backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("input")}` }),
+    translate: `0px ${Math.max(0, NAV.findIndex(([name]) => name === page())) * (ROW + ROW_GAP)}px`,
+    transitionProperty: "translate",
+    transitionDuration: motion() ? LENS_MS : 0,
+    transitionTimingFunction: CURVES.slide,
+  });
   return (
     <View
       class={`flex w-[208px] shrink-0 flex-col ${GLASS ? "rounded-lg p-2 pt-4" : "border-r border-border pb-3 pl-2 pr-2 pt-3"}`}
       style={GLASS ? { backgroundColor: frost("sidebar-glass"), boxShadow: paneEdge("edge", "rim") } : undefined}
     >
-      <Tabs orientation="vertical" accessibilityLabel={s("nav")} class="relative flex-col" style={{ gap: 2 }} indicatorClass="absolute left-0 right-0" indicatorStyle={lens()}>
+      <Tabs orientation="vertical" accessibilityLabel={s("nav")} class="relative flex-col" style={{ gap: ROW_GAP }}>
+        {/* Under the tabs, which are laid out after it: the lens, taking the height of a row where the page shown's row stands. */}
+        <View class="pointer-events-none absolute left-0 right-0" style={{ height: ROW, ...lens() }} testID="nav-lens" />
         {NAV.map(([name, label, glyph]) => (
           <Item page={name} label={s(label)} glyph={glyph} />
         ))}
@@ -139,6 +158,10 @@ function Sidebar() {
     </View>
   );
 }
+
+/** A row of the sidebar's list, and the room between two. */
+const ROW = 36;
+const ROW_GAP = 2;
 
 /** One page of the navigation: its name in medium while it is the page shown. */
 function Item(props: { page: Page; label: string; glyph: IconName }) {

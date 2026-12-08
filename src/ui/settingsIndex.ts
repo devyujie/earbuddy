@@ -50,13 +50,14 @@ export function settings(): CommandItem[] {
   return [
     entry("preview", s("trayPreviewTitle"), tray),
     entry("style", s("style"), tray, [s("percent"), s("bar"), s("signal")]),
+    entry("trayInk", s("trayInk"), tray, [s("inkTaskbar"), s("inkDark"), s("inkLight")]),
     entry("charge", s("whichBattery"), tray, [s("eachEar"), s("average")]),
     entry("device", s("followDevice"), tray, [s("automaticDevice")]),
     entry("every", s("readEvery"), read, [s("refreshInterval")]),
-    entry("audio", s("audioOnlyShort"), read, [s("audioOnly")]),
     entry("line", s("warningLine"), warning, [s("battery")]),
     entry("notify", s("windowsNotify"), warning),
-    entry("language", s("language"), look, [s("chinese"), s("english"), s("followSystem")]),
+    entry("language", s("language"), look, [s("chinese"), s("english"), s("japanese"), s("korean"), s("followSystem")]),
+    entry("timeFormat", s("timeFormat"), look, [s("hours12"), s("hours24"), s("hoursSystem")]),
     entry("appearance", s("appearance"), look, [s("light"), s("dark"), s("followSystem")]),
     entry("heatColor", s("heatmapColor"), heat, [s("themeDefault"), s("themeBlue"), s("themeOrange"), s("themePurple"), s("themeRed")]),
     entry("heatWeeks", s("heatmapWeeks"), heat),
@@ -68,7 +69,8 @@ export function settings(): CommandItem[] {
     entry("login", s("openAtLogin"), startup),
     entry("start", s("showAtStart"), startup),
     entry("reset", s("resetTitle"), startup),
-    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")])] : []),
+    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")]), entry("updateRoute", s("network"), updates, [s("updateSection"), s("wayProxy"), s("wayDirect")])] : []),
+    entry("permissions", s("permissionsSection"), s("permissionsSection"), [s("permNotify"), s("permStartup")]),
     entry("diagnose", s("diagnosticsSection"), diagnostics, [s("address"), s("diagnose")]),
   ];
 }

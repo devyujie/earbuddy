@@ -1,14 +1,15 @@
 import { locale, localeSettings } from "nsh";
-import { MONTHS, strings, zh } from "./i18n";
+import { MONTHS, strings, tongue, type Tongue } from "./i18n";
+import { settings } from "../state/settings";
 
 /**
- * A moment in words, as Windows writes one: today or yesterday and the
- * time, then the date, by the clock of the system. Which clock is nsh's
+ * A moment in words, as a calendar app writes one: today or yesterday and
+ * the time, then the date, by the clock of the system. Which clock is nsh's
  * word for it (`localeSettings`), read each time a moment is written: the
- * system's time zone and its 12- or 24-hour count, so that what the app
- * shows follows a change of either, and is the time the person sees on
- * their own clock, wherever they are and in whichever zone the moment was
- * read. The words are in the language the app is shown in.
+ * system's time zone, and its 12- or 24-hour count where the setting leaves
+ * that to the system, so that what the app shows is the time the person
+ * sees on their own clock, wherever they are and in whichever zone the
+ * moment was read. The words are in the language the app is shown in.
  *
  * The zone matters twice over. Windows notes a device's last connection by
  * the clock of this computer, and the Rust module reads it as the moment it
@@ -21,16 +22,15 @@ import { MONTHS, strings, zh } from "./i18n";
  * language, and writes no "上午" or "下午".
  */
 
-/** How the system counts the hours, as `Intl` names its hour cycles. */
-type Hours = "h11" | "h12" | "h23" | "h24";
+/** How the hours are counted, as `Intl` names its hour cycles. */
+type Count = "h11" | "h12" | "h23" | "h24";
 
 /** By what moments are written: the language, the zone and the count of the hours. */
 export interface Clock {
-  /** What the words are in: Chinese where it starts with "zh", English otherwise. */
-  locale: string;
+  tongue: Tongue;
   /** The zone, as `Intl` takes one. */
   zone: string;
-  hours: Hours;
+  hours: Count;
 }
 
 /** A moment's fields, as read in a zone: its date, and its hour as the clock counts them (0 to 23, 1 to 12, or 1 to 24). */
@@ -47,11 +47,15 @@ interface Read {
 /** A day, in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The clock of the system with the app's language: Chinese as the app shows it, else the system's own English where it is English. */
+/** The clock of the system with the app's language, and the count of the hours as the setting has it: the system's, or fixed. */
 export function clock(): Clock {
-  const settings = localeSettings();
-  const system = locale();
-  return { locale: zh() ? "zh-CN" : system.startsWith("en") ? system : "en", zone: settings.timeZone, hours: settings.hourCycle };
+  const system = localeSettings();
+  const fixed = settings().hours;
+  return {
+    tongue: tongue(),
+    zone: system.timeZone,
+    hours: fixed === "12" ? "h12" : fixed === "24" ? "h23" : system.hourCycle,
+  };
 }
 
 /** The readers, one per clock: making one is the costly part of a format. */
@@ -59,15 +63,15 @@ const readers = new Map<string, (at: number) => Read>();
 
 /** What a moment is in `by`'s zone. Where nsh's `Intl` does not know the zone (it should not happen: it knows the device's), the clock the engine itself keeps is read, which is the system's as the app started. */
 function reader(by: Clock): (at: number) => Read {
-  const key = [by.locale, by.zone, by.hours].join("|");
+  const key = [by.tongue, by.zone, by.hours].join("|");
   let found = readers.get(key);
   if (found === undefined) {
     const shape: Intl.DateTimeFormatOptions = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: by.hours };
     let format: Intl.DateTimeFormat;
     try {
-      format = new Intl.DateTimeFormat(by.locale, { ...shape, timeZone: by.zone });
+      format = new Intl.DateTimeFormat(TAGS[by.tongue], { ...shape, timeZone: by.zone });
     } catch {
-      format = new Intl.DateTimeFormat(by.locale, shape);
+      format = new Intl.DateTimeFormat(TAGS[by.tongue], shape);
     }
     found = (at: number): Read => {
       const parts: Record<string, string> = {};
@@ -79,14 +83,30 @@ function reader(by: Clock): (at: number) => Read {
   return found;
 }
 
-/** The time of a moment, as its clock counts the hours and in the language of `chinese`. */
-function timeText(moment: Read, hours: Hours, chinese: boolean): string {
+/** A language as `Intl` names it. */
+const TAGS: Record<Tongue, string> = { zh: "zh-CN", en: "en", ja: "ja-JP", ko: "ko-KR" };
+
+/** The time of a moment, as its clock counts the hours and in the language of `by`. */
+function timeText(moment: Read, hours: Count, by: Clock): string {
   // By twenties: zero at the first hour of the day, and no word of the half of it.
   if (hours === "h23" || hours === "h24" || moment.period === null) return `${String(moment.hour).padStart(2, "0")}:${moment.minute}`;
-  const side = chinese ? "zh" : "en";
-  const half = moment.period.toUpperCase() === "AM" ? strings.am[side] : strings.pm[side];
-  // Before the time in Chinese, after it with a space in English.
-  return chinese ? `${half}${moment.hour}:${moment.minute}` : `${moment.hour}:${moment.minute} ${half}`;
+  // Before the time, in the three languages that write it so (with a space in Korean); after it in English.
+  const half = moment.period.toUpperCase() === "AM" ? strings.am[by.tongue] : strings.pm[by.tongue];
+  return by.tongue === "en" ? `${moment.hour}:${moment.minute} ${half}` : by.tongue === "ko" ? `${half} ${moment.hour}:${moment.minute}` : `${half}${moment.hour}:${moment.minute}`;
+}
+
+/** The date of a moment, with the year where it is of another one than `today`'s. */
+function dateText(moment: Read, today: Read, by: Clock): string {
+  const year = moment.year === today.year ? "" : moment.year;
+  switch (by.tongue) {
+    case "zh":
+    case "ja":
+      return `${year === "" ? "" : `${year}年`}${moment.month}月${moment.day}日`;
+    case "ko":
+      return year === "" ? `${moment.month}월 ${moment.day}일` : `${year}년 ${moment.month}월 ${moment.day}일`;
+    default:
+      return year === "" ? `${MONTHS[moment.month - 1]} ${moment.day}` : `${MONTHS[moment.month - 1]} ${moment.day}, ${moment.year}`;
+  }
 }
 
 /** Whether two moments are of the same day. */
@@ -99,26 +119,15 @@ const sameDay = (one: Read, other: Read): boolean => one.year === other.year && 
  * for never without one.
  */
 export function momentText(seconds: number | null | undefined, now: number = Date.now(), by: Clock = clock()): string {
-  const chinese = by.locale.startsWith("zh");
-  const side = chinese ? "zh" : "en";
-  if (seconds == null) return strings.never[side];
+  if (seconds == null) return strings.never[by.tongue];
   const read = reader(by);
-  const moment = read(seconds * 1000);
-  const time = timeText(moment, by.hours, chinese);
-  // Chinese sets a space between a date and its time; English a comma.
-  const said = (date: string): string => (chinese ? `${date} ${time}` : `${date}, ${time}`);
+  const at = seconds * 1000;
+  const moment = read(at);
+  const time = timeText(moment, by.hours, by);
   const today = read(now);
   // A moment ahead of now is a clock's error, not a day to come: it is said as of today.
-  if (seconds * 1000 > now || sameDay(moment, today)) return said(strings.today[side]);
-  if (sameDay(moment, read(now - DAY_MS))) return said(strings.yesterday[side]);
-  // A date of this year is said without the year.
-  const named = MONTHS[moment.month - 1];
-  const date = chinese
-    ? moment.year === today.year
-      ? `${moment.month}月${moment.day}日`
-      : `${moment.year}年${moment.month}月${moment.day}日`
-    : moment.year === today.year
-      ? `${named} ${moment.day}`
-      : `${named} ${moment.day}, ${moment.year}`;
-  return said(date);
+  const day =
+    at > now || sameDay(moment, today) ? strings.today[by.tongue] : sameDay(moment, read(now - DAY_MS)) ? strings.yesterday[by.tongue] : dateText(moment, today, by);
+  // A space between a date and its time, except a comma in English.
+  return `${day}${by.tongue === "en" ? ", " : " "}${time}`;
 }

@@ -1,5 +1,5 @@
 import type { HeatmapTheme } from "../state/settings";
-import { MONTHS, t } from "../lib/i18n";
+import { MONTHS, t, tongue, WEEKDAYS } from "../lib/i18n";
 import { dayOf, type Usage } from "../state/usage";
 
 /**
@@ -100,17 +100,18 @@ export function monthMarks(weeks: Week[]): { week: number; at: number }[] {
 /** A day of the week, as the heatmap names it: short, from Monday. */
 export function weekdayName(at: number): string {
   const day = (new Date(at).getDay() + 6) % 7;
-  return t("一二三四五六日"[day], ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day]);
+  return WEEKDAYS[tongue()][day];
 }
 
 /** A month, as the heatmap names it over its weeks. */
 export function monthName(at: number): string {
-  const date = new Date(at);
-  return t(`${date.getMonth() + 1}月`, MONTHS[date.getMonth()]);
+  const month = new Date(at).getMonth();
+  return t(`${month + 1}月`, MONTHS[month], `${month + 1}月`, `${month + 1}월`);
 }
 
 /** A day, as a tooltip names it: "12月3日", "Dec 3". */
 export function dayName(at: number): string {
   const date = new Date(at);
-  return t(`${date.getMonth() + 1}月${date.getDate()}日`, `${monthName(at)} ${date.getDate()}`);
+  const text = monthName(at);
+  return t(`${text}${date.getDate()}日`, `${text} ${date.getDate()}`, `${text}${date.getDate()}日`, `${text} ${date.getDate()}일`);
 }

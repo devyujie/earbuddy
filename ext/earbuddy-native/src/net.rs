@@ -1,14 +1,18 @@
-//! How the app's update reaches the web: by the way Windows sends its own
-//! web traffic, through the proxy its settings name where one is set.
+//! How the app's update reaches the web: the way the browsers' traffic
+//! goes, through the proxy the system's settings name where one is set,
+//! and straight out otherwise, and again straight out where the proxy does
+//! not answer.
 //!
 //! The runtime's HTTP hears of a proxy from the environment, and once, as
 //! the process starts: a proxy turned on after that is not followed. The
-//! update is therefore asked for by a way of the app's own
+//! update is therefore always asked for by a way of the app's own
 //! (`nsh_core::runtime::set_updater_transport`), which reads Windows'
-//! setting for every request it makes. What is checked of what arrives (the
-//! signature, the version, the size, the hash) the runtime still checks.
+//! setting for every request it makes and says which way each one went
+//! ([`route`]). What is checked of what arrives (the signature, the
+//! version, the size, the hash) the runtime still checks.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::Duration;
 
@@ -32,25 +36,86 @@ const STALL: Duration = Duration::from_secs(60);
 /// left to itself in [`read`].
 const BUDGET: Duration = Duration::from_secs(30 * 60);
 
-/// Makes the app's update take the way Windows sends its web traffic:
-/// through the proxy its settings name, as the browsers' traffic is. The
-/// setting is read again for every request, so one turned on or off since
-/// is followed. A proxy the environment names is kept, as what the app was
-/// started with. Call before the first look for an update; where Windows
-/// names no proxy, nothing changes.
+/// Makes the app's update go by a way of the app's own, as the browsers'
+/// traffic goes: through the proxy the system's settings name where one is
+/// set, and straight out where none is. The setting is read again for every
+/// request, so one turned on or off since is followed. A proxy the
+/// environment names is kept, as what the app was started with. Call before
+/// the first look for an update.
 ///
-/// The proxy, as `http://<host>:<port>`; an empty string where Windows names
-/// none (one that a script names is not read).
+/// A proxy that does not answer is not waited on past [`PROXY_CONNECT`]:
+/// the request is made again straight out, so that an update still comes
+/// where the proxy program is closed, and [`route`] says which way took.
+///
+/// The proxy, as `http://<host>:<port>`; an empty string where the system
+/// names none (one that a script names is not read).
 pub fn follow_system_proxy() -> String {
-    // Nothing is kept of the setting here: the way that is set reads it for itself, every time. Only the first setting counts; a proxy since turned off does not undo it.
-    match win32::system_proxy() {
-        Some(proxy) => {
-            set_updater_transport(get);
-            proxy
+    // The way is the app's own from the first call on; it reads the setting itself, every time.
+    set_updater_transport(get);
+    win32::system_proxy().unwrap_or_default()
+}
+
+/// How the last request went. It is said once the request is over: a way that was tried and did not answer is not the way that took.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Went {
+    /// No request yet, or none of the update's.
+    Nothing,
+    /// Straight out, as no proxy is named: `reached` says whether the answer came.
+    Direct { reached: bool },
+    /// Through the proxy the system names.
+    Proxy,
+    /// The proxy did not answer, and the request went through straight out.
+    ProxyThenDirect,
+    /// The proxy did not answer, and nor did the straight way.
+    Neither,
+}
+
+impl Went {
+    fn code(self) -> u8 {
+        match self {
+            Self::Nothing => 0,
+            Self::Direct { reached: true } => 1,
+            Self::Proxy => 2,
+            Self::ProxyThenDirect => 3,
+            Self::Direct { reached: false } => 4,
+            Self::Neither => 5,
         }
-        None => String::new(),
+    }
+
+    fn of(code: u8) -> Self {
+        match code {
+            1 => Self::Direct { reached: true },
+            2 => Self::Proxy,
+            3 => Self::ProxyThenDirect,
+            4 => Self::Direct { reached: false },
+            5 => Self::Neither,
+            _ => Self::Nothing,
+        }
+    }
+
+    /// As the interface has it: `""` until a request went.
+    fn told(self) -> &'static str {
+        match self {
+            Self::Nothing => "",
+            Self::Direct { reached: true } => "direct",
+            Self::Proxy => "proxy",
+            Self::ProxyThenDirect => "proxy then direct",
+            Self::Direct { reached: false } => "direct, not reached",
+            Self::Neither => "neither reached",
+        }
     }
 }
+
+/// How the last request of the update went.
+static ROUTE: AtomicU8 = AtomicU8::new(0);
+
+/// How the last request of the update went, for the interface to say: `""` until there was one, then `"direct"`, `"proxy"`, `"proxy then direct"`, `"direct, not reached"` or `"neither reached"`.
+pub fn route() -> &'static str {
+    Went::of(ROUTE.load(Ordering::Relaxed)).told()
+}
+
+/// To make a connection through the proxy by: what a proxy that is running answers in, so that one that is not is left early and the request goes straight out.
+const PROXY_CONNECT: Duration = Duration::from_secs(8);
 
 /// The app's way of asking for the update, as
 /// [`nsh_core::runtime::set_updater_transport`] wants it: `url` from byte
@@ -197,15 +262,39 @@ fn read_all(reader: &mut impl Read, arriving: &SyncSender<Arriving>) -> Result<(
 }
 
 /// One request, its answer as it comes: a redirect is for the caller to follow.
+/// Through the proxy where one is named for the address, and where that one
+/// does not answer, again straight out. Which way took is said ([`route`])
+/// once the request is over, and as it went: a way with no answer is not
+/// said to be the one that reached.
 fn fetch(url: &str, from: u64) -> Result<(ureq::Agent, ureq::http::Response<ureq::Body>), String> {
+    let Some(proxy) = proxy_for(url) else {
+        let answer = ask(url, from, None, CONNECT);
+        ROUTE.store(Went::Direct { reached: answer.is_ok() }.code(), Ordering::Relaxed);
+        return answer;
+    };
+    match ask(url, from, Some(proxy), PROXY_CONNECT) {
+        Ok(found) => {
+            ROUTE.store(Went::Proxy.code(), Ordering::Relaxed);
+            Ok(found)
+        }
+        Err(through) => {
+            let answer = ask(url, from, None, CONNECT).map_err(|direct| format!("through the proxy: {through}; straight out: {direct}"));
+            ROUTE.store(if answer.is_ok() { Went::ProxyThenDirect } else { Went::Neither }.code(), Ordering::Relaxed);
+            answer
+        }
+    }
+}
+
+/// One request, through `proxy` where there is one, waiting `connect` for the connection.
+fn ask(url: &str, from: u64, proxy: Option<ureq::Proxy>, connect: Duration) -> Result<(ureq::Agent, ureq::http::Response<ureq::Body>), String> {
     let agent = ureq::Agent::new_with_config(
         ureq::Agent::config_builder()
             .http_status_as_error(false)
             .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
-            .proxy(proxy_for(url))
+            .proxy(proxy)
             .max_redirects(0)
             .max_redirects_will_error(false)
-            .timeout_connect(Some(CONNECT))
+            .timeout_connect(Some(connect))
             .timeout_recv_response(Some(RESPONSE))
             .timeout_recv_body(Some(BUDGET))
             .build(),
@@ -331,6 +420,22 @@ mod tests {
             pieces.push((at, String::from_utf8_lossy(bytes).into_owned(), total));
             Ok(())
         }
+    }
+
+    #[test]
+    fn the_way_is_said_as_a_request_went() {
+        // Each way is kept and read back as itself.
+        for went in [Went::Nothing, Went::Direct { reached: true }, Went::Proxy, Went::ProxyThenDirect, Went::Direct { reached: false }, Went::Neither] {
+            assert_eq!(Went::of(went.code()), went);
+        }
+        assert_eq!(Went::Nothing.told(), "");
+        assert_eq!(Went::Direct { reached: true }.told(), "direct");
+        assert_eq!(Went::Proxy.told(), "proxy");
+        assert_eq!(Went::ProxyThenDirect.told(), "proxy then direct");
+        // A way that was tried and did not answer is not said to have reached.
+        assert_eq!(Went::Direct { reached: false }.told(), "direct, not reached");
+        assert_eq!(Went::Neither.told(), "neither reached");
+        assert_eq!(Went::of(99), Went::Nothing);
     }
 
     #[test]

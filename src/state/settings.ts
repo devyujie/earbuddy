@@ -15,7 +15,18 @@ export type HeatmapTheme = "default" | "blue" | "orange" | "purple" | "red";
 export type Appearance = "system" | "light" | "dark";
 
 /** The language the app is shown in: Windows' own, or one chosen. */
-export type Language = "system" | "zh" | "en";
+export type Language = "system" | "zh" | "en" | "ja" | "ko";
+
+/** How the hours are counted in a time: as the system counts them, by twelves or by twenty-fours. */
+export type Hours = "system" | "12" | "24";
+
+/**
+ * What color the tray's icon is drawn in: as the taskbar calls for (dark on
+ * a light one, light on a dark one), read from Windows' own setting; or one
+ * of the two, fixed, for a taskbar that does not look as Windows says (a
+ * transparent one, one another program has redrawn).
+ */
+export type TrayInk = "taskbar" | "dark" | "light";
 
 /** What the window's close button does: the window goes and the app stays in the tray, or the app ends. */
 export type CloseAction = "hide" | "quit";
@@ -25,11 +36,15 @@ export interface Settings {
   language: Language;
   /** The appearance the app is shown in. */
   appearance: Appearance;
+  /** How the hours are counted in a time the app shows. */
+  hours: Hours;
   /** How the tray's icon shows the charge. */
   trayMode: TrayMode;
+  /** What color the tray's icon is drawn in. */
+  trayInk: TrayInk;
   /** Which of a device's charges stands for it. */
   source: LevelSource;
-  /** The device the tray follows, by its address; `null` for whichever audio device is connected. */
+  /** The device the tray follows, by its address; `null` for whichever device is connected. Only devices that are audio are shown at all (the app reads earbuds; a mouse or a keyboard has no charge to show). */
   pinnedDevice: string | null;
   /** Seconds between two readings. */
   intervalSeconds: number;
@@ -37,8 +52,6 @@ export interface Settings {
   lowThreshold: number;
   /** Whether a low charge also posts a Windows notification. */
   lowNotify: boolean;
-  /** Leave out the devices that are not audio (a mouse, a keyboard). */
-  audioOnly: boolean;
   /** The colors of the usage heatmap. */
   heatmapTheme: HeatmapTheme;
   /** Whether the heatmap names the days of the week. */
@@ -60,13 +73,14 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   appearance: "system",
+  hours: "system",
   trayMode: "percent",
+  trayInk: "taskbar",
   source: "each",
   pinnedDevice: null,
   intervalSeconds: 5,
   lowThreshold: 20,
   lowNotify: true,
-  audioOnly: true,
   heatmapTheme: "default",
   heatmapWeeks: true,
   heatmapMonths: true,
@@ -86,9 +100,11 @@ export const FROST_FULL = 100;
 
 const KEY = "earbuddy.settings.v1";
 const TRAY_MODES: readonly TrayMode[] = ["percent", "bar", "signal"];
+const TRAY_INKS: readonly TrayInk[] = ["taskbar", "dark", "light"];
 const HEATMAP_THEMES: readonly HeatmapTheme[] = ["default", "blue", "orange", "purple", "red"];
 const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
-const LANGUAGES: readonly Language[] = ["system", "zh", "en"];
+const LANGUAGES: readonly Language[] = ["system", "zh", "en", "ja", "ko"];
+const HOURS: readonly Hours[] = ["system", "12", "24"];
 const CLOSE_ACTIONS: readonly CloseAction[] = ["hide", "quit"];
 
 /**
@@ -101,6 +117,8 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   const record = saved as Record<string, unknown>;
   if (LANGUAGES.includes(record.language as Language)) next.language = record.language as Language;
   if (TRAY_MODES.includes(record.trayMode as TrayMode)) next.trayMode = record.trayMode as TrayMode;
+  if (TRAY_INKS.includes(record.trayInk as TrayInk)) next.trayInk = record.trayInk as TrayInk;
+  if (HOURS.includes(record.hours as Hours)) next.hours = record.hours as Hours;
   if (APPEARANCES.includes(record.appearance as Appearance)) next.appearance = record.appearance as Appearance;
   // An earlier version had the lowest, one side's and the charging case's: each is an earbud's own now, and the average stays what it was.
   if (record.source === "average") next.source = "average";
@@ -111,7 +129,7 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
   if (typeof record.intervalSeconds === "number" && INTERVALS.includes(record.intervalSeconds)) next.intervalSeconds = record.intervalSeconds;
   if (typeof record.lowThreshold === "number" && THRESHOLDS.includes(record.lowThreshold)) next.lowThreshold = record.lowThreshold;
-  for (const flag of ["lowNotify", "audioOnly", "heatmapWeeks", "heatmapMonths", "heatmapScale", "showOnStart", "checkUpdates"] as const) {
+  for (const flag of ["lowNotify", "heatmapWeeks", "heatmapMonths", "heatmapScale", "showOnStart", "checkUpdates"] as const) {
     if (typeof record[flag] === "boolean") next[flag] = record[flag];
   }
   return next;

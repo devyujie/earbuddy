@@ -5,6 +5,7 @@ import { momentText } from "../lib/moment";
 import { page } from "../state/app";
 import { levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf } from "../state/monitor";
 import { settings } from "../state/settings";
+import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRings, type ChargeRing } from "./charge";
 import type { GlyphName } from "./glyphs";
@@ -107,23 +108,23 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
     // Nothing was ever read of it: the two earbuds as they will read, each empty.
     return [{ label: s("left"), level: null, glyph: "bud-left" }, { label: s("right"), level: null, glyph: "bud-right" }];
   };
-  // The charge the page stands for, and the part to name with it: the average where that is what is shown, else the lowest of the earbuds'.
-  const stand = (now: Device): { level: number; part: string } | null => {
-    if (now.batteries.length === 0) return null;
-    if (config().source === "average" && now.batteries.length > 1) return { level: levelOf(now, "average") ?? 0, part: s("average") };
-    const level = Math.min(...now.batteries.map((one) => one.level));
-    const battery = now.batteries.find((one) => one.level === level);
-    return { level, part: battery ? roleLabel(battery.role, battery.name) : s("battery") };
+  // The charges as the page names them in a line: each earbud's own (left 62%, right 58%), or one charge where there is one to name (the average as one ring; a device with a single charge).
+  const charge = (): string => {
+    const now = device();
+    if (now === null) return "";
+    if (config().source === "average" && now.batteries.length > 1) return s("chargeAverage", { level: levelOf(now, "average") ?? 0 });
+    return now.batteries.map((battery) => (battery.role === "unnamed" ? s("chargeWhole", { level: battery.level }) : `${roleLabel(battery.role, battery.name)} ${battery.level}%`)).join(listJoin());
   };
+  // How the lowest of the charges stands: under the line, low, or enough (and whether it warns at all).
   const lede = (): string => {
     const now = device();
     if (now === null) return "";
     if (now.connected !== true) return s("ledeAway", { time: momentText(now.lastConnected) });
-    const low = stand(now);
-    if (low === null) return s("ledeWaiting");
-    const values = { part: low.part, level: low.level, threshold: config().lowThreshold };
-    if (stateOf(low.level, config().lowThreshold) === "bad") return s("ledeBelow", values);
-    if (stateOf(low.level, config().lowThreshold) === "warn") return s("ledeLow", values);
+    if (now.batteries.length === 0) return s("ledeWaiting");
+    const values = { charge: charge(), threshold: config().lowThreshold };
+    const lowest = Math.min(...now.batteries.map((one) => one.level));
+    if (stateOf(lowest, config().lowThreshold) === "bad") return s("ledeBelow", values);
+    if (stateOf(lowest, config().lowThreshold) === "warn") return s("ledeLow", values);
     return config().lowThreshold > 0 ? s("ledeFine", values) : s("ledePlain", values);
   };
   // What the page says of the connection changes as it does: the word with the title then. How often Windows is read stands beside it, without the clock of a reading, which told of the last change and not of now.
@@ -141,7 +142,7 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      <ChargeRings rings={rings} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} />
+      <ChargeRings rings={rings} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
       <UsageHeat />
     </View>
   );

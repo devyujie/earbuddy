@@ -37,7 +37,7 @@ import { CURVES, GLASS } from "./material";
  *
  * The look is two systems side by side. The content pane is a sheet of paper
  * on Vercel's rules: monochrome, a 4 pixel scale, text before surfaces. The
- * frame and the controls in it follow the design sketch: a thin tint, a line of light
+ * frame and the controls in it have the material's look: a thin tint, a line of light
  * at the edge, half a pixel of outline and a small drop. Green, amber and red
  * are for states alone, and each comes with its word.
  */
@@ -491,14 +491,20 @@ export function NameCell(props: { name: string; address: string }) {
   );
 }
 
-/** A label and its value, in two lanes: what something is read from or kept in. */
-export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
+/**
+ * A label and its value, in two lanes: what something is read from or kept
+ * in. `lane` is how wide the lane of the labels is, for a list whose labels
+ * are longer than the usual. The value's color is its own: where the list
+ * stands inside `nsh/base`'s `Collapsible`, a text with no color of its own
+ * came out dark in the dark appearance.
+ */
+export function Facts(props: { lane?: number; rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
   return (
     <View class="flex-col gap-2">
       {props.rows.map(([label, value, mono]) => (
         <View class="flex-row gap-6">
-          <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{label}</Text>
-          <Text class={`min-w-0 flex-1 text-sm leading-5 ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{value()}</Text>
+          <Text class="shrink-0 text-[13px] leading-5 text-muted-foreground" style={{ width: props.lane ?? 136 }}>{label}</Text>
+          <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{value()}</Text>
         </View>
       ))}
     </View>

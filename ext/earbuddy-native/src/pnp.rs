@@ -18,8 +18,9 @@ use crate::win32::{
     describe, filetime_to_unix, key, local_filetime, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
     DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME,
     DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME,
-    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_PARENT,
-    DEVPKEY_DEVICE_PROBLEM_CODE, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_HANDSFREE_CHARGE_TIME, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID,
+    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_DRIVER_DATE, DEVPKEY_DEVICE_DRIVER_PROVIDER, DEVPKEY_DEVICE_DRIVER_VERSION,
+    DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_LAST_ARRIVAL_DATE, DEVPKEY_DEVICE_MANUFACTURER, DEVPKEY_DEVICE_MATCHING_DEVICE_ID,
+    DEVPKEY_DEVICE_PARENT, DEVPKEY_DEVICE_PROBLEM_CODE, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_HANDSFREE_CHARGE_TIME, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID,
     GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH, CM_PROB_PHANTOM, Property,
 };
 
@@ -209,6 +210,8 @@ struct Sound {
     device: Option<String>,
     /// The physical device it belongs to, where Windows says of an endpoint.
     container: Option<String>,
+    /// When the node of this endpoint arrived last (Unix seconds): at the connection that made it.
+    arrived: Option<f64>,
 }
 
 /// Reads every paired Bluetooth device once.
@@ -268,7 +271,12 @@ pub fn scan() -> Snapshot {
             Some(Property::Guid(id)) => Some(id.to_hex()),
             _ => None,
         };
-        Some(Sound { instance_id, parent, device, container })
+        // By UTC, as the system's own property is written (seen while a device was connected: its endpoints said the moment it had connected, not hours off).
+        let arrived = match endpoint.property(&DEVPKEY_DEVICE_LAST_ARRIVAL_DATE) {
+            Some(Property::Filetime(time)) if time != 0 => Some(filetime_to_unix(time)),
+            _ => None,
+        };
+        Some(Sound { instance_id, parent, device, container, arrived })
     });
 
     let mut bluetooth_available = false;
@@ -316,6 +324,8 @@ pub fn scan() -> Snapshot {
         // The sound endpoints that are its own: under one of its nodes, or in the physical device Windows files it in.
         let own_sounds: Vec<&Sound> = sounds.iter().filter(|sound| sound.device.as_deref() == Some(address.as_str()) || container.as_ref().is_some_and(|container| sound.container.as_ref() == Some(container))).collect();
         let (connected, connected_by) = connection(transport, connected_whole, away, own_sounds.len(), is_present, problem);
+        // When this connection began: when the first of its sound endpoints of it arrived. Only while it is connected: an endpoint that stayed says of the connection before.
+        let connected_since = if connected == Some(true) { own_sounds.iter().filter_map(|sound| sound.arrived).fold(None, |first: Option<f64>, at| Some(first.map_or(at, |first| first.min(at)))) } else { None };
         // What was kept of its charge is its charge only while it is
         // connected: a node keeps the last one it heard beyond the connection
         // that heard it.
@@ -338,6 +348,7 @@ pub fn scan() -> Snapshot {
             format!("connected as a whole, as Windows says: {}", connected_whole.map(|said| said.to_string()).unwrap_or_else(|| "not said".into())),
             format!("its driver says of its node that it is away: {}", if away { "yes" } else { "no" }),
             format!("sound endpoints of it: {}", own_sounds.len()),
+            format!("connected since, by its first sound endpoint's arrival: {}", connected_since.map(|since| format!("{since:.0}")).unwrap_or_else(|| "not said".into())),
             format!("nodes on the machine naming it: {}{}", nodes.count, nodes.kinds.iter().map(|kind| format!(" {kind}")).collect::<String>()),
         ];
         report.extend(nodes.first.iter().map(|line| format!("  {line}")));
@@ -370,6 +381,7 @@ pub fn scan() -> Snapshot {
             batteries,
             lowest,
             last_connected,
+            connected_since,
             class_of_device,
             instance_id,
             services: nodes.kinds.iter().map(|kind| kind.to_string()).collect(),
@@ -383,29 +395,105 @@ pub fn scan() -> Snapshot {
     Snapshot { devices, bluetooth_available, scanned_at: None, scan_ms: Some(started.elapsed().as_secs_f32() * 1000.0), windows: windows_version() }
 }
 
-/// The most nodes of one device the report reads in full.
-const REPORTED_NODES: usize = 24;
+/// The most nodes of one device the report reads in full: its own node, and the first of its profiles' (a Classic audio device named by six nodes reads as three or four hundred lines, which is more than an issue wants).
+const REPORTED_NODES: usize = 4;
 
 /// Everything Windows says of the paired devices, as the text of a report
 /// from a machine where a reading looks wrong: what a reading reads of each,
 /// then what every node that names it keeps under every key a report knows
 /// to ask for. It reads far more than a reading does, so it is made when
 /// asked for, and never with the readings.
+///
+/// A report goes out of the computer, to be pasted into an issue: nothing
+/// in it is an address. Each device stands as "device 1", "device 2", and
+/// where its address was written, in a line or inside a node's id, one made
+/// up for the report stands instead: the same one wherever it was the same
+/// address, so that the nodes a device has still read as its own. What
+/// tells of the computer (its name, its user's name, a folder of theirs) is
+/// in no key a report asks for; a radio is told by its ids and its driver
+/// alone, never by its own devices' instance ids, which can carry a serial.
 pub fn diagnose() -> String {
     let snapshot = scan();
     let mut lines = vec![
         format!("EarBuddy report · Windows {} · read in {} ms", snapshot.windows.as_deref().unwrap_or("unknown"), snapshot.scan_ms.map(|ms| ms.round().to_string()).unwrap_or_else(|| "?".into())),
         format!("bluetooth available: {}", snapshot.bluetooth_available),
-        format!("devices: {}", snapshot.devices.len()),
     ];
-    for device in &snapshot.devices {
+    lines.extend(adapters());
+    lines.push(String::new());
+    lines.push(format!("devices: {}", snapshot.devices.len()));
+    for (at, device) in snapshot.devices.iter().enumerate() {
         let transport = if matches!(device.transport, Transport::Le) { "Bluetooth LE" } else { "Bluetooth Classic" };
         lines.push(String::new());
-        lines.push(format!("== {} ({}, {}{})", device.name, device.address, transport, if device.is_audio { ", audio" } else { "" }));
+        lines.push(format!("== device {} · {} ({}, {})", at + 1, device.name, transport, if device.is_audio { "audio" } else { "not audio" }));
         lines.extend(device.report.iter().cloned());
         lines.extend(read_in_full(device));
     }
-    lines.join("\n")
+    let mut text = lines.join("\n");
+    for (at, device) in snapshot.devices.iter().enumerate() {
+        text = text.replace(device.address.as_str(), &format!("AA:00:00:00:00:{:02X}", at + 1)).replace(device.id.trim(), &format!("AA0000000000{:02X}", at + 1));
+    }
+    text
+}
+
+/// The Bluetooth radios of this computer, as a report tells of them: for each, its maker's name, its driver's provider, version and date, and the ids it is known by (a USB or PCI vendor and device), which say what kind of radio it is. Not its instance id or its name: the first can carry a serial number, the other what the computer is called.
+fn adapters() -> Vec<String> {
+    let text = |node: &DeviceNode<'_>, key: &DEVPROPKEY| node.property(key).and_then(|property| property.as_str().map(str::to_owned)).filter(|text| !text.trim().is_empty());
+    // Of an id such as `pci\ven_8087&dev_0026…`, the vendor's and the device's numbers alone: what kind of radio it is.
+    let ids_of = |id: &str| -> Vec<String> {
+        id.split(['&', '\\'])
+            .filter_map(|part| part.trim().split_once('_'))
+            .filter(|(name, _)| name.eq_ignore_ascii_case("vid") || name.eq_ignore_ascii_case("pid") || name.eq_ignore_ascii_case("ven") || name.eq_ignore_ascii_case("dev"))
+            .map(|(name, value)| format!("{}_{}", name.to_ascii_uppercase(), value))
+            .collect()
+    };
+    let mut lines = Vec::new();
+    with_devices_in(&GUID_DEVCLASS_BLUETOOTH, true, |node| -> Option<()> {
+        let instance_id = node.instance_id()?;
+        // A radio hangs off the USB or the PCI bus; under "BTH" is the stack every device goes through.
+        if instance_id.starts_with("BTH\\") {
+            return None;
+        }
+        // What has no vendor's number is no radio of its own but a node the stack puts under others (its root, its enumerators).
+        if !text(&node, &DEVPKEY_DEVICE_MATCHING_DEVICE_ID).is_some_and(|id| ids_of(&id).len() >= 2) && ids_of(&instance_id).len() < 2 {
+            return None;
+        }
+        let made_by = [text(&node, &DEVPKEY_DEVICE_MANUFACTURER).unwrap_or_default(), text(&node, &DEVPKEY_DEVICE_DRIVER_PROVIDER).unwrap_or_default()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("; ");
+        let version = text(&node, &DEVPKEY_DEVICE_DRIVER_VERSION).unwrap_or_default();
+        let date = match node.property(&DEVPKEY_DEVICE_DRIVER_DATE) {
+            Some(Property::Filetime(time)) => format!(" ({})", date_of(filetime_to_unix(time) as u64)),
+            _ => String::new(),
+        };
+        lines.push(format!("bluetooth adapter: {made_by} · driver {version}{date}"));
+        let ids = text(&node, &DEVPKEY_DEVICE_MATCHING_DEVICE_ID).map(|id| ids_of(&id)).unwrap_or_else(|| ids_of(&instance_id));
+        if !ids.is_empty() {
+            lines.push(format!("  its ids: {}", ids.join("&")));
+        }
+        None
+    });
+    if lines.is_empty() {
+        lines.push("bluetooth adapter: none on the machine now".into());
+    }
+    lines
+}
+
+/// A moment (Unix seconds) as its date by UTC, `YYYY-MM-DD`.
+fn date_of(seconds: u64) -> String {
+    // Days since 1970-01-01 to a date, as Howard Hinnant's calendar writes it.
+    let days = (seconds / 86_400) as i64;
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month + 2) / 5 + 1;
+    let month = if month < 10 { month + 3 } else { month - 9 };
+    format!("{:04}-{:02}-{:02}", if month <= 2 { year + 1 } else { year }, month, day)
 }
 
 /// The keys a report asks of a node: those Windows documents, those a charge

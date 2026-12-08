@@ -121,6 +121,18 @@ const SET_CONTAINER_INFO: GUID = guid(
     0x4aca,
     [0x9e, 0xa4, 0x52, 0x4d, 0x52, 0x99, 0x6e, 0x57],
 );
+const SET_ARRIVAL: GUID = guid(
+    0x83da_6326,
+    0x97a6,
+    0x4088,
+    [0x94, 0x53, 0xa1, 0x92, 0x3f, 0x57, 0x3b, 0x29],
+);
+const SET_DRIVER: GUID = guid(
+    0xa8b8_65dd,
+    0x2e3d,
+    0x4094,
+    [0xad, 0x97, 0xe5, 0x93, 0xa7, 0x0c, 0x75, 0xd6],
+);
 const SET_BLUETOOTH: GUID = guid(
     0x2bd6_7d8b,
     0x8beb,
@@ -163,6 +175,16 @@ pub const DEVPKEY_DEVICE_PARENT: DEVPROPKEY = key(SET_PNP, 8);
 /// The physical device (the mouse, the earbuds) a device node belongs to:
 /// its nodes for sound, hands-free and Bluetooth all share one.
 pub const DEVPKEY_PNP_CONTAINER_ID: DEVPROPKEY = key(SET_CONTAINER, 2);
+/// When the node last arrived, a FILETIME by UTC. An audio endpoint of a
+/// Bluetooth device arrives with each connection that makes it.
+pub const DEVPKEY_DEVICE_LAST_ARRIVAL_DATE: DEVPROPKEY = key(SET_ARRIVAL, 102);
+/// Of a node's driver: when it was made (a FILETIME by UTC), its version,
+/// the id it was matched by, and who provided it.
+pub const DEVPKEY_DEVICE_DRIVER_DATE: DEVPROPKEY = key(SET_DRIVER, 2);
+pub const DEVPKEY_DEVICE_DRIVER_VERSION: DEVPROPKEY = key(SET_DRIVER, 3);
+pub const DEVPKEY_DEVICE_MATCHING_DEVICE_ID: DEVPROPKEY = key(SET_DRIVER, 8);
+pub const DEVPKEY_DEVICE_DRIVER_PROVIDER: DEVPROPKEY = key(SET_DRIVER, 9);
+pub const DEVPKEY_DEVICE_MANUFACTURER: DEVPROPKEY = key(SET_DEVICE, 13);
 
 /// The remote device's address as Windows writes it: `AABBCCDDEEFF`.
 pub const DEVPKEY_BLUETOOTH_DEVICE_ADDRESS: DEVPROPKEY = key(SET_BLUETOOTH, 1);
@@ -861,6 +883,12 @@ mod tests {
             (DEVPKEY_PNP_CONTAINER_ID, "8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c-2"),
             (DEVPKEY_CONTAINER_IS_CONNECTED, "78c34fc8-104a-4aca-9ea4-524d52996e57-55"),
             (DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-1"),
+            (DEVPKEY_DEVICE_LAST_ARRIVAL_DATE, "83da6326-97a6-4088-9453-a1923f573b29-102"),
+            (DEVPKEY_DEVICE_DRIVER_DATE, "a8b865dd-2e3d-4094-ad97-e593a70c75d6-2"),
+            (DEVPKEY_DEVICE_DRIVER_VERSION, "a8b865dd-2e3d-4094-ad97-e593a70c75d6-3"),
+            (DEVPKEY_DEVICE_MATCHING_DEVICE_ID, "a8b865dd-2e3d-4094-ad97-e593a70c75d6-8"),
+            (DEVPKEY_DEVICE_DRIVER_PROVIDER, "a8b865dd-2e3d-4094-ad97-e593a70c75d6-9"),
+            (DEVPKEY_DEVICE_MANUFACTURER, "a45c254e-df1c-4efd-8020-67d146a850e0-13"),
             (DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-4"),
             (DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME, "2bd67d8b-8beb-48d5-87e0-6cda3428040a-11"),
             (DEVPKEY_HANDSFREE_CHARGE_TIME, "104ea319-6ee2-4701-bd47-8ddbf425bbe5-7"),

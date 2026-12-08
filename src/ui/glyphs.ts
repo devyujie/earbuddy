@@ -74,29 +74,3 @@ const image = (body: string, width: number, height: number): string => {
 export function ringSrc(side: number, breadth: number, track: string, arc: string, share: number): string {
   return image(ringAt(0, 0, side, breadth, track, arc, share), side, side);
 }
-
-/** A sweep's frames as one image, and how they are laid out in it. */
-export interface RingSheet {
-  /** The source an `<Image>` takes. */
-  src: string;
-  /** The frames there are, from the bare track (`0`) to the whole arc (`frames`). */
-  frames: number;
-  /** How many frames stand across the image, and how many rows of them it has. */
-  across: number;
-  rows: number;
-}
-
-/**
- * The frames of a sweep as one image: the ring with its arc grown from
- * nothing to `share` in `steps` steps, laid in a grid `across` frames wide,
- * each in a square of `side`. One image, decoded once, is all a sweep needs:
- * the frames only have to be moved into view, and none of them is ever
- * blank while it loads.
- */
-export function ringSheet(side: number, breadth: number, track: string, arc: string, share: number, steps: number, across: number): RingSheet {
-  const frames = share > 0 ? steps : 0;
-  // A grid, not a strip: an image is only so wide on some machines, however it is scaled.
-  const rows = Math.ceil((frames + 1) / across);
-  const body = Array.from({ length: frames + 1 }, (_, at) => ringAt(side * (at % across), side * Math.floor(at / across), side, breadth, track, arc, frames > 0 ? (share * at) / frames : 0)).join("");
-  return { src: image(body, side * across, side * rows), frames, across, rows };
-}

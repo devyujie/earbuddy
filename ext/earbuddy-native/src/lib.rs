@@ -123,6 +123,16 @@ impl System {
         net::follow_system_proxy()
     }
 
+    /// The proxy the system's settings name, as `http://<host>:<port>`, or `""` where they name none: what the interface says the update goes through. It reads the setting and changes nothing.
+    pub fn proxy() -> String {
+        win32::system_proxy().unwrap_or_default()
+    }
+
+    /// How the last request of the update went, said once it is over: `"direct"`, `"proxy"` (the one the system's settings name), `"proxy then direct"` (the proxy did not answer), `"direct, not reached"`, or `"neither reached"`. `""` until a request was made, for the interface to say.
+    pub fn update_route() -> String {
+        net::route().to_owned()
+    }
+
     /// What stands in the way of putting in place the update that waits for
     /// the end of the run: the app's files, and the new ones unpacked beside
     /// it, that could not be renamed now, as the update's renames need them
@@ -202,17 +212,21 @@ mod tests {
         assert!(u64::from(MIN_INTERVAL_SECONDS) <= DEFAULT_INTERVAL_SECONDS && DEFAULT_INTERVAL_SECONDS <= u64::from(MAX_INTERVAL_SECONDS));
     }
 
-    /// A report reads each device's own node in full, as the store keeps it.
+    /// A report reads each device's own node in full, as the store keeps it, and tells of no address: a device stands as "device 1", and where its address was, inside a node's id or on a line, one made up for the report stands.
     #[test]
     fn reads_the_devices_in_full_for_a_report() {
         let snapshot = pnp::scan();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64();
         let report = pnp::diagnose();
         assert!(report.starts_with("EarBuddy report · Windows "), "a report says of what Windows:\n{report}");
-        for device in &snapshot.devices {
-            let own = format!("properties of {}:", device.instance_id);
-            assert!(report.contains(&own), "the report reads {}'s own node:\n{report}", device.name);
+        assert!(report.contains("bluetooth adapter: "), "a report says of the computer's radio:\n{report}");
+        for (at, device) in snapshot.devices.iter().enumerate() {
+            let own = device.instance_id.replace(device.id.trim(), &format!("AA0000000000{:02X}", at + 1));
+            assert!(report.contains(&format!("properties of {own}:")), "the report reads {}'s own node:\n{report}", device.name);
+            assert!(!report.contains(&device.address), "the report tells where {} can be reached:\n{report}", device.name);
+            // The connection it is in began before this moment, where Windows says of it.
+            assert!(device.connected_since.is_none_or(|since| since <= now), "{}: a connection that began after now", device.name);
         }
-        assert!(!report.contains("PLACEHOLDER"));
     }
 
     /// Not a check: what this computer's devices read as, for the developer.
