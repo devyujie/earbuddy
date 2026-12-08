@@ -31,11 +31,11 @@ EarBuddy 不向耳机发指令，只读 Windows 自己记下的东西。读一�
 | --- | --- | --- |
 | 地址 | `{2bd67d8b-8beb-48d5-87e0-6cda3428040a} 1` | 字符串，`AABBCCDDEEFF` |
 | 设备类型 | `{2bd67d8b-8beb-48d5-87e0-6cda3428040a} 4` | 整数。major class 是第 8 到 12 位，4 是音视频，5 是外设 |
-| 上次连接 | `{2bd67d8b-8beb-48d5-87e0-6cda3428040a} 11` | FILETIME。有些 Windows 版本哪台设备都不记 |
+| 上次连接 | `{2bd67d8b-8beb-48d5-87e0-6cda3428040a} 11` | FILETIME，按本机时钟写的（见下）。有些 Windows 版本哪台设备都不记 |
 | 电量 | `{1040ad65-9cbc-4c66-8d10-4dce150acb05} 2` | 字节数组，一块电池一个字节。0 表示设备自己不知道 |
 | 电量的名字 | `{1040ad65-9cbc-4c66-8d10-4dce150acb05} 3` | 字符串列表，和电量按位置对应 |
 | 免提电量 | `{104ea319-6ee2-4701-bd47-8ddbf425bbe5} 2` | 在 `BTHHFENUM` 节点和 `0000111e` 服务节点上。耳机按对手机的方式报电量时记在这里，设备自己的节点上没有 |
-| 免提电量的时间 | `{104ea319-6ee2-4701-bd47-8ddbf425bbe5} 7` | FILETIME，节点最后一次听到设备报电量。连接期间一直在写，断开后留着 |
+| 免提电量的时间 | `{104ea319-6ee2-4701-bd47-8ddbf425bbe5} 7` | FILETIME，节点最后一次听到设备报电量。连接期间一直在写，断开后留着。读法和“上次连接”一样，先按本机时钟换算 |
 | HID 电量 | `{104ea375-3209-4873-8aa4-414a67efe990} 2` | 以设备自己的方式报给 Windows 的电量 |
 | 旧版 Windows 的电量 | `{1040ad65-b4c1-4eb5-9a80-ee0a0bf0177b} 2` | `DEVPKEY_Bluetooth_Battery` 的前身 |
 | 名字 | `DEVPKEY_NAME` | 配对时设备报的名字，关着的时候也在 |
@@ -79,6 +79,7 @@ EarBuddy 不向耳机发指令，只读 Windows 自己记下的东西。读一�
 - 是不是音频设备看 major class。没有 `DEVPKEY_Bluetooth_ClassOfDevice` 的也当音频设备。
 - 名字依次取 `DEVPKEY_NAME`、`DEVPKEY_Device_FriendlyName`、地址。`DEVPKEY_Device_DeviceDesc` 不是名字，每台设备都是“Bluetooth Device”，分不出两副耳机。
 - 上次在线取 `DEVPKEY_Bluetooth_LastConnectedTime` 和免提电量时间两样里晚的那个，两个都没有就是不知道。
+- 这两个时间 Windows 是按本机时钟写的 FILETIME，不是 UTC。当成 UTC 读会晚一个时区偏移（这台机器在 UTC+8，“上次连接”晚 8 小时）。`win32.rs` 的 `local_filetime` 按当前时区把它换算成真正的时刻（含夏令时的两种偏移），之后界面里一律由 JS 按系统时区显示。免提电量的时间是按同样的读法处理的，还没有单独对过真实连接。
 
 ## 排查
 

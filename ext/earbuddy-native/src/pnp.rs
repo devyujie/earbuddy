@@ -15,7 +15,7 @@ use std::time::Instant;
 
 use crate::model::{Battery, BatterySource, ConnectedBy, Device, Snapshot, Transport};
 use crate::win32::{
-    describe, filetime_to_unix, key, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
+    describe, filetime_to_unix, key, local_filetime, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
     DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME,
     DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME,
     DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_PARENT,
@@ -297,13 +297,15 @@ pub fn scan() -> Snapshot {
         let away = u32_of(&node, &DEVPKEY_DEVICE_DEVNODE_STATUS).is_some_and(reported_away);
 
         let nodes = nodes_of.remove(&address).unwrap_or_default();
-        // When it was last with the computer: when it last connected, as Windows notes it, or else when a node last heard it say its charge.
+        // When it was last with the computer: when it last connected, as Windows notes it, or else when a node last heard it say its charge. Windows notes both by the clock of the zone the computer is in, and `local_filetime` says each as the moment it was.
         let last_connected = match node.property(&DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
             Some(Property::Filetime(time)) if time != 0 => Some(time),
             _ => None,
         }
         .into_iter()
-        .chain(nodes.heard.iter().copied())
+        // A note that is no time at all (0) goes as it came: the zone would turn it into a moment.
+        .chain(nodes.heard.iter().copied().filter(|time| *time != 0))
+        .map(local_filetime)
         .max()
         .map(filetime_to_unix);
         // Whether Windows says of the earbuds, all their nodes together, that

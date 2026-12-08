@@ -321,6 +321,10 @@ unsafe extern "system" {
     pub unsafe fn CompareStringOrdinal(a: *const u16, a_length: i32, b: *const u16, b_length: i32, ignore_case: i32) -> i32;
     pub unsafe fn CreateFileW(name: *const u16, access: DWORD, share: DWORD, security: *const c_void, disposition: DWORD, flags: DWORD, template: HANDLE) -> HANDLE;
     pub unsafe fn CloseHandle(handle: HANDLE) -> i32;
+    unsafe fn GetTimeZoneInformation(zone: *mut TimeZoneInformation) -> u32;
+    unsafe fn FileTimeToLocalFileTime(utc: *const FileTime, local: *mut FileTime) -> i32;
+    #[cfg(test)]
+    unsafe fn GetSystemTimeAsFileTime(now: *mut FileTime);
 }
 
 #[repr(C)]
@@ -450,7 +454,7 @@ pub fn registry_string(hkey: HANDLE, path: &str, name: &str) -> Option<String> {
 }
 
 /// The proxy Windows is set to send what goes on the web through, as what a
-/// program connects to (`http://127.0.0.1:7900`): `None` where none is set,
+/// program connects to (`http://127.0.0.1:8080`): `None` where none is set,
 /// or a script names it (an automatic configuration script), which only the
 /// programs that run such a script can ask.
 pub fn system_proxy() -> Option<String> {
@@ -576,6 +580,83 @@ impl Property {
 pub fn filetime_to_unix(filetime: u64) -> f64 {
     const UNIX_EPOCH_FILETIME: u64 = 116_444_736_000_000_000;
     filetime.saturating_sub(UNIX_EPOCH_FILETIME) as f64 / 1e7
+}
+
+/// A FILETIME's halves, as the Win32 calls take and give them.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FileTime {
+    low: u32,
+    high: u32,
+}
+
+impl FileTime {
+    fn of(ticks: u64) -> Self {
+        Self { low: ticks as u32, high: (ticks >> 32) as u32 }
+    }
+
+    fn ticks(self) -> u64 {
+        self.low as u64 | (self.high as u64) << 32
+    }
+}
+
+/// `SYSTEMTIME`, as a time zone's rules name the day its rules change on.
+#[repr(C)]
+struct SystemTime {
+    year: u16,
+    week_day: u16,
+    month: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    milliseconds: u16,
+}
+
+/// `TIME_ZONE_INFORMATION`: what is added to the clock of the zone to have UTC
+/// (`bias`, in minutes; negative east of Greenwich), and the two biases of
+/// its standard and its daylight time, with the days they change on.
+#[repr(C)]
+struct TimeZoneInformation {
+    bias: i32,
+    standard_name: [u16; 32],
+    standard_date: SystemTime,
+    standard_bias: i32,
+    daylight_name: [u16; 32],
+    daylight_date: SystemTime,
+    daylight_bias: i32,
+}
+
+/// A FILETIME as the clock where the computer is says it, as one by UTC.
+///
+/// Windows notes a Bluetooth device's last connection, and a node's last
+/// hearing its charge, by the clock of the zone the computer is in, written
+/// as a FILETIME as if that clock were UTC's: on a computer at UTC+8 it reads
+/// a moment eight hours later than the one it names (seen on Windows 11
+/// 26300: a device that went away at 23:09 was noted at `07:09` the day
+/// after). The rest takes a FILETIME to be by UTC, so it is said here as the
+/// moment it was, by the zone as it is set now.
+pub fn local_filetime(filetime: u64) -> u64 {
+    const MINUTE: u64 = 10_000_000 * 60;
+    let whole = filetime / MINUTE * MINUTE;
+    // SAFETY: each call takes only the struct it names, and reads or writes no more of it than its type says.
+    unsafe {
+        let mut zone: TimeZoneInformation = core::mem::zeroed();
+        if GetTimeZoneInformation(&mut zone) != u32::MAX {
+            // A zone has one clock in its standard time and another in its daylight time, so the clock given may be either: one candidate by each, and the conversion
+            // the other way says which of them is a moment whose clock there is the one given (the other lands outside that time by the hour between them).
+            for bias in [zone.standard_bias, zone.daylight_bias] {
+                let candidate = (whole as i64 + (zone.bias as i64 + bias as i64) * MINUTE as i64) as u64;
+                let mut back = FileTime::of(candidate);
+                if FileTimeToLocalFileTime(&back, &mut back) != 0 && back.ticks() == whole {
+                    return candidate + (filetime % MINUTE);
+                }
+            }
+            // A clock that comes in no year (in the hour a zone skips when its daylight time begins): the standard clock's moment.
+            return (whole as i64 + (zone.bias as i64 + zone.standard_bias as i64) * MINUTE as i64) as u64 + (filetime % MINUTE);
+        }
+    }
+    filetime
 }
 
 /// A device of an enumeration, to read its properties while it is open.
@@ -747,6 +828,24 @@ mod tests {
     }
 
     #[test]
+    fn says_the_zone_clock_as_the_moment_it_was() {
+        // SAFETY: each call takes only the struct it names, of the shape its type says.
+        unsafe {
+            let mut now = FileTime { low: 0, high: 0 };
+            GetSystemTimeAsFileTime(&mut now);
+            let utc = now.ticks();
+            let mut clock = now;
+            assert_ne!(FileTimeToLocalFileTime(&clock, &mut clock), 0, "the zone's clock of now");
+            // The clock of the zone, as Windows notes a device's moments: said back as the moment, to the minute (a zone's bias is in whole minutes), wherever the zone is and in whichever of its times now is.
+            const MINUTE: u64 = 10_000_000 * 60;
+            assert_eq!(local_filetime(clock.ticks()) / MINUTE, utc / MINUTE);
+            // The part of a minute a note carries is kept.
+            let noted = clock.ticks() / MINUTE * MINUTE + 12_345;
+            assert_eq!(local_filetime(noted) % MINUTE, 12_345);
+        }
+    }
+
+    #[test]
     fn keeps_the_property_keys_as_the_header_defines_them() {
         // `devpropdef.h`, digit for digit: a key is only as right as its digits,
         // and a key that is out reads nothing, without a word.
@@ -807,7 +906,7 @@ mod tests {
     #[test]
     fn reads_the_proxy_as_the_settings_spell_it() {
         // `ProxyServer`, as Windows' settings page and the proxy programs write it.
-        assert_eq!(proxy_address("127.0.0.1:7900").as_deref(), Some("http://127.0.0.1:7900"));
+        assert_eq!(proxy_address("127.0.0.1:8080").as_deref(), Some("http://127.0.0.1:8080"));
         assert_eq!(proxy_address(" 192.168.1.2:8080 ").as_deref(), Some("http://192.168.1.2:8080"));
         assert_eq!(proxy_address("http://127.0.0.1:7890").as_deref(), Some("http://127.0.0.1:7890"));
         assert_eq!(proxy_address("http=10.0.0.1:3128;https=10.0.0.2:3129;ftp=10.0.0.3:3130;socks=10.0.0.4:1080").as_deref(), Some("http://10.0.0.2:3129"));

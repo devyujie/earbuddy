@@ -187,7 +187,10 @@ mod tests {
         }
         let ids: Vec<&str> = snapshot.devices.iter().map(|device| device.id.as_str()).collect();
         assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), ids.len(), "one entry per device");
+        // A moment Windows notes by the clock of the zone (a last connection), not by UTC: said as the moment it was, so never before this one.
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64();
         for device in &snapshot.devices {
+            assert!(device.last_connected.is_none_or(|at| at <= now + 60.0), "{}: a last connection after now", device.name);
             assert_eq!(device.address.len(), 17, "{}: {}", device.name, device.address);
             assert!(device.batteries.iter().all(|battery| (1..=100).contains(&battery.level)));
             assert_eq!(device.lowest, device.batteries.iter().map(|battery| battery.level).min());
