@@ -1,0 +1,60 @@
+name: "🐞 问题报告 · Bug report"
+description: "报告一处不对的地方 · Report something that does not work"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你抽时间写这份报告。带 * 的项必须填；用中文或英文写都可以。
+        Thanks for taking the time to write this report. Items marked * are required; write in Chinese or in English, whichever you prefer.
+  - type: input
+    id: windows
+    attributes:
+      label: "Windows 版本 *"
+      description: "Windows version"
+      placeholder: "Windows 11 24H2 / Windows 10 22H2"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "EarBuddy 版本 *"
+      description: "EarBuddy version：在设置页“更新”一行，或设置页的最下面 · on the settings page, in its Updates row, and again at its very end"
+      placeholder: "v1.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "诊断信息 *"
+      description: "设置页最下面“诊断”一节的“复制诊断信息”，把结果粘贴在这里；不想公开的设备地址划掉 · In the Diagnostics section at the end of the settings page, press Copy diagnostics and paste the result here; cross out a device address you would rather not publish"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: "出现了什么问题 *"
+      description: "What happened: you were doing …, and then …"
+      placeholder: "连接耳机后，首页一直显示未连接"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "期望的行为 *"
+      description: "Expected behavior"
+      placeholder: "连上耳机后显示电量和连接状态"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: "补充"
+      description: "Additional notes: 耳机的型号、蓝牙是经典蓝牙还是低功耗蓝牙、能不能稳定重现 · the earbuds' model, Classic or LE Bluetooth, and whether it happens every time"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: "截图或录屏"
+      description: "Screenshots or recordings: 把图片拖进这个框 · drag the pictures into this box"

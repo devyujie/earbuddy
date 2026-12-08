@@ -14,7 +14,7 @@
 # trusts the root key in nsh.json runs it without a new app. `-PackageOnly`
 # is a release of the code alone: nothing of the whole app is in it, so no
 # archive is looked for. `-Tag` is the Release the files go under: v<version>
-# by default. The notes are the changelogs' section of this version.
+# by default. The notes are the version's part of CHANGELOG.md in each of its languages.
 # Needs nsh (https://nsh.dev).
 param(
   [string]$Out = "dist",
@@ -56,11 +56,14 @@ if ($Key) {
 }
 if (-not $Tag) { $Tag = "v$version" }
 
-# A changelog's section of this version: what stands under its heading, up to the next version's.
-function Read-Notes([string]$File) {
+# A version's part of the changelog in one language ("zh" or "en"): from its heading to the next version's,
+# between the marks of that language. The notes are sent as they are; <h3> headings in them come out as
+# plain "### ..." lines in what a running app would show, so they are taken out.
+function Read-Notes([string]$Language, [string]$File = "CHANGELOG.md") {
   $notes = New-Object System.Collections.Generic.List[string]
   $inside = $false
   $found = $false
+  $mine = $false
   foreach ($line in (Get-Content (Join-Path $root $File) -Encoding UTF8)) {
     if ($line -match '^## \[(.+)\]') {
       if ($inside) { break }
@@ -68,20 +71,22 @@ function Read-Notes([string]$File) {
       if ($inside) { $found = $true }
       continue
     }
-    if ($inside) { $notes.Add($line) }
+    if (-not $inside) { continue }
+    if ($line -match '^<!-- (zh|en) -->$') { $mine = ($Matches[1] -eq $Language); continue }
+    if ($mine -and $line -notmatch '^### ') { $notes.Add($line) }
   }
   if (-not $found) { throw "$File has no section for $version" }
   return ($notes -join "`n").Trim() + "`n"
 }
 
-# The two notes are written among the build's own files, not among what is published.
+# The notes of the manifest: each language's part of the changelog, as the app shows them.
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $scratch = Join-Path $root ".nsh\out"
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 $english = Join-Path $scratch "notes.en.md"
 $chinese = Join-Path $scratch "notes.zh.md"
-[System.IO.File]::WriteAllText($english, (Read-Notes "CHANGELOG.en.md"), $utf8)
-[System.IO.File]::WriteAllText($chinese, (Read-Notes "CHANGELOG.md"), $utf8)
+[System.IO.File]::WriteAllText($english, (Read-Notes "en"), $utf8)
+[System.IO.File]::WriteAllText($chinese, (Read-Notes "zh"), $utf8)
 
 $arguments += @("--notes", $english, "--notes", "zh=$chinese", "--base-url", "https://github.com/$github/releases/download/$Tag", "-o", $outDir)
 Set-Location $root

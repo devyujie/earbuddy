@@ -158,6 +158,12 @@ jobs:
           }
           Get-ChildItem dist | Select-Object Name, @{ Name = "MB"; Expression = { [math]::Round($_.Length / 1MB, 2) } } | Format-Table -AutoSize
 
+      # What the Release says: the version's part of the changelog, in both its languages, and that it is a
+      # package of the code alone.
+      - name: The Release's notes
+        shell: pwsh
+        run: ./scripts/release-notes.ps1 -Version "$env:version" -Out .nsh/out -PackageOnly
+
       - name: The Release
         shell: pwsh
         env:
@@ -169,5 +175,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The tag could not be pushed ($LASTEXITCODE)" }
           # Every file of the Release, named one by one: PowerShell does not open a pattern up for a program.
           $files = (Get-ChildItem dist -File).FullName
-          gh release create $env:tag @files --title "EarBuddy ${{ env.version }} (build ${{ env.build }})" --notes-file dist/notes.zh.md --generate-notes
+          gh release create $env:tag @files --title "EarBuddy ${{ env.version }} (build ${{ env.build }})" --notes-file .nsh/out/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw "The release could not be made ($LASTEXITCODE)" }

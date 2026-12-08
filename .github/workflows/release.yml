@@ -167,10 +167,15 @@ jobs:
           git tag "v${{ env.version }}"
           git push origin "v${{ env.version }}"
 
+      # What the Release says: the version's part of the changelog, in Chinese and in English.
+      - name: The Release's notes
+        shell: pwsh
+        run: ./scripts/release-notes.ps1 -Version "${{ env.version }}" -Out .nsh/out
+
       - name: The Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.version }}
           name: EarBuddy ${{ env.version }}
           files: dist/*
-          generate_release_notes: true
+          body_path: .nsh/out/release-notes.md

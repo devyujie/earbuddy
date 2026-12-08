@@ -149,34 +149,11 @@ Windows 上 ureq 的 `Agent::shutdown()` 叫不醒阻塞中的 `recv`。文档�
 
 OTA 是只含界面代码的更新：`nsh publish` 把 TSX 和它导入的东西打成签名包，装着的应用下次启动直接运行它，应用本身不重装。什么时候走它、怎么点，见 CONTRIBUTING 的“发版”。这里说它怎么工作，边界在哪。
 
-### 配置和密钥
+### 流程里有什么
 
-- `nsh.json` 里三样东西管着它：
-  - `"build"`：构建号，完整版本和代码包共用一个计数。
-  - `updater.publicKey`：清单密钥的公钥。写了它，应用就拒收没有签名的清单，所以 Release 里的 `latest.json` 旁边总有 `latest.json.sig`。
-  - `updater.packages.roots`：根公钥的列表，根认证过的发布密钥签的代码包才算数。
-- `nsh package` 把 `updater` 和 `build` 写进应用。应用信哪些根、拿哪个构建号去比，在打包那一刻就定了。只有带着这整套配置打出来的应用才收 OTA，第一个 OTA 之前要先发一个这样的完整版本。
-- 三对密钥和一张证书，都放在 `keys/` 下，`.gitignore` 不收它：
-
-  ```sh
-  nsh keygen keys/root       # the app trusts it: keep root.secret offline
-  nsh keygen keys/release    # signs the packages
-  nsh keygen keys/update     # signs the manifest
-  nsh certify --root keys/root.secret --key keys/release.pub --apps com.earbuddy.app -o keys/release.cert
-  ```
-
-  `root.pub` 写进 `updater.packages.roots`，`update.pub` 写进 `updater.publicKey`。应用只信根，所以换一把发布密钥、重签一张证书都不用发新应用。证书有有效期，官方文档说默认 365 天，过期前重签。`root.secret` 离线保管：拿着它的人能让所有装着的应用运行他的代码。
-- Actions 从三个仓库 secret 里拿它们：`NSH_UPDATE_KEY`、`NSH_RELEASE_KEY`、`NSH_RELEASE_CERT`。
-
-### 发布
-
-```sh
-nsh publish --key keys/release.secret --cert keys/release.cert -o dist/com.earbuddy.app-<构建号>.nshpkg
-nsh verify dist/com.earbuddy.app-<构建号>.nshpkg --root keys/root.pub
-powershell -File scripts\update-manifest.ps1 -Out dist -Key keys\update.secret -Package dist\com.earbuddy.app-<构建号>.nshpkg
-```
-
-`nsh publish` 从 `nsh.json` 取应用标识、版本和构建号。`nsh verify` 照一个信这个根的应用的办法再验一遍包。`scripts\update-manifest.ps1` 写 `latest.json` 和它的签名，清单里多一项 `package`；只发代码包、不带整个应用的归档时加 `-PackageOnly -Tag ota-v<版本>-<构建号>`。
+- `nsh.json` 里有构建号 `build`，更新配置里的 `publicKey`（清单的验签公钥）和 `packages.roots`（认证发布密钥的根公钥）。应用只信这些公钥，私钥由维护者保管，不在仓库里。
+- 应用只运行构建号比自己高的代码包，所以每次发布，整个应用或代码包，构建号都要涨。
+- 密钥怎么生成、存在哪里，代码包怎么发布，这两条工作流怎么跑，是维护者自己的事，不写在这里。
 
 ### 应用里怎么走
 
@@ -195,12 +172,8 @@ powershell -File scripts\update-manifest.ps1 -Out dist -Key keys\update.secret -
 - 包没按预期运行时，原因由启动器写到平台日志，不在 `app.log` 里，那几行以 `updates:` 开头。
 - 手动试一个包：`nsh publish … -o next.nshpkg`，`nsh verify next.nshpkg --root keys/root.pub`，然后把 `next.nshpkg` 拷进上述 `updates\` 目录，启动应用。
 
-### 两个工作流
-
-- `Release` 发完整版本：测试，安装包，代码包，签名清单。它先核对 `build` 比上一个 Release 的高。
-- `OTA` 从 Actions 页的按钮启动，只能从 `main`：跑 `nsh check`，发一个代码包和一份清单，打标签 `ota-v<版本>-<构建号>`。它把当前版本的安装包文件一起带到新的 Release 里，所以最新的 Release 仍然是人们下载安装包的地方。
-- 标签用 `ota-` 开头，是因为 `v…` 开头的标签会触发一次 Release。
-- `OTA` 不跑测试，点之前本地先过 `nsh test`。它和 `Release` 共用一个排队分组，一次只跑一个。
+- 仓库里有两条发布流程，只有维护者能启动：一条发整个应用（安装包、更新包、代码包、带签名的清单），一条只发代码包和清单。它们都会核对构建号比上一个 Release 的大。
+- Release 的说明照 `CHANGELOG.md` 里这一版本的部分写，先中文、后英文。
 
 ### 带不动的东西
 

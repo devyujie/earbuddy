@@ -2,9 +2,22 @@
 
 English · [中文](CONTRIBUTING.md)
 
-## Reporting an issue
+## Issues and ideas
 
-[Open an issue](https://github.com/devyujie/earbuddy/issues/new). For a wrong reading, open the "Diagnostics" section at the end of the settings page, press "Copy diagnostics" and paste the result, crossing out a device address you would rather not publish; for an interface problem, attach a screenshot and say which Windows version and whether the taskbar is dark or light.
+[Open an issue](https://github.com/devyujie/earbuddy/issues/new/choose). There are two forms, each in Chinese and in English:
+
+- **Bug report**: title, Windows version, EarBuddy version, diagnostics, what happened and what you expected; all six are required, with notes and screenshots optional. The diagnostics are in the "Diagnostics" section at the end of the settings page, under "Copy diagnostics"; cross out a device address you would rather not publish.
+- **Feature proposal**: the problem to solve, and what you expect it to do.
+
+## Taking part
+
+1. Fork the repository and branch off the latest `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch.
+2. Make your change by the conventions below, and change with it what is written about it: the documentation, the design sketch and the pictures.
+3. Make sure `nsh check` and `nsh test` pass on your machine. Once the pull request is open, CI runs the type check, the tests and the build again.
+4. Open the pull request and say what changed and how it was verified.
+5. A maintainer reviews and merges; releasing is the maintainers' part too, so nothing of it is asked of a contributor.
+
+Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in Chinese and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.
 
 ## Setting up
 
@@ -12,7 +25,6 @@ English · [中文](CONTRIBUTING.md)
 - Stable Rust with the MSVC toolchain: <https://rustup.rs>.
 - Visual Studio 2022 Build Tools with "Desktop development with C++": <https://visualstudio.microsoft.com/visual-cpp-build-tools/>.
 - Git: <https://git-scm.com/download/win>.
-- For the installer, Inno Setup 6: `winget install JRSoftware.InnoSetup`.
 
 ```sh
 git clone https://github.com/devyujie/earbuddy.git
@@ -23,26 +35,31 @@ nsh test       # cargo test, then the headless TS tests
 nsh build      # bundles the interface into bytecode
 ```
 
-Before a push to main, make sure `nsh check` and `nsh test` pass: CI runs for a pull request or from the button alone, and the tests in the release workflow take half an hour to answer.
+The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html), one self-contained HTML file; open it in a browser.
 
-The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html); open it in a browser. Packaging is `nsh package --target windows -o out`.
+## The documentation follows the code
 
-## Submitting code
+Whatever a change touches, change what is written about it in the same pull request, so that nothing is left behind:
 
-1. Fork the repository and branch off the latest `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch.
-2. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in Chinese and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.
-3. In the pull request, say what changed and how it was verified. A behavior change on the Rust side comes with a unit test; interface words live in `src/lib/i18n.ts`.
-4. Change the documentation together: `README`, `CONTRIBUTING`, `CHANGELOG` and `THIRD_PARTY_NOTICES` each have a `.md` and an `.en.md`, and `README` a `.ja.md` and a `.ko.md` too. A change to what the interface shows is one to the pictures under `assets/promo/`.
+- `README.md`, `README.en.md`, `README.ja.md` and `README.ko.md`: four editions with the same structure, changed together.
+- `CHANGELOG.md`: one file, each version in Chinese first and in English after; what is not released yet goes under `Unreleased`.
+- `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md` and their `.en.md` twins: when the flow or the third-party content changes.
+- The pictures under `assets/promo/`, which the README shows: taken again when the interface changes.
+- `design/ui-sketch.html`: changed after the interface.
+- The development notes under `docs/dev/`: changed when a way of doing things changes.
 
 ## Code conventions
 
 - Comments are in English and say why. Documentation and commit messages are in Chinese.
 - Spacing is on a 4 pixel scale. Color is for states that mean something, and each comes with a word.
-- Interface words come in pairs, one Chinese line and one English line with the same placeholders; call for them inside a render or a function, so the text follows a change of language.
+- Interface words come in pairs, one Chinese line and one English line with the same placeholders, all in `src/lib/i18n.ts`; call for them inside a render or a function, so the text follows a change of language.
 - When a component is needed, take nsh's own first (`nsh`, `nsh/base`, `nsh/base/plot`; their use and looks are in the [official gallery](https://nsh.dev/play/gallery/)); wrap one of the app's own in `src/ui/kit.tsx` only where there is none.
 - Import the host elements, `Text`, `View` and `Image`, from `"nsh"` and from nowhere else. Through another module they are taken for ordinary components, and their children are built again for every level of nesting.
-- A component function runs once: read a signal where it is used (in a text, a style, a `computed`, an `effect`), not at the top of the function; use `<Each>` for rows, and do not make heavy components inside a `.map()`.
+- A component function runs once: read a signal where it is used (in a text, a style, a `computed`, an `effect`), not at the top of the function; use `<Each>` for rows, and do not make heavy components inside a `.map()`. What was read at the top of the function is read once, and never again as it changes.
+- Dialogs are `Card` of `src/ui/kit.tsx` (a card centred over the dimmed page) and progress bars are its `Bar` (`nsh/base`'s `Progress`). The "Open-source licences" and "Device details" dialogs are the examples.
+- Every time is shown by the clock of the system. The moments Windows notes by the clock of the computer itself (a last connection) are read as the moments they were in the Rust module (`local_filetime`), so that the interface adds no offset of its own.
 - To find what is slow, `nsh test <file> --trace` prints the operations and the time of every commit.
+- To change the readings or move the time in an app-level test, do as in the [development notes](docs/dev/nsh-gotchas.md) (in Chinese): a stand-in for `"Bluetooth.refresh"` with the sidebar's refresh button, and the manual clock.
 - For a new setting, enter its name and its words in `src/ui/settingsIndex.ts` and give its `Row` a `setting`, or the search at the top of the page cannot find it.
 - Only the earbuds' charges are read: the interface goes through `device.batteries` itself; "each ear" stands for the lowest of them and "average" for their mean (`levelOf`, `sourcesOf`, in `src/state/monitor.ts`).
 - The update, and OTA, is in `src/state/updater.ts` and goes through a replaceable `runtime` port, which the unit tests replace.
@@ -57,24 +74,6 @@ The interface design sketch is [`design/ui-sketch.html`](design/ui-sketch.html);
 - `currentWindow()` is for the render only; in an event handler use the window reference kept during the render.
 - `platform.version` is only `"10.0"` on Windows; the build number is read by the Rust module's `System.windowsBuild()`.
 - More of what bit us is in the [development notes](docs/dev/README.md) (in Chinese).
-
-## Releasing
-
-The keys are in the repository's `keys/` folder, which `.gitignore` keeps out: the `root` public key is in `nsh.json`'s `updater.packages.roots` and the `update` public key in `updater.publicKey`. The three secrets for Actions, `NSH_UPDATE_KEY`, `NSH_RELEASE_KEY` and `NSH_RELEASE_CERT`, sign the manifest and the package; set them with `gh secret set <name> < keys/<file>`. Keep `keys/root.secret` offline: never commit it or put it in the repository.
-
-A new version of the whole app:
-
-1. Change `version` and `build` in `nsh.json`. `build` has to be higher than the last release's every time: an app runs a package only when its build is higher than its own. Make the version's heading in both `CHANGELOG` files its number and date.
-2. Push to `main` and run the Release workflow on the Actions page with "Run workflow", typing the version into `version` (or push a `v<version>` tag): once the tests pass it builds the installer, signs the package, writes the signed manifest, tags the commit and publishes the Release. The run is named `release: v<version>`.
-
-A change in the interface's code alone goes out as OTA in minutes:
-
-1. Change `build` alone (`version` stays), and push once `nsh test` passes.
-2. Run the OTA workflow on the Actions page with "Run workflow", typing `version` and `build`: once `nsh check` passes it publishes the package and the manifest, and carries the installer files of the current version along, so the Release page is still where the app is downloaded. The tag is `ota-v<version>-<build>`.
-
-A change in the Rust code, in `nsh.json`'s updater or in a capability cannot go as OTA: release the whole app. How it works is in the [development notes](docs/dev/updater.md) (in Chinese).
-
-From then on, an EarBuddy of 1.1.0 or later finds it at its next start and downloads it (while it keeps running, it looks every six hours). Drafts and pre-releases are not read.
 
 ## License
 

@@ -1,16 +1,84 @@
-# 更新日志
+# 更新日志 · Changelog
 
-[English](CHANGELOG.en.md) · 中文
+每个版本先列中文、再列英文，各分四类：新增功能、体验优化、问题修复、其他变更。格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照[语义化版本](https://semver.org/lang/zh-CN/)。
 
-格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照[语义化版本](https://semver.org/lang/zh-CN/)。
+Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-还没发布的改动记在这一节，发布时把标题换成版本号和日期。
+<!-- zh -->
+
+### 新增功能
+
+- 设置页的搜索打开时，后面的页面被模糊并压暗，搜索框和页面不再混在一起。
+- “面板透明度”滑块旁边显示百分比。
+- 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
+
+### 体验优化
+
+- 使用记录只按年显示，去掉了“月 / 年”的切换。
+- 从侧栏切换页面时，旧的一页先淡出，新的一页再淡入，两页不再叠在一起；回到设置页时保留原来的滚动位置。
+- 设置页“深色和浅色任务栏上各档电量的样子”一行下面留出更大的间距。
+- 使用记录跟着连接实时走：耳机连着时每到一分钟，今天的时间和格子就更新；断开时当场结算；没人连着也照样在零点换到新的一天。鼠标在格子上移动时，气泡跟着指针走，日期和时长是指的那一天此刻的值。
+- 检查更新下载时，侧栏从一开始就显示进度条：文件大小还不知道时一条来回扫动，知道后按比例填满并在右边显示百分比。去掉了只有文字的阶段，也不再显示“已下载多少 MB”。
+- 首页右上角不再显示“状态记于几点”：它是上一次发现设备变化的时刻，容易看成当前时间。
+
+### 问题修复
+
+- “上次连接”的时间晚 8 小时。Windows 按本机时钟登记这个时间，EarBuddy 之前把它当成了 UTC；现在换算成真正的时刻，项目里所有时间都按系统时区显示。
+- 电量环在应用运行期间不跟着读数变：环里的弧一直是第一次读数时画的那张，断开后圆环还留着上次的颜色。现在弧随电量变化，断开后回到没连过的样子（灰色的环、变淡的耳机图标），电量那一行留空，不再显示“–”。
+- 首页热力图的格子在应用运行期间从不刷新，只有下面“今天多久”在变。
+- 拖动中的耳机会被页面的边缘、侧栏和标题栏裁掉。现在它浮在整个窗口的最上层。
+
+### 其他变更
+
+- 提 issue 的表单分成“问题”和“需求”两种，每一种都是中英双语。
+- 变更日志改成一份文件，每个版本先中文、后英文；GitHub Release 的说明也照这个写。
+- 贡献指南改成给贡献者看的开发流程：fork、分支、pull request。
+
+<!-- en -->
+
+### New Features
+
+- With the settings page's search open, the page behind it is blurred and dimmed, so the search no longer runs into it.
+- The “Panel transparency” slider says its share in percent.
+- “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
+
+### Improvements
+
+- The usage record is shown by the year alone; the “Month / Year” switch is gone.
+- A page changed from the sidebar goes out before the next one comes in, so the two are never seen on top of each other; the settings page keeps the scroll position it had.
+- More room under the title of “How each charge looks on a dark and on a light taskbar” in the settings.
+- The usage record keeps up with the connection: while the earbuds are connected, today's time and its square change as each minute of use ends; when they go it is settled at once; and with none connected it still changes to the new day at midnight. As the pointer moves over the squares the tooltip follows it, with the date and the duration of the day under it as they are.
+- While an update downloads, the sidebar shows its progress bar from the start: a sweep going across and back until the file's size is known, then the bar filling in proportion with the percent at its right. The text-only phase is gone, and “x MB downloaded” is not shown.
+- The home page's title no longer says when the state was noted: it was the moment of the last change, and read as the time now.
+
+### Bug Fixes
+
+- “Last connected” was eight hours late. Windows notes that time by the clock of the computer, and EarBuddy took it for UTC; it is now read as the moment it was, and every time in the app is shown by the clock of the system.
+- The rings did not follow the readings while the app ran: each arc stayed the one drawn at the first reading, and a ring kept its color after the earbuds went. The arc follows the charge now, and once they go the ring is as before they ever connected (the grey track, the dimmed mark); the line under it stays empty instead of a “–”.
+- The squares of the home page's heatmap never changed while the app ran; only “Today …” under them did.
+- An earbud being dragged was clipped by the page's edge, the sidebar and the title bar. It now shows over the whole window.
+
+### Chores
+
+- The issue forms: a bug report and a feature proposal, each in Chinese and in English.
+- The changelog is one file, each version in Chinese first and in English after; the notes of a GitHub Release are written the same way.
+- The contributing guide is the development flow for contributors: fork, branch, pull request.
 
 ## [1.2.0] - 2026-12-07
 
-### 变更
+<!-- zh -->
+
+### 新增功能
+
+- 使用记录：按天累计耳机连接着的时长，一天里多次连接累加；耳机连上、断开时更新，运行时每分钟更新一次今天的时间。记录和应用设置一起存在本机。首页下方是热力图：年视图是每周一列的格子，月视图是带日期的日历，用分段控件切换，中英文都适配。设置页“热力图”一节选主题色（默认的绿、蓝、橙、紫、红，照样子选），周标签、月份标签和颜色指示器各能开关。
+- 设置页顶部的搜索：点搜索框或按 `Ctrl+K`，输入后回车跳到那一行并高亮；滑块、开关都在内。
+- Windows 11 的“面板透明度”滑块（设置页“面板”一节）：调毛玻璃面板的透明程度，往左更透，往右更实。
+- 耳机连着时，首页环里的耳机图标可以往任意方向拖，松手后带一点弹性回到中间（[nsh gallery](https://nsh.dev/play/gallery/) 的 Physics：Spring、Bouncy）。
+- OTA 更新：只改了界面的新版本打成一个签名包，已安装的应用下载后下次启动直接运行它，不用重装；新包启动的前 10 秒出错时自动回到上一版。Release 流程在安装包之外同时发布这个包；新的 OTA 流程几分钟内只发代码包。更新清单从这一版起带签名（`latest.json.sig`）。
+
+### 体验优化
 
 - 界面快了很多：每个组件只在打开时构建一次。之前 `Text`、`View` 经 `kit.tsx` 转出，被当成普通组件，子节点按嵌套深度成倍重复构建，无头测试里首帧约 1 秒、切一次页约 0.8 秒；现在首帧约 70 毫秒，切页不到 1 毫秒。
 - 首页的电量环放大、居中；每次回到首页，环从 0 转到当前电量；环下的“低于提醒线”文字去掉了。耳机断开后，首页保持它连着时的环和图标。
@@ -20,30 +88,66 @@
 - 设备页：每行的“读取详情”收成行末的小按钮，点开在那一行下面展开；每台设备旁的“诊断信息”按钮去掉，设备地址和“诊断信息”按钮放到设置页的“诊断”一节。
 - 托盘图标：数字换成 [Tabler Icons](https://tabler.io/icons) 的数字；连着但没有读数时是一只绿色的耳机。
 - 下拉菜单的项之间留出间距；侧栏“立即刷新”的图标在读取时转动，读完才停；更新卡片出现时从上落下。
-- GitHub Actions：Release 的运行名带上版本号（`release: v1.2.0`，点按钮时在 `version` 里填版本号）；CI 只在有 pull request 或手动点的时候运行，推送到 main 不再触发（发版流程自己先跑测试）。
-- 文档：README 不再放截图列表，配图换成 `assets/promo/` 里的一套；`docs/screenshots/` 里的旧图去掉。
 
-### 新增
-
-- 使用记录：按天累计耳机连接着的时长，一天里多次连接累加；耳机连上、断开时更新，运行时每分钟更新一次今天的时间。记录和应用设置一起存在本机。首页下方是热力图：年视图是每周一列的格子，月视图是带日期的日历，用分段控件切换，中英文都适配。设置页“热力图”一节选主题色（默认的绿、蓝、橙、紫、红，照样子选），周标签、月份标签和颜色指示器各能开关。
-- 设置页顶部的搜索：点搜索框或按 `Ctrl+K`，输入后回车跳到那一行并高亮；滑块、开关都在内。
-- Windows 11 的“面板透明度”滑块（设置页“面板”一节）：调毛玻璃面板的透明程度，往左更透，往右更实。
-- 耳机连着时，首页环里的耳机图标可以往任意方向拖，松手后带一点弹性回到中间（[nsh gallery](https://nsh.dev/play/gallery/) 的 Physics：Spring、Bouncy）。
-- OTA 更新：只改了界面的新版本打成一个签名包，已安装的应用下载后下次启动直接运行它，不用重装；新包启动的前 10 秒出错时自动回到上一版。Release 流程在安装包之外同时发布这个包；新的 OTA 流程几分钟内只发代码包。更新清单从这一版起带签名（`latest.json.sig`）。
-
-### 修复
+### 问题修复
 
 - 耳机已经连上，应用仍显示“未连接”，也没有电量。判断连接时数的是“属于这台设备的声音设备”，而声音设备的设备类编号写错了几位，一直没有数到一个；有的 Windows 版本不再说明“整台设备是否已连接”，在那上面所有耳机都被当成了没连接。现在按挂在该设备节点下的声音设备判断，再看驱动有没有报告设备已断开（关着的耳机有，连着的没有）。Windows 没有记“上次连接”时，取这台设备最后一次上报电量的时间。
 - 安装包文件属性里的文件版本、产品版本是 0.0.0.0，现在是应用的版本号。
 
-### 移除
+### 其他变更
 
+- GitHub Actions：Release 的运行名带上版本号（`release: v1.2.0`，点按钮时在 `version` 里填版本号）；CI 只在有 pull request 或手动点的时候运行，推送到 main 不再触发（发版流程自己先跑测试）。
+- 文档：README 不再放截图列表，配图换成 `assets/promo/` 里的一套；`docs/screenshots/` 里的旧图去掉。
 - 充电盒的电量：不读了，也不显示了。设备上报的电池里叫充电盒的那一块不计入。
 - “界面动效”设置：动效跟着系统“减少动画”的设置走。
 
+<!-- en -->
+
+### New Features
+
+- The usage record: how long the earbuds were connected, added up by the day; it is counted again as one connects or goes, and once a minute while they stay. The record is kept on this computer with the settings. At the foot of the home page is a heatmap: by year, a column of days a week; by month, a calendar with its days numbered; moved between in the app's segmented control, in both languages. The "Heatmap" section of the settings picks its color (the default green, blue, orange, purple or red, from how each looks), and the week labels, the month labels and the color indicator each switch off.
+- The search at the top of the settings page: press the field or `Ctrl+K`, type, and Return goes to that row and lights it up; sliders and switches too.
+- The "Panel transparency" slider on Windows 11 (the "Panels" section of the settings): how see-through the frosted panes are, more to the left and less to the right.
+- While the earbuds are connected, the mark in a ring on the home page can be dragged any way, and springs back to the middle when let go (the [nsh gallery](https://nsh.dev/play/gallery/)'s Physics: Spring, Bouncy).
+- OTA updates: a newer version that changes the interface alone is a signed package, which an installed app downloads and runs from its next start with nothing installed; when the new code fails in its first ten seconds, the app goes back to what it ran before. The Release workflow publishes the package beside the installer, and the new OTA workflow publishes a package alone in minutes. From this version on, the update's manifest is signed (`latest.json.sig`).
+
+### Improvements
+
+- The interface is much faster: each thing is built once, as it opens. `Text` and `View` were handed on through `kit.tsx`, so they were taken for ordinary components and their children were built again for every level of nesting: in the headless tests the first frame took about a second and a change of page about 0.8 s. They take about 70 ms and under 1 ms now.
+- The home page's rings are larger and in the middle; each time the page is come back to, every ring sweeps round from nothing to its charge; the "below the line" words under a ring are gone. While the earbuds are away, the page keeps the rings and marks it had while they were connected.
+- "Which battery" is "Charge shown": each ear, or average. On each ear, the home page has a ring for the left earbud and one for the right, and the tray shows the lower of them; on average, one ring and the mean. A device that reports a single charge has the average alone. A choice saved by an earlier version, "lowest" or "case", reads as each ear now; the average stays.
+- The sidebar's pages and every segmented control are `nsh/base`'s `Tabs`, whose selected block the runtime moves itself; the heatmap is drawn with `nsh/base/plot`'s `Cell`, and the day under the pointer and how long it was are shown.
+- The settings page: the explanatory lines are gone, and so is the "Interface motion" setting; its title stays at the top with the rest scrolling under it; every page, come to, starts at its top.
+- Devices: each row's details are a small toggle at the row's end, and open under that row. The "Copy diagnostics" button beside each device is gone: the device's address and the button are in the settings page's "Diagnostics" section.
+- The tray icon: its digits are [Tabler Icons](https://tabler.io/icons)' digits now; connected with no reading, it is a green earbud.
+- The items of a drop-down stand a little apart; the sidebar's refresh mark turns while it reads and stops once it has; the update's card drops in as it shows.
+- Documentation: the README has no table of pictures any more, and its pictures are the set under `assets/promo/`; the old ones under `docs/screenshots/` are gone.
+
+### Bug Fixes
+
+- Earbuds that were connected showed "Not connected", with no charge. A connection was told by counting the sound endpoints that belong to the device, and the class of the sound endpoints was a digit out, so none was ever counted; and on a Windows that no longer says whether a device as a whole is connected, every earbud read as away. A connection is told now by the sound endpoints under a device's own nodes, and by whether its driver reports the device away (a switched-off earbud's does, a connected one's does not). Where Windows notes no "last connected", the time the device last said its charge is shown.
+- The file version and the product version in the installer's file properties were 0.0.0.0; they are the app's version now.
+
+### Chores
+
+- GitHub Actions: a Release run is named for its version (`release: v1.2.0`; the version is typed into `version` at the button); CI runs for a pull request or from the button alone, and no longer for a push to main (a release runs the tests first as it is).
+- The charging case's charge: neither read nor shown. The battery a device calls its case is left out of what it reports.
+- The "Interface motion" setting: motion follows the system's reduced-motion setting.
+
 ## [1.1.0] - 2026-12-07
 
-### 变更
+<!-- zh -->
+
+### 新增功能
+
+- 窗口右上角有最小化、最大化、关闭三个按钮。设置页的“窗口”一节里选关闭按钮做什么：关闭主界面，或者退出。
+- 界面语言可以选跟随系统、简体中文或 English，在设置页的“语言与外观”里，选了立即生效并保存，侧栏、三个页面、托盘菜单和通知一起换。
+- 外观可以选跟随系统、浅色或深色。Windows 11 22H2 及以上，窗体是系统的毛玻璃材质（Acrylic）；更早的 Windows 上是同样布局的纯色版。
+- 侧栏底部的卡片显示托盘正在跟随的那台耳机、它的连接状态和电量，旁边的按钮立即读取。
+- 在线更新：启动时查一次，运行期间每 6 小时再查一次。更新包在后台下载，侧栏左下角、设备信息的上方显示进度；下载完，窗口关着就自己重启换上，开着就等点“重新启动”，退出时也会装上。重启前先等安全软件放开程序的文件；重启后没换上会再试一次，两次都没换上就改为提示到 GitHub 下载安装包。设置页的“更新”一节里可以关掉检查、手动查一次。
+- 查更新和下载更新包的请求都照 Windows 的系统代理设置走，和浏览器一样，应用运行中开关代理也跟得上。连不上 GitHub 时，“检查更新”写明连不上 GitHub、去看网络或代理。
+
+### 体验优化
 
 - 界面按[设计稿](design/ui-sketch.html)重做：左侧栏固定，右侧内容自己滚动。内容区照 Vercel 设计规范。设置页的选项是一排排胶囊控件。
 - 首页的电量改画成圆环：灰色的轨道，有颜色的一段弧，环里是这一块的图形。左耳、右耳各一个环。原来的电量条去掉了。
@@ -57,34 +161,73 @@
 - 设置页写明 Windows 把电量记在哪里、靠什么判断已连接；首页和设备页加了“复制诊断信息”。
 - 界面文字之外，图标换成 [Lucide](https://lucide.dev) 的十一个图标。
 
-### 新增
-
-- 窗口右上角有最小化、最大化、关闭三个按钮。设置页的“窗口”一节里选关闭按钮做什么：关闭主界面，或者退出。
-- 界面语言可以选跟随系统、简体中文或 English，在设置页的“语言与外观”里，选了立即生效并保存，侧栏、三个页面、托盘菜单和通知一起换。
-- 外观可以选跟随系统、浅色或深色。Windows 11 22H2 及以上，窗体是系统的毛玻璃材质（Acrylic）；更早的 Windows 上是同样布局的纯色版。
-- 侧栏底部的卡片显示托盘正在跟随的那台耳机、它的连接状态和电量，旁边的按钮立即读取。
-- 在线更新：启动时查一次，运行期间每 6 小时再查一次。更新包在后台下载，侧栏左下角、设备信息的上方显示进度；下载完，窗口关着就自己重启换上，开着就等点“重新启动”，退出时也会装上。重启前先等安全软件放开程序的文件；重启后没换上会再试一次，两次都没换上就改为提示到 GitHub 下载安装包。设置页的“更新”一节里可以关掉检查、手动查一次。
-- 查更新和下载更新包的请求都照 Windows 的系统代理设置走，和浏览器一样，应用运行中开关代理也跟得上。连不上 GitHub 时，“检查更新”写明连不上 GitHub、去看网络或代理。
-- 发版的 Release 里多一个更新包和版本清单 `latest.json`，带中英文的更新说明；从这一版起，之后的新版本由应用自己下载。
-- `scripts/build-installer.ps1` 生成带版本号的安装包 `EarBuddy-Setup-<版本>.exe`，发布者字段写的是 bluedev_；同目录还有一个免安装的 zip。
-- 应用图标可以重新生成：`scripts/make-icon.cjs` 从耳机轮廓写出 `assets/mark.svg`，`scripts/render-icon.ps1` 渲染成 `assets/icon.png`。
-- 文档中英各一份：`README`、`CONTRIBUTING`、`CHANGELOG`、`THIRD_PARTY_NOTICES`，顶部有语言切换和章节跳转。
-- GitHub Actions：每次提交跑 `nsh check`、`nsh test`、`nsh build`。发版在 Actions 页点“Run workflow”，或者推一个 `v<版本>` 标签：先跑测试，再构建安装包并发布 Release。
-
-### 修复
+### 问题修复
 
 - 托盘卡片上的“主窗口”按钮点了没有反应。
 - 设备页的状态一栏在低电量时写不下，压到了电量一栏上；现在这一栏用的是短词。
 - 耳机已经连上却显示没有状态：判断连接时多看了几处 Windows 留下的记录（声音设备、设备容器、低功耗蓝牙的在位状态）。
 
-### 移除
+### 其他变更
 
+- 发版的 Release 里多一个更新包和版本清单 `latest.json`，带中英文的更新说明；从这一版起，之后的新版本由应用自己下载。
+- `scripts/build-installer.ps1` 生成带版本号的安装包 `EarBuddy-Setup-<版本>.exe`，发布者字段写的是 bluedev_；同目录还有一个免安装的 zip。
+- 应用图标可以重新生成：`scripts/make-icon.cjs` 从耳机轮廓写出 `assets/mark.svg`，`scripts/render-icon.ps1` 渲染成 `assets/icon.png`。
+- 文档中英各一份：`README`、`CONTRIBUTING`、`CHANGELOG`、`THIRD_PARTY_NOTICES`，顶部有语言切换和章节跳转。
+- GitHub Actions：每次提交跑 `nsh check`、`nsh test`、`nsh build`。发版在 Actions 页点“Run workflow”，或者推一个 `v<版本>` 标签：先跑测试，再构建安装包并发布 Release。
 - three.js 的 3D 首页，连同它的 WebView2 容器。
+
+<!-- en -->
+
+### New Features
+
+- Minimize, maximize and close buttons at the window's top right. The "Window" section of the settings says what the close button does: hide the window, or quit.
+- The language can follow the system, be Simplified Chinese or English, under "Language and appearance". It takes effect at once and is saved; the sidebar, the three pages, the tray menu and the notifications change with it.
+- The appearance can follow the system, be light or dark. On Windows 11 22H2 and later the window is the system's acrylic; on earlier Windows it is the same layout in flat colors.
+- The card at the foot of the sidebar shows the earbuds the tray follows, their connection and their charge, with a button that reads again now.
+- Updates from inside the app: a look when it starts and every six hours while it runs. A newer version is downloaded in the background, with its progress in the sidebar above the device's card; once it is in, the app restarts into it when its window is away, waits for Restart when the window is open, and puts it in place as it quits. Before a restart it waits for security software to let go of the app's files; a restart that does not put the update in place is made once more, and then the installer on GitHub is pointed at. The "Updates" section of the settings turns the look off and checks on request.
+- The look for an update, and its download, go by the proxy Windows' settings name, as a browser's traffic does, and follow one turned on or off while the app runs. Where GitHub cannot be reached, "Check now" says so and points at the network or the proxy.
+
+### Improvements
+
+- The interface was redone after the [design sketch](design/ui-sketch.html): a fixed sidebar at the left, the content scrolling on its own. The content follows the Vercel design rules. The settings page is rows of capsule controls.
+- The charge on Home is drawn as rings: a grey track, a colored arc, and the battery's mark inside the ring. One ring for the left earbud and one for the right. The old charge bars are gone.
+- Switching pages no longer flickers: each page keeps a layer of its own and stays mounted; the old one fades out and the new one fades in from blank.
+- The charging case's charge shows only when the device reports it: Home has one more ring, and the charge text, the lowest charge, the state color and the low battery warning all count it; "Which battery" in the settings has "Case". When the device does not report the case, the interface has no case.
+- Color is for states alone: connected green, charge low amber, under the line red, not connected grey, with the state written beside it.
+- The tray: a left click opens the window; a right click opens the menu with Home, Devices, Settings, the current reading, Refresh now, Open at login, Restart and Quit.
+- The tray icon was redrawn: three styles (percent, battery bar, signal bars), and two state drawings ("not connected", "connected with no reading") that use the earbud of the home page's rings.
+- The app icon was redrawn: a battery seven tenths full, the earbud in it. The mark in the title bar is that earbud too.
+- The settings page ends in one line: the version, the repository link and "Open-source licences". It opens a dialog listing EarBuddy (MIT), Lucide (ISC) and the two Noun Project icons (CC BY 3.0, with their makers and links).
+- The settings page says where Windows keeps the charge and how a connection is told; "Copy diagnostics" on Home and on Devices.
+- The interface's icons are eleven from [Lucide](https://lucide.dev).
+
+### Bug Fixes
+
+- The "Main window" button on the tray card did nothing.
+- The state column of the devices table did not fit a low charge and ran into the charge column; it uses short words now.
+- Earbuds that were connected showed no state: telling a connection now also looks at what Windows keeps elsewhere (the sound endpoint, the device container, the presence of the LE device). 
+
+### Chores
+
+- A Release carries the update archive and the manifest `latest.json` with the notes in Chinese and English; from this version on, the app downloads the next ones itself.
+- `scripts/build-installer.ps1` builds the versioned installer `EarBuddy-Setup-<version>.exe` with bluedev_ as the publisher, and a portable zip beside it.
+- The app icon can be generated again: `scripts/make-icon.cjs` writes `assets/mark.svg` from the earbud's outlines, and `scripts/render-icon.ps1` renders it to `assets/icon.png`.
+- The documentation has a Chinese and an English copy: `README`, `CONTRIBUTING`, `CHANGELOG` and `THIRD_PARTY_NOTICES`, with a language switch and section links at the top.
+- GitHub Actions: every commit runs `nsh check`, `nsh test` and `nsh build`. A release starts with "Run workflow" on the Actions page, or with a pushed `v<version>` tag: it runs the tests, builds the installer and publishes a Release.
+- The three.js 3D home page, with its WebView2 container.
 
 ## [1.0.0] - 2026-12-04
 
-首个可用版本。
+<!-- zh -->
 
+首个可用版本。
 - 托盘图标三种样式（百分比、电量条、信号塔），颜色跟随任务栏的深浅，低电量变红并发 Windows 通知。
 - 主窗口三个页面：首页、设备、设置；点托盘图标弹出状态卡片。
 - Rust 模块读 Windows 记下的电量，不向耳机发指令。
+
+<!-- en -->
+
+The first usable release.
+- A tray icon in three styles (percent, battery bar, signal bars) that takes the taskbar's color, turns red on a low charge and posts a Windows notification.
+- A window with three pages: Home, Devices, Settings; the tray icon opened a status card.
+- A Rust module reads the charge Windows keeps; no command goes to the earbuds.
