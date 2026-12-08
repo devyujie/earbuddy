@@ -1,11 +1,18 @@
 // `nsh test` runs this file in a headless runner: how the use of the earbuds
 // is counted by the day, kept and read back, and drawn as a heatmap.
 import { expect, test } from "nsh/test";
-import { count, dayBefore, dayOf, durationText, nextMidnight, nextStep, read, spent, type Counting } from "../state/usage";
+import type { Device, Snapshot } from "earbuddy-native";
+import { connectedOf, count, dayBefore, dayOf, durationText, nextMidnight, nextStep, read, samePlugged, spent, type Counting } from "../state/usage";
 import { fullest, levelOf, monthMarks, palette, weekdayName, yearWeeks } from "../ui/heatmap";
 
 /** A local date, read back as the time it begins. */
 const at = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0): number => new Date(year, month, day, hour, minute, second).getTime();
+
+/** A paired device as far as the count reads it. */
+const device = (id: string, connected: boolean, isAudio = true): Device => ({ id, connected, isAudio, batteries: [] } as unknown as Device);
+
+/** A reading that found these devices. */
+const found = (...devices: Device[]): Snapshot => ({ devices, bluetoothAvailable: true, scannedAt: null, scanMs: null, windows: null } as unknown as Snapshot);
 
 /** The day of the month of a day of the grid, `null` where the grid has none. */
 const dates = (week: readonly ({ at: number } | null)[]): (number | null)[] => week.map((day) => (day === null ? null : new Date(day.at).getDate()));
@@ -66,6 +73,19 @@ test("the count takes the time while an earbud is connected, and ends it when it
   expect(slept.state.since).toBe(at(2026, 11, 7, 12));
   // Five minutes is still one stretch.
   expect(count({ previous: at(2026, 11, 7, 11, 55), since: at(2026, 11, 7, 11, 57) }, {}, at(2026, 11, 7, 12, 2), true, at(2026, 11, 7, 11, 57)).record).toEqual({ "2026-12-07": 300 });
+});
+
+test("an earbud connecting or going is a change, and a charge that moved alone is none", () => {
+  // Two earbuds connected, then one of them at another charge: the same earbuds, in the same order.
+  expect(samePlugged(connectedOf(found(device("a", true), device("b", true))), connectedOf(found(device("a", true), device("b", true))))).toBe(true);
+  // One gone, one come, a third one come besides: each is a change.
+  expect(samePlugged(connectedOf(found(device("a", true), device("b", true))), connectedOf(found(device("a", true))))).toBe(false);
+  expect(samePlugged(connectedOf(found(device("a", true))), connectedOf(found(device("a", true), device("b", true))))).toBe(false);
+  expect(samePlugged([], connectedOf(found(device("a", false))))).toBe(true);
+  // Read in another order, too, is another reading of what is connected.
+  expect(samePlugged(connectedOf(found(device("a", true), device("b", true))), connectedOf(found(device("b", true), device("a", true))))).toBe(false);
+  // A device that is not for sound (a mouse) is no earbud, connected or not.
+  expect(samePlugged([], connectedOf(found(device("m", true, false))))).toBe(true);
 });
 
 test("the count wakes as each minute of use ends while an earbud is connected, and at midnight whatever is connected", () => {
