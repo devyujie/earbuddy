@@ -4,6 +4,7 @@
 // stands.
 import { expect, open, test } from "nsh/test";
 import { UPDATES } from "./src/lib/features";
+import type { Device, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
@@ -263,3 +264,111 @@ test("the window's three show the pointer: the close one red, the others washed"
   expect(second.texts()).toEqual([]);
   expect(second.storage()["earbuddy.updateWindow.v1"]).toBeUndefined();
 });
+
+/** What Windows reported of the devices, as a test sets it: it stands in for the reading the crate shares, which the app asks for again each time the devices are read now. */
+let reported: Snapshot = { devices: [], bluetoothAvailable: true, scannedAt: null };
+
+/** The app reads `reported`, at its start and at every refresh. */
+const devices: Record<string, Record<string, () => unknown>> = { "earbuddy-native": { "Bluetooth.devices": () => reported, "Bluetooth.refresh": () => reported } };
+
+/** A pair of earbuds as Windows reports one, connected and saying its charge (under an address that is no device's), as `over` has it otherwise. */
+function earbuds(over: Partial<Device>): Device {
+  return {
+    id: "AABBCCDDEEFF",
+    name: "Soundbuds",
+    address: "AA:BB:CC:DD:EE:FF",
+    transport: "classic",
+    isAudio: true,
+    connected: true,
+    connectedBy: "container",
+    reportsBattery: true,
+    batterySource: "device",
+    batteries: [{ role: "left", level: 80 }, { role: "right", level: 75 }],
+    lowest: 75,
+    instanceId: "BTHENUM\\DEV_AABBCCDDEEFF\\7&1",
+    services: ["audio", "hands-free"],
+    report: [],
+    ...over,
+  };
+}
+
+test("the rings say what is read and stand empty when the earbuds go, and the record grows by the minute while they are connected", async () => {
+  // Ten in the morning by the clock of the system; its time moves only as the test moves it.
+  const start = new Date(2026, 11, 7, 10).getTime();
+  const seen = (ms: number) => (start + ms) / 1000;
+  reported = { devices: [earbuds({ lastConnected: seen(0) })], bluetoothAvailable: true, scannedAt: seen(0) };
+  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  // The rings' charges: what stands between how often Windows is read (beside the title) and the record's title, a charge alone.
+  const charges = () => {
+    const texts = app.texts();
+    const from = texts.indexOf(word("每 5 秒读取", "Reads every 5 s")) + 1;
+    return texts.slice(from, texts.indexOf(word("使用记录", "Usage"))).filter((text) => /^\d+%$|^–$/.test(text));
+  };
+  await until(() => charges().includes("80%"));
+  expect(charges()).toEqual(["80%", "75%"]);
+  expect(app.texts()).toContain(word("已连接", "Connected"));
+  // How often Windows is read stands beside the state; the clock of the last change no longer does.
+  expect(app.texts().filter((text) => /记于|Noted /.test(text))).toEqual([]);
+  expect(app.texts()).toContain(word("今天 不到 1 分钟", "Today under a minute"));
+
+  // Another reading finds the charge different: the rings say it.
+  reported = { devices: [earbuds({ batteries: [{ role: "left", level: 40 }, { role: "right", level: 35 }], lowest: 35 })], bluetoothAvailable: true, scannedAt: seen(0) };
+  await app.press("id:device-refresh");
+  await until(() => charges().includes("40%"));
+  expect(charges()).toEqual(["40%", "35%"]);
+
+  // A minute of use goes by (the refresh mark turns for a moment first), and the record says so.
+  await app.clock!.fastForward(61_000);
+  await until(() => app.texts().includes(word("今天 1 分钟", "Today 1 min")));
+
+  // The earbuds go. Windows keeps the last charge it heard on the device's node, but it is no reading: the rings stand empty, as before the earbuds ever connected, and nothing says a charge.
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", lastConnected: seen(61_000) })], bluetoothAvailable: true, scannedAt: seen(61_000) };
+  await app.press("id:device-refresh");
+  await until(() => app.texts().some((text) => text === word("未连接", "Not connected")));
+  expect(charges()).toEqual([]);
+  // When they were last with the computer is said by the clock of the system.
+  expect(app.texts().filter((text) => text.includes("12-07 10:01")).length).toBeGreaterThan(0);
+  // What was counted stands, and is kept.
+  await until(() => (JSON.parse(app.storage()["earbuddy.usage.v1"] ?? "{}")["2026-12-07"] ?? 0) >= 60);
+});
+
+test("a device's details open in a dialog from its row, and the dialog's close button puts them away", async () => {
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  await app.press(word("设备", "Devices"));
+  await until(() => app.texts().includes(word("查看详情", "Details")));
+  // The row says the state, the charge and when it last connected; how they were told is the dialog's.
+  const told = word("怎么判断已连接", "How a connection is told");
+  expect(app.texts()).not.toContain(told);
+  expect(app.texts()).not.toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
+
+  await app.press("id:device-details-open");
+  expect(app.texts()).toContain(told);
+  expect(app.texts()).toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
+  expect(app.texts()).toContain(word("有的服务", "Its services"));
+
+  await app.press("id:device-details-close");
+  await until(() => !app.texts().includes(told));
+  expect(app.texts()).not.toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
+});
+
+test("without an earbud connected the record still changes day at midnight", async () => {
+  // Ten seconds to midnight by the clock of the system.
+  const start = new Date(2026, 11, 7, 23, 59, 50).getTime();
+  reported = { devices: [], bluetoothAvailable: true, scannedAt: start / 1000 };
+  const app = await open("./App.tsx", {
+    ...DESKTOP,
+    clock: { time: start },
+    storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) },
+    modules: devices,
+  });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  await until(() => app.texts().includes(word("今天 1 小时", "Today 1 h")));
+  // Midnight passes: the day the page speaks of is the new one, which has no use yet.
+  await app.clock!.fastForward(20_000);
+  await until(() => app.texts().includes(word("今天 不到 1 分钟", "Today under a minute")));
+  expect(app.texts()).not.toContain(word("今天 1 小时", "Today 1 h"));
+});
+

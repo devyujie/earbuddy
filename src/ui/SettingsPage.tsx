@@ -51,7 +51,7 @@ export function SettingsPage() {
   const sources = (): readonly Segment<LevelSource>[] => sourcesOf(monitor.tray().device).map((value) => ({ value, label: SOURCE_NAME()[value] }));
   const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
-    <Page title={() => s("settings")} shown={() => page() === "settings"} top={<SearchField />}>
+    <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
       <Section title={s("trayIconSection")}>
         <Row title={s("trayPreviewTitle")} setting="preview" stacked first>
           <TrayPreview />
@@ -121,7 +121,10 @@ export function SettingsPage() {
       <If when={GLASS}>
         <Section title={s("paneSection")}>
           <Row title={s("frost")} setting="frost" hint={s("frostHint")}>
+            <View class="flex-row items-center gap-3">
             <Range label={s("frost")} value={config().frost} least={FROST_LEAST} most={FROST_FULL} onChange={(frost) => void update({ frost })} testID="frost" />
+            <Text class="w-9 shrink-0 text-right text-[13px] leading-[18px] text-muted-foreground tabular-nums" testID="frost-value">{config().frost}%</Text>
+          </View>
           </Row>
         </Section>
       </If>

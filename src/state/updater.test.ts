@@ -89,12 +89,12 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   expect(busy()).toBe(true);
   expect(updateLine()).toBe("Downloading version 1.2.0");
 
-  // Without the whole: what came. With it: its share, told at the most ten times a second.
+  // Without the whole: nothing is said of how far it is (the sidebar's bar sweeps on its own). With it: its share, told at the most ten times a second.
   given.tell?.({ received: 3 * 1048576 });
   expect(updateState()).toMatchObject({ received: 3 * 1048576, total: null });
-  expect(updateMeasure()).toBe("3.0 MB downloaded");
+  expect(updateMeasure()).toBe("");
   given.tell?.({ received: 25, total: 100 });
-  expect(updateMeasure()).toBe("3.0 MB downloaded");
+  expect(updateMeasure()).toBe("");
   await new Promise((resolve) => setTimeout(resolve, 130));
   given.tell?.({ received: 50, total: 100 });
   expect(updateMeasure()).toBe("50%");
@@ -371,7 +371,7 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   expect(updateLine({ ...state, phase: "failed", failed: "download" })).toBe("新版本没能下载完。");
   expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("新版本没能换上，请到 GitHub 下载安装包。");
   expect(updateMeasure({ ...state, phase: "downloading", received: 50 })).toBe("50%");
-  expect(updateMeasure({ ...state, phase: "downloading", received: 3 * 1048576 + 50000, total: null })).toBe("已下载 3.0 MB");
+  expect(updateMeasure({ ...state, phase: "downloading", received: 3 * 1048576 + 50000, total: null })).toBe("");
   expect(updateMeasure({ ...state, phase: "ready", received: 50 })).toBe("");
   await save({ language: "system" });
 });

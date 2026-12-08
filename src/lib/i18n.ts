@@ -70,7 +70,8 @@ export const strings = {
   openAtLoginHint: { zh: "登录 Windows 时自己启动。", en: "It starts itself when you sign in to Windows." },
   openUnavailableHint: { zh: "安装后才可以设置。", en: "(available once the app is installed)" },
   reset: { zh: "恢复默认", en: "Reset to defaults" },
-  updatedLine: { zh: "状态记于 {time} · 每 {n} 秒读取", en: "Noted {time} · reads every {n} s" },
+  // How often Windows is read, beside the state at the title's right.
+  readsEvery: { zh: "每 {n} 秒读取", en: "Reads every {n} s" },
   keptIn: { zh: "电量记在", en: "Charge kept in" },
   services: { zh: "有的服务", en: "Its services" },
   instance: { zh: "设备节点", en: "Device node" },
@@ -150,7 +151,9 @@ export const strings = {
   // Devices.
   pairedCount: { zh: "配对过 {n} 台", en: "{n} paired" },
   pairedEarbuds: { zh: "这台电脑配对过的耳机", en: "Earbuds paired with this computer" },
-  readDetail: { zh: "读取详情", en: "Details" },
+  // What a row of the table opens: a dialog with all that was read of the device.
+  details: { zh: "查看详情", en: "Details" },
+  deviceDetails: { zh: "设备详情", en: "Device details" },
   thisReading: { zh: "这次读到的", en: "What was read" },
   readingKept: { zh: "Windows 把它的电量记在{where}，每 {n} 秒读一次。", en: "Windows keeps its charge in {where} and it is read every {n} s." },
   now: { zh: "现在", en: "Now" },
@@ -196,7 +199,6 @@ export const strings = {
   updateChecking: { zh: "正在检查更新…", en: "Checking…" },
   updateDownloading: { zh: "正在下载新版本 {version}", en: "Downloading version {version}" },
   updateDownloadingShort: { zh: "正在下载", en: "Downloading" },
-  updateReceived: { zh: "已下载 {n} MB", en: "{n} MB downloaded" },
   updateCurrent: { zh: "已是最新版本。", en: "This is the newest version." },
   updateReady: { zh: "新版本 {version} 已下载，重新启动后换上。", en: "Version {version} is downloaded and runs after a restart." },
   // As the sidebar's narrow block says it.
@@ -214,14 +216,10 @@ export const strings = {
   diagnosticsSection: { zh: "诊断", en: "Diagnostics" },
   // The usage record, as a heatmap at the foot of the home page.
   usageTitle: { zh: "使用记录", en: "Usage" },
-  viewMonth: { zh: "月", en: "Month" },
-  viewYear: { zh: "年", en: "Year" },
   usageToday: { zh: "今天 {time}", en: "Today {time}" },
   usageLess: { zh: "少", en: "Less" },
   usageMore: { zh: "多", en: "More" },
   usageEmpty: { zh: "连上耳机后，这里记下每天用了多久。", en: "Connect the earbuds, and how long each day they were used is kept here." },
-  monthEarlier: { zh: "上一个月", en: "Earlier month" },
-  monthLater: { zh: "下一个月", en: "Later month" },
   durationUnder: { zh: "不到 1 分钟", en: "under a minute" },
   durationMinutes: { zh: "{n} 分钟", en: "{n} min" },
   durationHour: { zh: "{h} 小时", en: "{h} h" },

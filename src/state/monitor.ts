@@ -32,7 +32,7 @@ export function batteryText(device: Device): string {
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
 }
 
-/** A moment as "MM-DD HH:mm"; the word for never without one. */
+/** A moment as "MM-DD HH:mm" by the clock of the system, where the person is; the word for never without one. */
 export function timeText(seconds: number | null | undefined): string {
   if (seconds == null) return s("never");
   const date = new Date(seconds * 1000);
@@ -86,13 +86,6 @@ export function linkOf(device: Device | null, threshold: number, short = false):
   return { tone: "ok", text: s("connected") };
 }
 
-/** A moment as "HH:mm". */
-export function clockText(seconds: number | null | undefined): string {
-  if (seconds == null) return "--:--";
-  const date = new Date(seconds * 1000);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
 /** What the tray shows, decided from the devices and the settings. */
 export interface TrayStatus {
   state: TrayState;
@@ -143,18 +136,24 @@ export interface Monitor {
   taskbarLight: Accessor<boolean>;
 }
 
-/** What Rust read, once it answered: its readings, shared by all that shows them. */
-let read: { snapshot: Accessor<Snapshot>; desktop: Accessor<Desktop> } | null = null;
-/** Counts the moment Rust answered, for what was made before it to read it from then on. */
-const linked = signal(0);
-
 /** Shown before the first reading: no devices, and nothing the matter. */
 const NOTHING_YET: Snapshot = { devices: [], bluetoothAvailable: true, scannedAt: null, scanMs: null };
 
-const snapshot: Accessor<Snapshot> = () => {
-  linked();
-  return read ? read.snapshot() : NOTHING_YET;
-};
+/**
+ * What was read last, the one reading everything shows. It is a signal of
+ * the app's own: Rust's periodic readings are copied into it as they change,
+ * and a reading of the app's own (the sidebar's refresh mark) into it as it
+ * returns.
+ */
+const latest = signal<Snapshot>(NOTHING_YET);
+
+/** Whether the taskbar is light, once Rust said; dark before. */
+let light: Accessor<boolean> | null = null;
+
+/** Whether Rust answered its first reading: until then nothing claims there are no devices. */
+const answered = signal(false);
+
+const snapshot: Accessor<Snapshot> = latest;
 
 // Plain functions, not memos: each is read in the reactive expression that
 // needs it, which tracks the readings it touched, and a handful of devices
@@ -168,14 +167,19 @@ const devices: Accessor<Device[]> = () => {
 export const monitor: Monitor = {
   snapshot,
   devices,
-  tray: () => trayStatus(devices(), settings(), read !== null),
-  taskbarLight: () => {
-    linked();
-    return read ? read.desktop().taskbarLight : false;
-  },
+  tray: () => trayStatus(devices(), settings(), answered()),
+  taskbarLight: () => light?.() ?? false,
 };
 
 let started = false;
+
+/**
+ * A reading of the runtime's as an accessor, whichever way the runtime hands
+ * it over: as its accessor (followed as it changes), or as what such an
+ * accessor holds, which then stands as it is (a stand-in's, where no
+ * accessor can cross: a headless test's).
+ */
+const held = <T>(given: unknown): Accessor<T> => (typeof given === "function" ? (given as Accessor<T>) : () => given as T);
 
 /**
  * Starts reading the devices and keeps the readings coming. Call it once,
@@ -189,14 +193,32 @@ export function startMonitor(): void {
   started = true;
   void (async () => {
     try {
-      const devicesRead = await Bluetooth.devices();
-      const desktop = await Bluetooth.desktop();
-      read = { snapshot: devicesRead, desktop };
-      linked.update((count) => count + 1);
+      const devicesRead = held<Snapshot>(await Bluetooth.devices());
+      const desktop = held<Desktop>(await Bluetooth.desktop());
+      light = () => desktop().taskbarLight;
+      // Every reading of Rust's that finds the devices different is shared there: it is the app's reading from then on.
+      effect(() => latest.set(devicesRead()));
+      answered.set(true);
     } catch (error) {
       console.error("monitor:", error);
     }
   })();
+}
+
+/**
+ * Reads the devices again now, as the sidebar's refresh mark and the tray's
+ * menu ask: what it read stands from then, as each periodic reading's does.
+ * A failure is said in the log.
+ */
+export async function refreshDevices(): Promise<void> {
+  try {
+    const taken = await Bluetooth.refresh();
+    // A reading that found the same devices says nothing new (as Rust's periodic ones share only one that found them different).
+    const shown = latest();
+    if (taken.bluetoothAvailable !== shown.bluetoothAvailable || JSON.stringify(taken.devices) !== JSON.stringify(shown.devices)) latest.set(taken);
+  } catch (error) {
+    console.warn("refresh:", error);
+  }
 }
 
 /** Whether Windows lets the app show notifications, as far as it has said. */
@@ -249,3 +271,4 @@ async function postLowBattery(device: Device): Promise<void> {
     console.warn("notification:", error);
   }
 }
+

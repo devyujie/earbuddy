@@ -3,6 +3,9 @@ import {
   Scroll,
   Text,
   View,
+  Easing,
+  cleanup,
+  createAnimatedValue,
   effect,
   signal,
   token,
@@ -14,7 +17,7 @@ import {
   type ViewRef,
   type ViewStyle,
 } from "nsh";
-import { Button as Pressable, Select, Slider, Switch as BaseSwitch, Tab, Tabs, type SelectItem, type SliderValue } from "nsh/base";
+import { Button as Pressable, Dialog, Progress, Select, Slider, Switch as BaseSwitch, Tab, Tabs, type SelectItem, type SliderValue } from "nsh/base";
 import { s } from "../lib/i18n";
 import { traySvg, type TrayMode } from "../lib/trayIcons";
 import { motion } from "../state/appearance";
@@ -185,7 +188,6 @@ function TrayGlyph(props: { mode: TrayMode }) {
 
 /** A setting's switch, 40 by 24: a white knob on a track that turns green on. */
 export function Switch(props: { on: Accessor<boolean>; onChange: (on: boolean) => void; label: string; disabled?: Accessor<boolean> }) {
-  const moving = motion();
   return (
     <BaseSwitch
       checked={props.on()}
@@ -199,7 +201,7 @@ export function Switch(props: { on: Accessor<boolean>; onChange: (on: boolean) =
         backgroundColor: props.on() ? token("ok-fill") : token("switch-off"),
         boxShadow: GLASS && !props.on() ? `inset 0 0 0 1px ${token("rim")}` : undefined,
         transitionProperty: "background-color",
-        transitionDuration: moving ? 250 : 0,
+        transitionDuration: motion() ? 250 : 0,
         transitionTimingFunction: CURVES.out,
       }}
       thumbClass="h-[18px] w-[18px] rounded-full"
@@ -209,7 +211,7 @@ export function Switch(props: { on: Accessor<boolean>; onChange: (on: boolean) =
         boxShadow: "0 3px 8px #0000002e, 0 0 0 0.5px #0000000d",
         translate: props.on() ? "22px 0px" : "0px 0px",
         transitionProperty: "translate",
-        transitionDuration: moving ? 420 : 0,
+        transitionDuration: motion() ? 420 : 0,
         transitionTimingFunction: CURVES.slide,
       }}
     />
@@ -264,21 +266,95 @@ export function Range(props: { label: string; value: number; least: number; most
   );
 }
 
+// ============ Dialogs ============
+
+/**
+ * A dialog with one card in the middle of the window, over the page dimmed
+ * behind it: `nsh/base`'s `Dialog`, which takes Escape, a press beside the
+ * card and the window's keys itself. Its title and a round close button
+ * stand first; `width` is the card's. Every dialog of the app is this one.
+ */
+export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
+  return (
+    <Dialog
+      open={props.shown()}
+      animation={motion() ? "fade" : "none"}
+      accessibilityLabel={props.label}
+      onOpenChange={(event) => {
+        if (!event.open) props.hide();
+      }}
+      // The layer fills the window: the card centres itself in it, over the dimmed page.
+      backdropClass="bg-black/30"
+      class="m-auto flex-col p-5"
+      style={{ width: props.width ?? 520, borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040` }}
+      testID={`${props.id}-dialog`}
+    >
+      <View class="flex-row items-center justify-between">
+        <Text class={`${ROLE.heading} min-w-0 truncate`}>{props.title()}</Text>
+        <Pressable onPress={props.hide} testID={`${props.id}-close`} accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:opacity-70">
+          <Icon name="close" color={token("muted-foreground")} size={15} />
+        </Pressable>
+      </View>
+      {props.children}
+    </Dialog>
+  );
+}
+
+// ============ How far ============
+
+/** The fill's glide to a new share of a bar, on the curve nsh's kit moves with (`nsh-gallery-ui`'s `progressGlide`). */
+const GLIDE = "w-full transition duration-180 ease-[cubic-bezier(0.2,0,0,1)]";
+
+/**
+ * How far something is, as a thin bar: `nsh/base`'s `Progress` in the app's
+ * colors. With the share known the fill glides to it; with it unknown (a
+ * download whose size is not said yet), a third of the track crosses it and
+ * back, looped natively so that no step of the app's goes for each crossing,
+ * and rests in the middle where nothing moves.
+ */
+export function Bar(props: { value?: number; unknown?: boolean; label: string; testID?: string }) {
+  const sweep = createAnimatedValue(0);
+  const travel = createAnimatedValue(0);
+  // Two thirds of the track: how far the third that sweeps crosses.
+  const cross = (bounds: Bounds) => travel.set((bounds.size.width * 2) / 3);
+  effect(() => {
+    void sweep.stop();
+    if (motion()) sweep.set(0.5);
+    else void sweep.keyframes([0, 1], { duration: 800, easing: Easing.bezier(0.42, 0, 0.58, 1), iterations: "infinite", direction: "alternate" });
+  });
+  cleanup(() => void sweep.stop());
+  const fill = { height: 4, borderRadius: 2, backgroundColor: token("foreground") };
+  const share = Math.max(0, Math.min(100, props.value ?? 0));
+  return (
+    <Progress
+      value={props.unknown ? undefined : share}
+      indeterminate={props.unknown}
+      accessibilityLabel={props.label}
+      testID={props.testID}
+      onLayout={(event) => cross(event.bounds)}
+      trackStyle={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: token("ring-track") }}
+      indicatorClass={props.unknown ? "w-1/3" : motion() ? GLIDE : "w-full"}
+      indicatorStyle={props.unknown ? { ...fill, transform: [{ translateX: sweep.mul(travel) }] } : { ...fill, translate: `${share - 100}% 0` }}
+    />
+  );
+}
+
 // ============ Layout ============
 
 /**
  * A page whose first line stays: its title at the top of the paper, and what
  * else the page has under it, scrolling on its own when the window is short.
  * Each time `shown` turns true, the page being come to, its content stands
- * at the top again. `top` is what stands at the title's right.
+ * at the top again, unless the page keeps its place (`keep`). `top` is what
+ * stands at the title's right.
  */
-export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
+export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; keep?: boolean; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
     const shown = props.shown();
     untracked(() => {
-      if (seen && shown) scroll?.scrollTo({ y: 0 });
+      if (seen && shown && !props.keep) scroll?.scrollTo({ y: 0 });
     });
     seen = true;
   });
@@ -349,7 +425,7 @@ export function Row(props: { title: string; hint?: string; children?: JSX.Elemen
   return (
     <View
       ref={props.setting === undefined ? undefined : rowOf(props.setting)}
-      class={`${props.stacked ? "flex-col gap-6" : "flex-row items-center gap-6"} ${props.first ? "" : "border-t border-border"} -mx-2 min-h-[56px] px-2 py-2`}
+      class={`${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} ${props.first ? "" : "border-t border-border"} -mx-2 min-h-[56px] px-2 py-2`}
       style={{ borderRadius: 8, backgroundColor: lit() ? token("accent") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
     >
       <View class="min-w-0 flex-1 flex-col">

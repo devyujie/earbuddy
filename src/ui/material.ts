@@ -20,6 +20,6 @@ export const CURVES = {
   out: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-/** The old page's fade out and the new page's fade in: the new one is all there in a blink. */
-export const FADE_OUT_MS = 110;
+/** The page left fades out first, in a blink; then the one come to fades in from nothing. */
+export const FADE_OUT_MS = 90;
 export const FADE_IN_MS = 150;

@@ -45,6 +45,9 @@
 ## 渲染
 
 - 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
+- 组件函数体只跑一次：在函数体里直接读的信号只读到那一刻的值，之后变了也不会重来。电量环的图（`const strip = sheet()`）和热力图的格子（`const record = usage()`）都这样停住过，应用开着就一直是最初的样子。信号要在 JSX 的属性和子节点、`computed`、`effect` 里读。
+- 要浮在整个窗口上面的东西用 `<Overlay class="inset-0">`：它画在根视图的最上层，不被所在的页面、滚动区裁剪，`pointerEvents: "none"` 时不挡手势。视图在根视图里的位置用 `ref.measure()` 拿 `pagePosition`（异步的，下一次布局后才有）。
+- 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。
 - 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
 - 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
 - 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。
@@ -65,6 +68,10 @@
 - 无头测试不改真实的 `%APPDATA%` 存储，`nsh run` 会改。区别见 [verify-on-device.md](verify-on-device.md#独立的数据目录)。
 - 命令行：`nsh test <文件>`，`--filter` 选用例，`-v` 看 `console.log` 和 warn。
 - `async () => throw` 不是合法的 JS。
+- 替身返回的值不能是函数：`Bluetooth.devices()` 该返回的 accessor 过不了边界，应用里报 `not a function`。所以 `monitor.ts` 也接受一份现成的读数：测试用 `"Bluetooth.devices": () => 快照` 给第一份，用 `"Bluetooth.refresh": () => 快照` 加侧栏的刷新按钮（`id:device-refresh`）换后面的。
+- `open(entry, { clock: { time } })` 给应用一个手动时钟，`Date.now()`、`new Date()` 都跟着它；`app.clock!.fastForward(ms)` 一次拨过去，到期的定时器各跑一次。测计时、跨零点用它。刷新按钮要转 0.7 秒才松开，两次按之间先拨过 1 秒。
+- 一直循环的动画（下载中的转圈按钮、来回扫的进度条）让应用永远不“安静”，这时 `app.wait`、`app.waitUntil`、`press` 这些步骤会等到超时。测试里读界面用测试侧自己的轮询加 `app.texts()`；没有步骤经过时 `app.layout`、`app.shows` 读到的还是上一次布局。
+- `dragAndHold`、`touch` 只有无头模式能用，`drag` 在 Windows 上不支持自定义 `hold`。要看拖动中途的样子，临时在组件里把位移设好，再用 `nsh test --target windows` 截图。
 
 ## 给窗口投递消息
 

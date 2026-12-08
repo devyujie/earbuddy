@@ -30,8 +30,8 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 ## Home: the rings and the record
 
 - **The charge drawn as rings.** One ring for the left earbud and one for the right; each time the page is come back to, every ring sweeps round from nothing to its charge.
-- **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle.
-- **How long they were used is kept.** The time the earbuds are connected adds up by the day: it is counted again as one connects or goes, and once a minute. The heatmap at the foot of the page shows it by year (a column of days a week) or by month (a calendar), and says how long a day was under the pointer.
+- **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle. While it is away it shows over the whole window: the page's edge, the sidebar and the title bar do not clip it.
+- **How long they were used is kept.** The time the earbuds are connected adds up by the day: while they are connected, today's time and its square change as each minute of use ends; when they go, it is settled at once; and at midnight it moves to the new day. The heatmap at the foot of the page shows it by year, a column of days a week, and its tooltip follows the pointer, saying how long the day under it was used.
 - **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
 
 <picture>
@@ -41,8 +41,8 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## Devices
 
-- **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected.
-- **For the detail, open “Details”.** Where Windows keeps its charge and how a connection is told are listed under that row.
+- **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected (by the clock of the system).
+- **For the detail, press “Details”.** A dialog lists where Windows keeps its charge, how a connection is told, and its device node.
 
 ## Settings
 
@@ -59,7 +59,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## It updates itself
 
-- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress at the foot of the sidebar. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open.
+- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open.
 - **A version that changes the interface alone comes as an OTA update.** The new code is a signed package of a few hundred kilobytes that the next start runs, with nothing installed; should the new code fail as it starts, the app goes back to what it ran before.
 - **The update goes by Windows' proxy settings.** It comes from GitHub, so on a network that cannot reach GitHub, none arrives.
 
@@ -81,9 +81,9 @@ The interface is in Simplified Chinese and English, following the system or as c
 
 ## Documentation and contributing
 
-- [CONTRIBUTING.en.md](CONTRIBUTING.en.md): setting up, running the tests, submitting code, releasing.
+- [CONTRIBUTING.en.md](CONTRIBUTING.en.md): issues, forking and pull requests, setting up, and the code conventions.
 - [docs/dev/](docs/dev/README.md): development notes (in Chinese) on how Windows keeps a charge and a connection, nsh's pitfalls, and the update and OTA.
-- [CHANGELOG.en.md](CHANGELOG.en.md): what each version changed.
+- [CHANGELOG.md](CHANGELOG.md): what each version changed, in Chinese and in English.
 
 ## Feedback
 

@@ -3,7 +3,7 @@
 import { expect, test } from "nsh/test";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
-import { batteryText, clockText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, timeText, trayColor, trayStatus } from "./monitor";
+import { batteryText, levelOf, lines, linkOf, lowestOf, roleLabel, sourcesOf, stateOf, timeText, trayColor, trayStatus } from "./monitor";
 import { DEFAULT_SETTINGS, withSaved } from "./settings";
 
 function device(overrides: Partial<Device>): Device {
@@ -140,9 +140,4 @@ test("a device's connection has a color and its word", () => {
   const almost = device({ batteries: [{ name: null, role: "left", level: 60 }, { name: null, role: "right", level: 25 }] });
   expect(linkOf(almost, 20)).toEqual({ tone: "warn", text: s("linkWarn") });
   expect(linkOf(pair(), 20)).toEqual({ tone: "ok", text: s("connected") });
-});
-
-test("a moment reads as hours and minutes; no moment is a blank", () => {
-  expect(clockText(new Date(2026, 11, 4, 9, 5).getTime() / 1000)).toBe("09:05");
-  expect(clockText(null)).toBe("--:--");
 });

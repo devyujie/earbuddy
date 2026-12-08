@@ -1,10 +1,10 @@
-import { createMotion, Text, token, View } from "nsh";
+import { createMotion, Text, View } from "nsh";
 import { s } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { GLASS } from "./material";
 import { lensStyle } from "./glass";
 import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type UpdateState } from "../state/updater";
-import { Button } from "./kit";
+import { Bar, Button } from "./kit";
 
 /**
  * What the interface says of the update, in a sentence and with what can
@@ -36,11 +36,10 @@ export function updateLine(state: UpdateState = updateState(), short = false): s
   }
 }
 
-/** How far the download is: its percent, or what it has received while the whole is not known; nothing elsewhere. */
+/** How far the download is: its percent, where its whole is said; nothing while it is not (the sidebar's bar sweeps on its own meanwhile), and nothing elsewhere. */
 export function updateMeasure(state: UpdateState = updateState()): string {
-  if (state.phase !== "downloading") return "";
-  if (state.total) return `${Math.min(100, Math.floor((state.received / state.total) * 100))}%`;
-  return s("updateReceived", { n: (state.received / 1048576).toFixed(1) });
+  if (state.phase !== "downloading" || !state.total) return "";
+  return `${Math.min(100, Math.floor((state.received / state.total) * 100))}%`;
 }
 
 /** What the person can do about the update now. */
@@ -95,13 +94,14 @@ function Block() {
   const line = () => updateLine(updateState(), true);
   const measure = () => updateMeasure();
   const phase = () => updateState().phase;
-  // The bar waits until the whole is known; until then the measure says what came.
-  const track = () => (phase() === "downloading" ? updateState().total : null);
+  // The bar is the download's from its start: with the whole not said yet (as some servers keep it), it sweeps; the measure says what came.
+  const downloading = () => phase() === "downloading";
+  const whole = () => updateState().total;
   const share = () => {
-    const whole = track();
-    return whole === null ? 0 : Math.min(1, updateState().received / whole);
+    const total = whole();
+    return downloading() && total ? updateState().received / total : 0;
   };
-  const done = () => (phase() === "downloading" ? null : action(updateState()));
+  const done = () => (downloading() ? null : action(updateState()));
   // It is made at this moment, and it drops in now; the motion is made with it, and only then.
   const appear = createMotion({ enter: "fadeInDown" });
   return (
@@ -110,15 +110,16 @@ function Block() {
       style={{ ...appear.style, ...(GLASS ? lensStyle() : undefined) }}
       testID="update-card"
     >
-      <View class="flex-row items-start justify-between gap-2">
-        <Text class="min-w-0 flex-1 text-[13px] font-medium leading-[18px]">{line()}</Text>
-        <If when={measure() !== ""}>
-          <Text class="shrink-0 text-[13px] leading-[18px] text-muted-foreground">{measure()}</Text>
-        </If>
-      </View>
-      <If when={track() !== null}>
-        <View class="mt-2 h-1 w-full overflow-hidden rounded-full" style={{ backgroundColor: token("ring-track") }} testID="update-progress">
-          <View class="h-full rounded-full" style={{ width: `${share() * 100}%`, backgroundColor: token("foreground") }} />
+      <Text class="min-w-0 text-[13px] font-medium leading-[18px]">{line()}</Text>
+      <If when={downloading()}>
+        {/* The bar takes the width under the line, with how far it is at its end where that is known: a line that never shares its row with anything, so it does not wrap. */}
+        <View class="mt-2 flex-row items-center gap-2">
+          <View class="min-w-0 flex-1">
+            <Bar unknown={!whole()} value={share() * 100} label={line()} testID="update-progress" />
+          </View>
+          <If when={measure() !== ""}>
+            <Text class="shrink-0 text-[13px] leading-[18px] tabular-nums text-muted-foreground">{measure()}</Text>
+          </If>
         </View>
       </If>
       <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} onPress={() => done()?.onPress()} /></View>}</If>

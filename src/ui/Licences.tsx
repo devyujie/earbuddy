@@ -1,10 +1,9 @@
 import { Text, View, openUrl, token, type JSX } from "nsh";
-import { Button as Pressable, Dialog } from "nsh/base";
+import { Button as Pressable } from "nsh/base";
 import { LICENCES, NOUN_PROJECT, type Licence, type LicenceLine } from "../lib/credits";
 import { s } from "../lib/i18n";
 import { licencesShown } from "../state/app";
-import { motion } from "../state/appearance";
-import { Icon, ROLE } from "./kit";
+import { Card, ROLE } from "./kit";
 
 /** Opens a page in the browser; a failure is said in the log. */
 const open = (url: string): void => {
@@ -45,27 +44,13 @@ function note(item: Licence): JSX.Element[] {
 
 /**
  * The licences of what the app carries, over the page, from the settings
- * page's last link: a card on a dimmed window. Escape, a press beside the
- * card or its close button put it away (`nsh/base`'s dialog).
+ * page's last link: the app's one kind of dialog (`Card`, a card on a
+ * dimmed window). Escape, a press beside the card or its close button put
+ * it away (`nsh/base`'s dialog under `Card`).
  */
 export function LicenceDialog() {
   return (
-    <Dialog
-      open={licencesShown()}
-      animation={motion() ? "fade" : "none"}
-      accessibilityLabel={s("licences")}
-      onOpenChange={(event) => licencesShown.set(event.open)}
-      // The layer fills the window: the card centres itself in it, over the dimmed page.
-      backdropClass="bg-black/30"
-      class="m-auto w-[520px] flex-col p-5"
-      style={{ borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040` }}
-    >
-      <View class="flex-row items-center justify-between">
-        <Text class={ROLE.heading}>{s("licences")}</Text>
-        <Pressable onPress={() => licencesShown.set(false)} testID="licences-close" accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:opacity-70">
-          <Icon name="close" color={token("muted-foreground")} size={15} />
-        </Pressable>
-      </View>
+    <Card id="licences" shown={licencesShown} hide={() => licencesShown.set(false)} title={() => s("licences")} label={s("licences")}>
       <View class="flex-col">
         {LICENCES.map((item, at) => (
           <View class={`flex-row items-center justify-between gap-4 py-3 ${at > 0 ? "border-t border-border" : ""}`}>
@@ -77,6 +62,6 @@ export function LicenceDialog() {
           </View>
         ))}
       </View>
-    </Dialog>
+    </Card>
   );
 }

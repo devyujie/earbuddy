@@ -1,7 +1,7 @@
 import { signal } from "nsh";
-import { Bluetooth } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { copyReport } from "../state/diagnostics";
+import { refreshDevices } from "../state/monitor";
 import { Button, type IconName } from "./kit";
 
 /** What became of a press on "copy". */
@@ -30,9 +30,7 @@ export function ReadButton(props: { label: string; done: string; filled?: boolea
   const read = async () => {
     busy.set(true);
     try {
-      await Bluetooth.refresh();
-    } catch (error) {
-      console.warn("refresh:", error);
+      await refreshDevices();
     } finally {
       busy.set(false);
     }

@@ -1,8 +1,8 @@
 // `nsh test` runs this file in a headless runner: how the use of the earbuds
 // is counted by the day, kept and read back, and drawn as a heatmap.
 import { expect, test } from "nsh/test";
-import { count, dayBefore, dayOf, durationText, read, spent, type Counting } from "../state/usage";
-import { fullest, levelOf, monthMarks, monthTitle, monthsBack, monthWeeks, palette, weekdayName, yearWeeks } from "../ui/heatmap";
+import { count, dayBefore, dayOf, durationText, nextMidnight, nextStep, read, spent, type Counting } from "../state/usage";
+import { fullest, levelOf, monthMarks, palette, weekdayName, yearWeeks } from "../ui/heatmap";
 
 /** A local date, read back as the time it begins. */
 const at = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0): number => new Date(year, month, day, hour, minute, second).getTime();
@@ -68,6 +68,22 @@ test("the count takes the time while an earbud is connected, and ends it when it
   expect(count({ previous: at(2026, 11, 7, 11, 55), since: at(2026, 11, 7, 11, 57) }, {}, at(2026, 11, 7, 12, 2), true, at(2026, 11, 7, 11, 57)).record).toEqual({ "2026-12-07": 300 });
 });
 
+test("the count wakes as each minute of use ends while an earbud is connected, and at midnight whatever is connected", () => {
+  const since = at(2026, 11, 7, 10, 0, 40);
+  // The minute that ends next, counted from when the earbuds were seen: 10:01:40 wherever the step is asked in between.
+  expect(nextStep(at(2026, 11, 7, 10, 0, 40), since)).toBe(at(2026, 11, 7, 10, 1, 40));
+  expect(nextStep(at(2026, 11, 7, 10, 1, 20), since)).toBe(at(2026, 11, 7, 10, 1, 40));
+  // Just past one: the next. Ten minutes less ten seconds on from the count's start, the minute that ends at 10:10:40.
+  expect(nextStep(at(2026, 11, 7, 10, 1, 40), since)).toBe(at(2026, 11, 7, 10, 2, 40));
+  expect(nextStep(at(2026, 11, 7, 10, 10, 30), since)).toBe(at(2026, 11, 7, 10, 10, 40));
+  // With none connected it never wakes for a step.
+  expect(nextStep(at(2026, 11, 7, 10, 0, 40), null)).toBe(Infinity);
+  // Midnight is a day's width on: over a year's end, and over February's end of a common year and of a leap year.
+  expect(nextMidnight(at(2026, 11, 31, 23, 59, 59))).toBe(at(2027, 0, 1));
+  expect(nextMidnight(at(2026, 1, 28, 12))).toBe(at(2026, 2, 1));
+  expect(nextMidnight(at(2024, 1, 28, 12))).toBe(at(2024, 1, 29));
+});
+
 test("how full a day is, against the fullest one", () => {
   expect(fullest({})).toBe(0);
   expect(fullest({ a: 60, b: 90 })).toBe(90);
@@ -105,30 +121,4 @@ test("the year view is weeks from Monday up to today, and names the months over 
     { at: at(2026, 10, 2), week: 5 },
   ]);
   expect(weekdayName(at(2026, 11, 8))).toBe("Tue");
-  expect(monthTitle(2026, 11)).toBe("December 2026");
-});
-
-test("the month view is the days of one month, from Monday", () => {
-  // December 2026 begins on a Tuesday: its first week has the day after a blank Monday.
-  const now = new Date(2026, 11, 7, 12);
-  const weeks = monthWeeks({ "2026-12-01": 300, "2026-12-06": 30, "2026-11-30": 9 }, 2026, 11, now);
-  expect(weeks).toHaveLength(5);
-  expect(dates(weeks[0])).toEqual([null, 1, 2, 3, 4, 5, 6]);
-  expect(weeks[0][1]!.seconds).toBe(300);
-  expect(weeks[0][6]!.seconds).toBe(30);
-  // The days ahead are yet no reading; their numbers are still drawn.
-  expect(weeks[1][0]!.future).toBe(false);
-  expect(weeks[1][1]!.future).toBe(true);
-  expect(dates(weeks[4])).toEqual([28, 29, 30, 31, null, null, null]);
-  expect(weeks[4][3]!.seconds).toBeUndefined();
-  // Gone back to, a month is whole (November 2026 begins on a Sunday, six blanks before its first day): none of it is ahead.
-  const past = monthWeeks({ "2026-11-30": 9 }, 2026, 10, now);
-  expect(past).toHaveLength(6);
-  expect(dates(past[0])).toEqual([null, null, null, null, null, null, 1]);
-  expect(dates(past[5])).toEqual([30, null, null, null, null, null, null]);
-  expect(past[5][0]!.seconds).toBe(9);
-  expect(past.some((week) => week.some((day) => day !== null && day.future))).toBe(false);
-  expect(monthsBack(0, now)).toEqual({ year: 2026, month: 11 });
-  expect(monthsBack(1, now)).toEqual({ year: 2026, month: 10 });
-  expect(monthsBack(12, now)).toEqual({ year: 2025, month: 11 });
 });

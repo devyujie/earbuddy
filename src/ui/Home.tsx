@@ -2,7 +2,7 @@ import { Scroll, effect, signal, Text, type Accessor, View } from "nsh";
 import type { Battery, Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { page } from "../state/app";
-import { clockText, levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf, timeText } from "../state/monitor";
+import { levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
 import { ReadButton } from "./actions";
 import { ChargeRings, type ChargeRing } from "./charge";
@@ -84,7 +84,7 @@ function asRing(battery: Battery, level: number | null): ChargeRing {
   return { label: roleLabel(battery.role, battery.name), level, glyph: glyphOf(battery.role) };
 }
 
-/** What each device last reported, by its id: away from the computer it keeps the rings it had, so that its marks do not change from one reading to the next and seem to flicker. */
+/** What each device last reported, by its id: away from the computer it keeps its marks and their names, so that they do not change from one reading to the next and seem to flicker. */
 const reported = new Map<string, Battery[]>();
 
 /** A device and its charge as rings, what tells of the connection, and the record of its use. The other devices are on the page of their own. */
@@ -93,15 +93,16 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
   const config = settings;
   const link = () => linkOf(device(), config().lowThreshold);
   const rings = (): ChargeRing[] => {
-    const now = device();
-    if (now === null) return [];
-    if (now.batteries.length > 0) reported.set(now.id, now.batteries);
+    const last = device();
+    if (last === null) return [];
+    if (last.batteries.length > 0) reported.set(last.id, last.batteries);
     // What was last reported stands while nothing is: the same rings, with nothing to say.
-    const last = reported.get(now.id) ?? [];
-    const read = now.batteries.length > 0;
+    const known = reported.get(last.id) ?? [];
+    // Only a connected device's charge is a reading. A node keeps the last charge it heard after the connection is gone, so away from the computer every ring is empty, as before the earbuds ever connected.
+    const read: Battery[] = last.connected === true ? last.batteries : [];
     // The earbuds' average as one ring, or each earbud's own as its own.
-    if (config().source === "average" && last.length > 1) return [{ label: s("average"), level: levelOf(now, "average"), glyph: "buds" }];
-    if (last.length > 0) return last.map((battery) => asRing(battery, read ? now.batteries.find((one) => one.role === battery.role)?.level ?? null : null));
+    if (config().source === "average" && known.length > 1) return [{ label: s("average"), level: levelOf({ ...last, batteries: read }, "average"), glyph: "buds" }];
+    if (known.length > 0) return known.map((battery) => asRing(battery, read.find((one) => one.role === battery.role)?.level ?? null));
     // Nothing was ever read of it: the two earbuds as they will read, each empty.
     return [{ label: s("left"), level: null, glyph: "bud-left" }, { label: s("right"), level: null, glyph: "bud-right" }];
   };
@@ -124,18 +125,15 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
     if (stateOf(low.level, config().lowThreshold) === "warn") return s("ledeLow", values);
     return config().lowThreshold > 0 ? s("ledeFine", values) : s("ledePlain", values);
   };
-  // The time is of the last reading that found something different: a reading every few seconds that
-  // finds the same wakes nothing, and a time that changed with it would say otherwise.
-  const stateLine = () => s("updatedLine", { time: clockText(monitor.snapshot().scannedAt), n: config().intervalSeconds });
+  // What the page says of the connection changes as it does: the word with the title then. How often Windows is read stands beside it, without the clock of a reading, which told of the last change and not of now.
   return (
     <View class="flex-col">
       <PageHead
         title={() => device()?.name ?? ""}
         state={
-          <View class="flex-row items-center gap-1.5">
+          <View class="flex-row items-center gap-3">
             <Status tone={() => link().tone} text={() => link().text} />
-            <Text class={ROLE.meta}>·</Text>
-            <Text class={ROLE.meta}>{stateLine()}</Text>
+            <Text class={ROLE.meta}>{s("readsEvery", { n: config().intervalSeconds })}</Text>
           </View>
         }
       />

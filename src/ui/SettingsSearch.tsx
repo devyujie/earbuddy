@@ -51,7 +51,8 @@ export function SettingsSearch() {
       accessibilityLabel={s("searchSettings")}
       onOpenChange={(event) => show(event.open)}
       testID="settings-search-dialog"
-      backdropClass="bg-black/30"
+      // What is behind is blurred and dimmed: without it the page's own words run into the search's.
+      backdropStyle={{ backgroundColor: "#00000066", backdropFilter: "blur(8px)" }}
       class="m-auto w-[560px] max-w-[92%] flex-col"
       style={{ borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040`, overflow: "hidden" }}
     >

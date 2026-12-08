@@ -1,12 +1,11 @@
 import { Image, effect, signal, Text, token, untracked, type ViewStyle, View } from "nsh";
 import { Button as Pressable, Tab, Tabs } from "nsh/base";
-import { Bluetooth } from "earbuddy-native";
 import { windowState, type WindowControl } from "nsh/desktop";
 import appIcon from "../../assets/mark@4x.png";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
-import { batteryText, linkOf, monitor, timeText } from "../state/monitor";
+import { batteryText, linkOf, monitor, refreshDevices, timeText } from "../state/monitor";
 import { settings } from "../state/settings";
 import { Devices } from "./Devices";
 import { Home } from "./Home";
@@ -170,19 +169,13 @@ function DeviceCard() {
   const read = () => monitor.snapshot().scannedAt !== null;
   const link = () => (read() ? linkOf(device(), settings().lowThreshold, true) : { tone: "none" as const, text: s("reading") });
   const refreshing = signal(false);
-  const turning = motion();
   const refresh = async () => {
     if (refreshing()) return;
     const pressed = Date.now();
     refreshing.set(true);
-    try {
-      await Bluetooth.refresh();
-    } catch (error) {
-      console.warn("refresh:", error);
-    } finally {
-      // A reading is over almost at once: the mark goes on a moment longer, so that the press is seen to have been taken.
-      setTimeout(() => refreshing.set(false), Math.max(0, TURN_SEEN_MS - (Date.now() - pressed)));
-    }
+    await refreshDevices();
+    // A reading is over almost at once: the mark goes on a moment longer, so that the press is seen to have been taken.
+    setTimeout(() => refreshing.set(false), Math.max(0, TURN_SEEN_MS - (Date.now() - pressed)));
   };
   const summary = (): string => {
     const now = device();
@@ -202,11 +195,12 @@ function DeviceCard() {
         <Pressable
           onPress={() => void refresh()}
           busy={refreshing()}
+          testID="device-refresh"
           accessibilityLabel={s("refresh")}
           class="h-7 w-7 shrink-0 items-center justify-center active:opacity-70"
           style={{ borderRadius: 999, ...(GLASS ? { backgroundColor: token("field-glass-active") } : {}) }}
         >
-          <View class="h-[15px] w-[15px]" style={{ animationName: refreshing() && turning ? "spin" : "none", animationDuration: "0.64s", animationIterationCount: "infinite", animationTimingFunction: "linear", opacity: refreshing() && !turning ? 0.45 : 1 }}>
+          <View class="h-[15px] w-[15px]" style={{ animationName: refreshing() && motion() ? "spin" : "none", animationDuration: "0.64s", animationIterationCount: "infinite", animationTimingFunction: "linear", opacity: refreshing() && !motion() ? 0.45 : 1 }}>
             <Icon name="refresh" color={token("muted-foreground")} size={15} />
           </View>
         </Pressable>
@@ -239,9 +233,18 @@ function Paper() {
     if (next === current) return;
     untracked(() => {
       if (gone !== undefined) clearTimeout(gone);
-      leaving.set(motion() ? current : null);
+      const from = current;
       current = next;
-      gone = setTimeout(() => leaving.set(null), FADE_OUT_MS + 40);
+      // Where nothing moves, the page changes at once.
+      leaving.set(motion() ? from : null);
+      stage.set(motion() ? "going" : "there");
+      if (!motion()) return;
+      // The page left goes out first; then the page come to, which is waiting unseen, comes in.
+      gone = setTimeout(() => {
+        leaving.set(null);
+        stage.set("coming");
+        gone = setTimeout(() => stage.set("there"), FADE_IN_MS + 40);
+      }, FADE_OUT_MS);
     });
   });
   const paperStyle = () =>
@@ -258,25 +261,31 @@ function Paper() {
   );
 }
 
-/** The page just left, for as long as its layer takes to fade. */
+/** The page just left, for as long as its layer takes to go out. */
 const leaving = signal<Page | null>(null);
 
+/** Where a change of page stands: the one left going out (`going`), the one come to coming in (`coming`), or nowhere (`there`). */
+const stage = signal<"going" | "coming" | "there">("there");
+
 /**
- * One page's layer. How it stands: seen while its page is the one shown,
- * and for as long as it fades after; the rest is out of sight and out of
- * the way.
+ * One page's layer. While its page is shown it is seen, except while the
+ * page before it goes out; a page left fades out where it lies, and then
+ * the page come to fades in from nothing, so the two are never read on
+ * top of each other. The rest is out of sight and out of the way.
  */
 function Layer(props: { of: Page }) {
   const shown = () => page() === props.of;
   const fading = () => leaving() === props.of;
+  // Seen while its page is the one shown and the one before it has gone; kept out of sight to that point, so that it is in place when it comes in.
+  const seen = () => shown() && stage() !== "going";
   return (
     <View
       testID={`page-${props.of}`}
       class="absolute bottom-0 left-0 right-0 top-0 flex-col"
       style={{
-        opacity: shown() ? 1 : 0,
+        opacity: seen() ? 1 : 0,
         transitionProperty: "opacity",
-        transitionDuration: !motion() || (!shown() && !fading()) ? 0 : shown() ? FADE_IN_MS : FADE_OUT_MS,
+        transitionDuration: !motion() || stage() === "going" || (!shown() && !fading()) ? 0 : shown() ? FADE_IN_MS : FADE_OUT_MS,
         transitionTimingFunction: shown() ? CURVES.out : ("ease-in" as const),
         pointerEvents: (shown() ? "auto" : "none") as "auto" | "none",
       }}
@@ -285,7 +294,6 @@ function Layer(props: { of: Page }) {
     </View>
   );
 }
-
 /** One page's content, as `of` names it. */
 function Body(props: { of: Page }) {
   return (

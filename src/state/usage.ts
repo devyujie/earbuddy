@@ -8,14 +8,25 @@ import { monitor } from "./monitor";
  * the day it is spent in; connections one after another add up. The record
  * is kept in the app's storage with the settings, so it outlives a
  * reinstall as they do.
+ *
+ * What is counted when:
+ *
+ * - An earbud connecting or going is a reading that finds the devices
+ *   different: the count is settled at once, up to the moment of that
+ *   reading, and saved.
+ * - While one stays connected, the count goes on by a step at the end of
+ *   each minute of use (the page says minutes), and nothing more often: a
+ *   reading that finds the devices the same wakes nothing.
+ * - With none connected nothing is counted; the count still wakes at
+ *   midnight, where the day the page speaks of ("today") changes.
  */
 
-/** Seconds of use by day, a day named `YYYY-MM-DD` by the clock where the person is. */
+/** Seconds of use by day, a day named `YYYY-MM-DD` by the clock of the system the app runs on. */
 export type Usage = Record<string, number>;
 
 const KEY = "earbuddy.usage.v1";
 
-/** Milliseconds between two steps of the count: how often today's use grows on the page. */
+/** Milliseconds of use between two steps of the count: how often today's use can grow on the page, which says it in minutes. */
 const STEP_MS = 60 * 1000;
 
 /** A silence longer than this between two steps is not use (the computer slept): none of it is counted. */
@@ -30,14 +41,8 @@ export const KEPT_DAYS = 3 * 366;
 /** The record; empty until it is read. */
 export const usage = signal<Usage>({});
 
-/** How the heatmap reads the record: one month at a time, or the year of weeks. */
-export type HeatView = "month" | "year";
-
-/** The view the heatmap is in. */
-export const heatView = signal<HeatView>("year");
-
-/** The month the month view shows, in months back from this one (0 is this month). */
-export const heatMonth = signal(0);
+/** The day it is, as the record names it: what the page calls today. It changes at midnight by the clock of the system, whether or not an earbud is connected. */
+export const today = signal(dayOf(new Date()));
 
 /** A date's day as the record names it. */
 export function dayOf(date: Date): string {
@@ -153,12 +158,24 @@ export async function saveUsage(): Promise<void> {
   }
 }
 
+/** When the day after `now` begins, by the clock of the system. */
+export function nextMidnight(now: number): number {
+  const date = new Date(now);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+}
+
+/** When the count's next step is due after `now`: an earbud being connected since `since` (counted up to there), the end of the minute of use that ends next, where what the page says can change; with none connected, never. */
+export function nextStep(now: number, since: number | null): number {
+  return since === null ? Infinity : since + (Math.floor((now - since) / STEP_MS) + 1) * STEP_MS;
+}
+
 let started = false;
 
 /**
  * Counts the use while the app runs. Call once, in the app root, once the
- * record is read: a step every minute, and one at once whenever an earbud
- * connects or goes.
+ * record is read: settled when an earbud connects or goes, a minute's step
+ * at the end of each minute of use while one stays, and a wake at midnight
+ * whatever is connected.
  */
 export function startUsage(): void {
   if (started) return;
@@ -172,21 +189,35 @@ export function startUsage(): void {
     const noticed = (snapshot.scannedAt ?? Date.now() / 1000) * 1000;
     const taken = count(state, usage(), Date.now(), on, noticed);
     state = taken.state;
-    if (!taken.added) return;
-    usage.set(taken.record);
-    // Saved when it is asked (an earbud connected or went) or when none is connected; and every few steps while one stays.
-    if (force || !on || ++steps >= STEPS_PER_SAVE) {
+    if (taken.added) usage.set(taken.record);
+    // Saved when it is asked (an earbud connected or went), whether or not the step added anything: what the steps before it counted may not be on disk yet; saved too when none is connected, and every few steps while one stays.
+    if (force || (taken.added && (!on || ++steps >= STEPS_PER_SAVE))) {
       steps = 0;
       void saveUsage();
     }
   };
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  // The next wake: the minute of use that ends next while an earbud is connected, midnight either way.
+  const arm = () => {
+    if (timer !== null) clearTimeout(timer);
+    const now = Date.now();
+    timer = setTimeout(wake, Math.max(50, Math.min(nextStep(now, state.since), nextMidnight(now)) - now));
+  };
+  const wake = () => {
+    timer = null;
+    // Said first, so that what reads of the day draws the one it is whether or not a step follows.
+    today.set(dayOf(new Date()));
+    step(false);
+    arm();
+  };
+  // Every reading that finds the devices different: an earbud connected, one went, or a charge changed.
   let seen = false;
   effect(() => {
     monitor.snapshot();
     untracked(() => {
       if (seen) step(true);
       seen = true;
+      arm();
     });
   });
-  setInterval(() => step(false), STEP_MS);
 }

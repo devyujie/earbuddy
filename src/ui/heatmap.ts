@@ -97,19 +97,6 @@ export function monthMarks(weeks: Week[]): { week: number; at: number }[] {
     .map((month) => ({ week: month.week, at: weeks[month.week].find((day) => day !== null)!.at }));
 }
 
-/** The month view's weeks: the days of the month, from Monday, those of the months beside it left out. */
-export function monthWeeks(record: Usage, year: number, month: number, now: Date): Week[] {
-  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
-  const days = new Date(year, month + 1, 0).getDate();
-  return Array.from({ length: Math.ceil((lead + days) / 7) }, (_, week) =>
-    Array.from({ length: 7 }, (_, day) => {
-      const date = week * 7 + day - lead + 1;
-      if (date < 1 || date > days) return null;
-      return { at: new Date(year, month, date).getTime(), seconds: record[dayOf(new Date(year, month, date))], future: new Date(year, month, date).getTime() > now.getTime() };
-    }),
-  );
-}
-
 /** A day of the week, as the heatmap names it: short, from Monday. */
 export function weekdayName(at: number): string {
   const day = (new Date(at).getDay() + 6) % 7;
@@ -126,15 +113,4 @@ export function monthName(at: number): string {
 export function dayName(at: number): string {
   const date = new Date(at);
   return t(`${date.getMonth() + 1}月${date.getDate()}日`, `${monthName(at)} ${date.getDate()}`);
-}
-
-/** A month, as it is named in full when it is the whole view. */
-export function monthTitle(year: number, month: number): string {
-  return t(`${year} 年 ${month + 1} 月`, `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]} ${year}`);
-}
-
-/** The year and month `months` back from this one. */
-export function monthsBack(months: number, now: Date = new Date()): { year: number; month: number } {
-  const date = new Date(now.getFullYear(), now.getMonth() - months, 1);
-  return { year: date.getFullYear(), month: date.getMonth() };
 }

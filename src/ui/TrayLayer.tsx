@@ -1,10 +1,10 @@
 import { cleanup, computed, effect, signal, Storage } from "nsh";
 import { Application, Tray } from "nsh/desktop";
-import { Bluetooth, Taskbar } from "earbuddy-native";
+import { Taskbar } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { trayBitmap } from "../lib/trayIcons";
 import { showMain } from "../state/app";
-import { batteryText, monitor, trayColor } from "../state/monitor";
+import { batteryText, monitor, refreshDevices, trayColor } from "../state/monitor";
 import { settings } from "../state/settings";
 import { restartToUpdate, updateState } from "../state/updater";
 
@@ -34,15 +34,6 @@ export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
   } catch (error) {
     console.warn("launchAtLogin:", error);
     launchAtLogin.set(null);
-  }
-}
-
-/** Reads the devices again now; a failure is said in the log. */
-export async function refreshDevices(): Promise<void> {
-  try {
-    await Bluetooth.refresh();
-  } catch (error) {
-    console.warn("refresh:", error);
   }
 }
 

@@ -1,4 +1,4 @@
-import { createAnimatedValue, Image, Text, View, cleanup, effect, signal, token, untracked, type Accessor, type PanEvent, type ViewStyle } from "nsh";
+import { createAnimatedValue, Image, Overlay, Text, View, cleanup, computed, effect, signal, token, untracked, type Accessor, type AnimatedValue, type PanEvent, type ViewRef, type ViewStyle } from "nsh";
 import { motion } from "../state/appearance";
 import { stateOf } from "../state/monitor";
 import { glyphSrc, ringSheet, type GlyphName } from "./glyphs";
@@ -13,10 +13,16 @@ import { glyphSrc, ringSheet, type GlyphName } from "./glyphs";
  * sweeps round from nothing to its charge, and the mark comes up with it.
  * The sweep is drawn ahead as the frames of one image, and the steps only
  * move that image: nothing is loaded while it runs, so nothing goes blank.
+ * The image is the charge's own: a charge reported differently is another
+ * image, and the track alone where none is (the ring as it stands before
+ * the earbuds connect and after they go).
  *
  * While the earbuds are connected, the mark can be dragged any way and
  * springs home when let go, with the speed it was let go at (the drag runs
- * on the UI thread, as nsh's `pan` does).
+ * on the UI thread, as nsh's `pan` does). While it is away from home it is
+ * shown over the whole window, outside the page that would clip it (an
+ * `Overlay`): it is the drag's own values that place it, so it follows the
+ * hand without a step of the app's.
  */
 
 /** One battery of a device, as a ring shows it. */
@@ -48,7 +54,7 @@ const settle = (t: number): number => 1 - (1 - t) ** 3;
 /** The rings of a device, one per earbud, side by side in the middle of the page. */
 export function ChargeRings(props: { rings: Accessor<ChargeRing[]>; threshold: Accessor<number>; away: Accessor<boolean>; play: Accessor<number> }) {
   return (
-    <View class="mt-12 flex-row items-start justify-center gap-16" style={props.away() ? { opacity: 0.55 } : undefined}>
+    <View class="mt-12 flex-row items-start justify-center gap-16" style={{ opacity: props.away() ? 0.55 : 1 }}>
       <Each of={props.rings()} key={(ring) => ring.label}>
         {(ring) => <Ring ring={ring} threshold={props.threshold} away={props.away} play={props.play} />}
       </Each>
@@ -61,8 +67,16 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
   const state = () => stateOf(level(), props.threshold());
   const arc = () => token(state() === "ok" ? "ok-fill" : state() === "warn" ? "warn-mark" : "bad-mark");
   const track = () => token("ring-track");
-  // The frames of the sweep as the charge is now, as one image; with no charge to show, the track alone.
+  // The frames of the sweep as the charge is now, as one image; with no charge to show, the track alone. Read in a computed: it is drawn again as the charge (or the colors) change, and not as anything else does.
   const sheet = () => ringSheet(SIDE, BAND, track(), arc(), (level() ?? 0) / 100, SWEEPS, ACROSS);
+  let shown: string | undefined;
+  const strip = computed(() => {
+    const next = sheet();
+    // What was there stays under the new image until it is drawn.
+    const placeholder = shown;
+    shown = next.src;
+    return { ...next, placeholder };
+  });
   // Which frame stands: the whole charge, until the page is shown again.
   const frame = signal(SWEEPS);
   let stepping: ReturnType<typeof setInterval> | null = null;
@@ -98,30 +112,55 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
   // Where the mark is off home by, moved by a drag and back by a spring.
   const x = createAnimatedValue(0);
   const y = createAnimatedValue(0);
-  const home = (velocity?: PanEvent) => {
-    void x.spring(0, { velocity: velocity?.velocity.x, ...BOUNCY });
-    void y.spring(0, { velocity: velocity?.velocity.y, ...BOUNCY });
+  // Whether the mark is out of its ring: from the start of a drag until it has come home.
+  const out = signal(false);
+  // The ring's centre where the overlay lays out (in the root view's coordinates), measured as the drag begins.
+  const centre = signal<{ x: number; y: number } | null>(null);
+  let ring: ViewRef | null = null;
+  // Which drag is the one going on: a spring let go sets the mark down only if no drag began after it.
+  let grab = 0;
+  const home = (velocity?: PanEvent) => Promise.all([x.spring(0, { velocity: velocity?.velocity.x, ...BOUNCY }), y.spring(0, { velocity: velocity?.velocity.y, ...BOUNCY })]);
+  const begin = () => {
+    const mine = ++grab;
+    out.set(true);
+    void ring?.measure().then((at) => {
+      if (mine === grab && at !== null) centre.set({ x: at.pagePosition.x + SIDE / 2, y: at.pagePosition.y + SIDE / 2 });
+    });
   };
-  // Let go (or the drag taken away): home, with the speed it was let go at.
-  const release = (event: PanEvent) => home(event);
+  // Let go (or the drag taken away): home, with the speed it was let go at, and into the ring again once there.
+  const release = (event: PanEvent) => {
+    const mine = grab;
+    void home(event).then(() => {
+      if (mine === grab) out.set(false);
+    });
+  };
   // The earbuds go: home, wherever the mark was left.
   effect(() => {
-    if (props.away()) home();
+    if (props.away()) {
+      const mine = ++grab;
+      out.set(true);
+      void home().then(() => {
+        if (mine === grab) out.set(false);
+      });
+    }
   });
+  // The mark shows over the window from the moment its place is known; until then it is the ring's own, where the hand has it.
+  const lifted = () => out() && centre() !== null;
 
   const markSrc = () => glyphSrc(props.ring().glyph, token("foreground"), MARK);
-  const swept = () => Math.min(frame(), strip.frames) / SWEEPS;
-  const strip = sheet();
+  // Which frame of the sweep is in view.
+  const swept = () => Math.min(frame(), strip().frames) / SWEEPS;
   // The frame in view: the image moved so that the frame stands in the ring's square.
   const place = (): ViewStyle => {
-    const at = Math.min(frame(), strip.frames);
-    return { translate: `${-(at % strip.across) * SIDE}px ${-Math.floor(at / strip.across) * SIDE}px` };
+    const image = strip();
+    const at = Math.min(frame(), image.frames);
+    return { translate: `${-(at % image.across) * SIDE}px ${-Math.floor(at / image.across) * SIDE}px` };
   };
   return (
     <View class="items-center" style={{ width: SIDE + 24 }}>
-      <View style={{ width: SIDE, height: SIDE }}>
+      <View ref={(node) => (ring = node)} style={{ width: SIDE, height: SIDE }}>
         <View style={{ width: SIDE, height: SIDE, overflow: "hidden" }}>
-          <Image src={strip.src} style={{ position: "absolute", left: 0, top: 0, width: strip.across * SIDE, height: strip.rows * SIDE, ...place() }} />
+          <Image src={strip().src} placeholder={strip().placeholder} fadeDuration={0} style={{ position: "absolute", left: 0, top: 0, width: strip().across * SIDE, height: strip().rows * SIDE, ...place() }} />
         </View>
         <View
           class="absolute items-center justify-center"
@@ -129,18 +168,40 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
         >
           <View
             pan={props.away() ? undefined : { x, y }}
+            onPanStart={begin}
             onPanEnd={release}
             hitSlop={REACH}
             testID={`ring-mark-${props.ring().glyph}`}
             accessibilityLabel={props.ring().label}
-            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : "grab", transform: [{ translateX: x }, { translateY: y }] }}
+            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
           >
             <Image src={markSrc()} style={{ width: MARK, height: MARK }} />
           </View>
         </View>
       </View>
       <Text class="mt-4 whitespace-nowrap text-[13px] leading-[18px] text-muted-foreground">{props.ring().label}</Text>
-      <Text class="text-xl font-medium leading-7 tabular-nums">{level() === null ? "–" : `${level()}%`}</Text>
+      {/* Nothing where no charge is read (the earbuds away), and the line's height kept, so that the page under it does not move as they come and go. */}
+      <Text class="text-xl font-medium leading-7 tabular-nums" style={{ height: 28 }}>{level() === null ? "" : `${level()}%`}</Text>
+      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} />}</If>
     </View>
+  );
+}
+
+/**
+ * The mark out of its ring, over everything in the window: the page it lies
+ * in would clip it at its edge, under the sidebar and the title bar. An
+ * `Overlay` is laid out over the whole root view whatever clips its parent,
+ * and keeps nothing from the hand: the drag itself is still taken by the
+ * mark in the ring, which shows nothing meanwhile. The mark shows where the
+ * ring's centre is in the root view, moved by the drag's own values.
+ */
+function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string> }) {
+  const at = () => props.centre() ?? { x: 0, y: 0 };
+  return (
+    <Overlay class="inset-0" style={{ pointerEvents: "none" }}>
+      <View style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
+        <Image src={props.src()} style={{ width: MARK, height: MARK }} />
+      </View>
+    </Overlay>
   );
 }
