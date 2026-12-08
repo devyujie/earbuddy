@@ -1,9 +1,12 @@
-# The app's checks, for a change that is not on main yet: the Rust and the TypeScript are checked,
-# the tests run (the Rust's and the interface's, headless), and the app is built.
+# The app's checks, for a change that is not on main yet: the third-party notices are as their one
+# source makes them, the Rust and the TypeScript are checked, the tests run (the Rust's and the
+# interface's, headless), and the app is built.
 #
-# It runs for a pull request, and from the button. It does not run for a push to main: a release
-# (release.yml) runs the same tests before it builds, so on main they would be run twice for an hour
-# of a runner's time each; run `nsh check` and `nsh test` on a change before it is pushed (CONTRIBUTING).
+# It runs for a pull request, and from the button. A pull request from dev into main is the one run
+# a batch of changes gets: dev is tested where it is integrated before it is pushed (CONTRIBUTING),
+# and a pull request from someone else into dev has its run too. It does not run for a push: a
+# release (release.yml) runs the same tests before it builds, so on main they would be run twice
+# for an hour of a runner's time each.
 name: CI
 # A run from the button is named for the branch; one for a pull request by what it is.
 run-name: "ci: ${{ github.event.pull_request.title || github.ref_name }}"
@@ -32,6 +35,12 @@ jobs:
       NSH_VERSION: v0.8.1
     steps:
       - uses: actions/checkout@v7
+
+      # The licences dialog's list and the notices' overview are made from one file (THIRD_PARTY_NOTICES.json):
+      # a new entry and what is made of it are never apart. Said first, for it takes a moment.
+      - name: The third-party notices are as their one source makes them
+        shell: pwsh
+        run: node scripts/notices.cjs --check
 
       # The app has a Rust crate, and nsh's type check runs `cargo check`.
       - uses: dtolnay/rust-toolchain@stable

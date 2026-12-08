@@ -1,0 +1,49 @@
+{
+  "readme": "The third-party content the repository carries, one entry each. scripts/notices.cjs makes the app's licences dialog (src/lib/credits.ts) and the overview table of THIRD_PARTY_NOTICES.md and .en.md from it; CI fails when those are out of step with this file. inApp says whether the app ships it (only those are in the dialog). To add one: add the entry, run `node scripts/notices.cjs`, and say more under its own heading in the two notices where its licence asks for it.",
+  "own": {
+    "name": "EarBuddy",
+    "url": "https://github.com/devyujie/earbuddy",
+    "licence": "MIT",
+    "licenceUrl": "https://github.com/devyujie/earbuddy/blob/main/LICENSE"
+  },
+  "items": [
+    {
+      "name": "Lucide",
+      "url": "https://lucide.dev",
+      "licence": "ISC",
+      "licenceUrl": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      "inApp": true
+    },
+    {
+      "name": "“airpods pro”",
+      "url": "https://thenounproject.com/icon/airpods-pro-6389827",
+      "by": "Jerry Cannary",
+      "byUrl": "https://thenounproject.com/creator/clashingparadox",
+      "publisher": "Noun Project",
+      "publisherUrl": "https://thenounproject.com",
+      "licence": "CC BY 3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "inApp": true
+    },
+    {
+      "name": "Tabler Icons",
+      "url": "https://tabler.io/icons",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/tabler/tabler-icons/blob/main/LICENSE",
+      "inApp": true
+    },
+    {
+      "name": "emilkowalski/skills",
+      "url": "https://github.com/emilkowalski/skills",
+      "licence": "MIT",
+      "inApp": false
+    },
+    {
+      "name": "Vercel design guidelines",
+      "url": "https://vercel.com/design.md",
+      "licence": "© Vercel Inc., Vercel's own terms",
+      "inApp": false,
+      "licenceZh": "© Vercel Inc.，适用 Vercel 自己的条款"
+    }
+  ]
+}
