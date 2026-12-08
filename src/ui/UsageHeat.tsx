@@ -1,7 +1,7 @@
 import { Text, View, colorScheme, computed, signal, type Accessor } from "nsh";
 import { Cell, Plot, type ColorScale, type Scale } from "nsh/base/plot";
 import { s } from "../lib/i18n";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 import { dayOf, durationText, today, usage } from "../state/usage";
 import { dayName, fullest, levelOf, monthMarks, monthName, palette, weekdayName, yearWeeks } from "./heatmap";
 import { ROLE } from "./kit";
@@ -61,8 +61,8 @@ const bands = (count: number): string[] => Array.from({ length: count }, (_, at)
 export function UsageHeat() {
   // How wide the grid has to be; nothing until it is laid out.
   const width = signal(0);
-  // The scale's colors, in the theme and the appearance of the moment.
-  const colors = computed(() => [...palette(settings().heatmapTheme, colorScheme() === "dark")]);
+  // The scale's colors, in the theme and the appearance of the moment (each read on its own: no other setting has them read again).
+  const colors = computed(() => [...palette(chosen.heatmapTheme(), colorScheme() === "dark")]);
   return (
     <View testID="usage-heat" class="mt-14 flex-col" onLayout={(event) => width.set(Math.floor(event.bounds.size.width))}>
       <View class="flex-row items-center gap-6">
@@ -73,7 +73,7 @@ export function UsageHeat() {
       </View>
       <View class="mt-4 flex-row items-center justify-between gap-6">
         <Text class={ROLE.meta}>{s("usageToday", { time: durationText(usage()[today()] ?? 0) })}</Text>
-        <If when={settings().heatmapScale}>
+        <If when={chosen.heatmapScale()}>
           <View class="flex-row items-center gap-1" testID="usage-scale">
             <Text class={ROLE.meta}>{s("usageLess")}</Text>
             {/* Five squares, as many as the scale has: each reads its color, so they follow the theme and the appearance. */}
@@ -108,7 +108,9 @@ interface Grid {
 
 /** The year's grid for `room` points: as many weeks as fit, nine at the least and fifty-three at the most; the room the squares leave goes between them, so the grid is as wide as the page. */
 function shaped(room: number): Grid {
-  const named = settings().heatmapWeeks;
+  // Its own three settings, each read alone: the grid is not drawn again for a setting that is none of theirs.
+  const named = chosen.heatmapWeeks();
+  const months = chosen.heatmapMonths();
   const free = room - (named ? WEEK_LABEL + GAP : 0);
   const weeks = Math.max(LEAST_WEEKS, Math.min(MOST_WEEKS, Math.floor((free + GAP) / (MOST_CELL + GAP))));
   const cell = Math.max(LEAST_CELL, Math.min(MOST_CELL, Math.floor((free - GAP * (weeks - 1)) / weeks)));
@@ -130,7 +132,7 @@ function shaped(room: number): Grid {
     shape: { columns: bands(weeks), rows: bands(7), between: between / cell, width: weeks * cell + between * (weeks - 1), height: 7 * cell + between * 6 },
     cell,
     gap: between,
-    marks: settings().heatmapMonths ? monthMarks(days) : [],
+    marks: months ? monthMarks(days) : [],
     first: days[0]?.find((it) => it !== null)?.at ?? Date.now(),
   };
 }
@@ -142,7 +144,7 @@ function Year(props: { at: Accessor<number> }) {
   let kept: { key: string; drawn: Drawn } | null = null;
   const drawn = computed((): Drawn => {
     const { squares, shape } = grid();
-    const colors = [...palette(settings().heatmapTheme, colorScheme() === "dark")];
+    const colors = [...palette(chosen.heatmapTheme(), colorScheme() === "dark")];
     const key = [squares.map((square) => square.tone).join(""), `${shape.columns.length}x${shape.width}x${shape.height}x${shape.between}`, colors.join()].join("|");
     if (kept !== null && kept.key === key) return kept.drawn;
     kept = {
@@ -158,7 +160,7 @@ function Year(props: { at: Accessor<number> }) {
   });
   return (
     <View class="flex-row" style={{ columnGap: GAP }} testID="usage-year">
-      <If when={settings().heatmapWeeks}>
+      <If when={chosen.heatmapWeeks()}>
         <View class="flex-col" style={{ width: WEEK_LABEL, rowGap: grid().gap, marginTop: grid().marks.length > 0 ? 16 + GAP : 0 }}>
           {/* Seven rows, one a weekday: each reads its size and its name, so they follow the grid. */}
           {Array.from({ length: 7 }, (_, row) => (

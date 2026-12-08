@@ -148,9 +148,10 @@ function Sidebar() {
       <Tabs orientation="vertical" accessibilityLabel={s("nav")} class="relative flex-col" style={{ gap: ROW_GAP }}>
         {/* Under the tabs, which are laid out after it: the lens, taking the height of a row where the page shown's row stands. */}
         <View class="pointer-events-none absolute left-0 right-0" style={{ height: ROW, ...lens() }} testID="nav-lens" />
-        {NAV.map(([name, label, glyph]) => (
-          <Item page={name} label={s(label)} glyph={glyph} />
-        ))}
+        {/* Rows kept by their page: the names follow the language, and are read again as it changes, where each is shown. */}
+        <Each of={NAV} key={([name]) => name}>
+          {(row) => <Item page={row()[0]} label={s(row()[1])} glyph={row()[2]} />}
+        </Each>
       </Tabs>
       <View class="min-h-2 flex-1" />
       <UpdateCard />

@@ -1,5 +1,5 @@
 import { locale } from "nsh";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 
 /**
  * The app's words come in four languages: Chinese, English, Japanese and
@@ -13,9 +13,13 @@ export type Tongue = "zh" | "en" | "ja" | "ko";
 /** The language a tag names among the app's: Chinese, Japanese or Korean where it starts so, English otherwise. */
 const tongueOf = (tag: string): Tongue => (/^zh/i.test(tag) ? "zh" : /^ja/i.test(tag) ? "ja" : /^ko/i.test(tag) ? "ko" : "en");
 
-/** The language the app is shown in. */
+/**
+ * The language the app is shown in. It follows that setting alone, not the
+ * settings as one record: every line of the app's words is read again as
+ * the language changes, and none of them is when another setting does.
+ */
 export const tongue = (): Tongue => {
-  const language = settings().language;
+  const language = chosen.language();
   return language === "system" ? tongueOf(locale()) : language;
 };
 

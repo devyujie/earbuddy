@@ -1,5 +1,5 @@
 import { effect, reduceMotion, setColorScheme } from "nsh";
-import { settings } from "./settings";
+import { chosen } from "./settings";
 
 /**
  * Whether things move as they change: the system's word on motion (Windows'
@@ -21,7 +21,7 @@ export function motion(): boolean {
 export function followAppearance(): void {
   effect(() => {
     try {
-      setColorScheme(settings().appearance);
+      setColorScheme(chosen.appearance());
     } catch (error) {
       console.warn("appearance:", error);
     }

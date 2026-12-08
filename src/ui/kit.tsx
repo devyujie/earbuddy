@@ -149,6 +149,11 @@ export interface Segment<T> {
  * the chosen one. The list is `nsh/base`'s `Tabs`: its presses, its keyboard
  * and its indicator are the runtime's, so the thumb's travel is drawn by it
  * and nothing is measured or animated from here.
+ *
+ * The segments are rows kept by their value (`<Each>`): the page makes the
+ * list of choices again as the settings change, since their words follow
+ * the language, and a choice that stays is not made again then, only read:
+ * its word and whether it is the one chosen.
  */
 export function Segmented<T extends string | number>(props: {
   label: string;
@@ -172,12 +177,14 @@ export function Segmented<T extends string | number>(props: {
           : { borderRadius: 6, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("border")}` }
       }
     >
-      {props.options.map((option) => (
-        <Tab selected={option.value === props.value()} onPress={() => props.onChange(option.value)} class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5">
-          <If when={option.tray}>{() => <TrayGlyph mode={option.tray as TrayMode} />}</If>
-          <Text class="whitespace-nowrap text-[13px] leading-[18px] text-foreground">{option.label}</Text>
-        </Tab>
-      ))}
+      <Each of={props.options} key={(option) => option.value}>
+        {(option) => (
+          <Tab selected={option().value === props.value()} onPress={() => props.onChange(option().value)} class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5">
+            <If when={option().tray}>{() => <TrayGlyph mode={option().tray as TrayMode} />}</If>
+            <Text class="whitespace-nowrap text-[13px] leading-[18px] text-foreground">{option().label}</Text>
+          </Tab>
+        )}
+      </Each>
     </Tabs>
   );
 }
@@ -455,15 +462,17 @@ const column = (at: number): ViewStyle => {
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };
 };
 
-/** A table's head. */
+/** A table's head. The columns are rows kept by their word: the words follow the language, and a setting that changes neither them nor the head's cells is not a new head. */
 export function TableHead(props: { head: readonly string[] }) {
   return (
     <View class="flex-row items-baseline gap-4 border-b border-border pb-2.5">
-      {props.head.map((label, at) => (
-        <View class={`min-w-0 flex-col ${at === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at)}>
-          <Text class={`${ROLE.meta} font-medium`}>{label}</Text>
-        </View>
-      ))}
+      <Each of={props.head}>
+        {(label, at) => (
+          <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>
+            <Text class={`${ROLE.meta} font-medium`}>{label()}</Text>
+          </View>
+        )}
+      </Each>
     </View>
   );
 }
@@ -472,11 +481,13 @@ export function TableHead(props: { head: readonly string[] }) {
 export function Tr(props: { cells: readonly JSX.Element[] }) {
   return (
     <View class="flex-row items-center gap-4 border-b border-border py-2.5">
-      {props.cells.map((cell, at) => (
-        <View class={`min-w-0 flex-col ${at === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at)}>
-          {cell}
-        </View>
-      ))}
+      <Each of={props.cells} key="index">
+        {(cell, at) => (
+          <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>
+            {cell()}
+          </View>
+        )}
+      </Each>
     </View>
   );
 }
@@ -494,17 +505,24 @@ export function NameCell(props: { name: string; address: string }) {
 /**
  * A label and its value, in two lanes: what something is read from or kept
  * in. The value has a color of its own, so that it follows the appearance
- * wherever the list stands.
+ * wherever the list stands. The rows are kept by their label, and each
+ * value is read where it shows: the list is made again as any setting
+ * changes, and what it holds is not drawn again for that.
  */
 export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
   return (
     <View class="flex-col gap-2">
-      {props.rows.map(([label, value, mono]) => (
-        <View class="flex-row gap-6">
-          <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{label}</Text>
-          <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{value()}</Text>
-        </View>
-      ))}
+      <Each of={props.rows} key={(row) => row[0]}>
+        {(row) => {
+          const [, , mono] = row();
+          return (
+            <View class="flex-row gap-6">
+              <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{row()[0]}</Text>
+              <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{row()[1]()}</Text>
+            </View>
+          );
+        }}
+      </Each>
     </View>
   );
 }
