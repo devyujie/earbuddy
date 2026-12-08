@@ -15,8 +15,10 @@
     <a href="README.md">简体中文</a> ·
     <strong>English</strong> ·
     <a href="README.ja.md">日本語</a> ·
-    <a href="README.ko.md">한국어</a> ·
-    <a href="https://github.com/devyujie/earbuddy/releases">Download</a>
+    <a href="README.ko.md">한국어</a>
+  </p>
+  <p>
+    <a href="https://github.com/devyujie/earbuddy/releases"><strong>Download</strong></a>
   </p>
 </div>
 
@@ -31,7 +33,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## A glance at the tray
 
-- **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color. It turns red under the warning line, and can post a Windows notification.
+- **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color, or fixed to dark or light where the taskbar is transparent or hard to read against. It turns red under the warning line, and can post a Windows notification.
 - **Which charge, your choice.** "Each ear" stands for the lowest of the earbuds' own, "Average" for their mean. A device that reports a single charge has the average alone.
 - **Which device, your choice.** Automatic is what is connected and reports a charge; one can be pinned instead, and the icon goes faint while it is away.
 - **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected.
@@ -41,6 +43,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 - **The charge drawn as rings.** One ring for the left earbud and one for the right; each time the page is come back to, every ring sweeps round from nothing to its charge.
 - **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle. While it is away it shows over the whole window: the page's edge, the sidebar and the title bar do not clip it.
 - **How long they were used is kept.** The time the earbuds are connected adds up by the day: while they are connected, today's time and its square change as each minute of use ends; when they go, it is settled at once; and at midnight it moves to the new day. The heatmap at the foot of the page shows it by year, a column of days a week, and its tooltip follows the pointer, saying how long the day under it was used.
+- **The time before the app was opened counts too.** Start EarBuddy with the earbuds already connected, and it works the time back from when Windows says the connection began (twelve hours at the most). Rest on a square and the bubble says the two apart: what was counted while the app was open, and what was worked out from before.
 - **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
 
 <picture>
@@ -58,8 +61,9 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 - **Can't find a setting? Search.** Press the field at the top, or `Ctrl+K`, type, and Return goes to the row and lights it up.
 - **The heatmap as you like it.** Five colors (the default green, blue, orange, purple and red), picked from how they look; the week labels, the month labels and the color indicator each switch off.
 - **The panes can be more or less see-through.** On Windows 11 the frosted panes have a slider: left shows more of what is behind, right less.
-- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, what the close button does, starting at login, and the update. A change takes effect at once and is kept on this computer.
-- **When a reading looks wrong, copy the diagnostics.** “Copy diagnostics” at the end of the settings page gathers what Windows keeps of every device, ready to paste into an issue.
+- **Everything else is here too.** The tray's style and icon color, how often the charge is read, the warning line, how times are written, what the close button does, starting at login, and the update. A change takes effect at once and is kept on this computer.
+- **When a reading looks wrong, copy the diagnostics.** A dialog says first what would be copied: the app's version, its settings, the Windows version, the Bluetooth adapter and what was read of each device. Device addresses turn into placeholders, and no computer name, user name or file is taken. Only once agreed is it copied, to paste into an issue.
+- **What the app asks of the system is in the open.** “Permissions”, at the end of the settings page, lists what EarBuddy uses of the system and how each stands; each is turned on and off in the Windows settings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">
@@ -70,7 +74,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open.
 - **A version that changes the interface alone comes as an OTA update.** The new code is a signed package of a few hundred kilobytes that the next start runs, with nothing installed; should the new code fail as it starts, the app goes back to what it ran before.
-- **The update goes by Windows' proxy settings.** It comes from GitHub, so on a network that cannot reach GitHub, none arrives.
+- **A proxy first, straight out where it does not answer.** Where Windows names a proxy, the update is fetched through it; where it does not answer, straight out. The “Network” line of the settings page says whether the system's proxy is in use, and whether the last check for an update went through.
 
 ## Download
 
@@ -86,7 +90,7 @@ From [GitHub Releases](https://github.com/devyujie/earbuddy/releases):
 
 Any Bluetooth earbuds that report a charge, over Classic and LE alike. Windows keeps the charge; EarBuddy only reads. Some report a single charge, and some only after a few seconds of sound; the charging case's charge is not read.
 
-The interface is in Simplified Chinese and English, following the system or as chosen.
+The interface is in Simplified Chinese, English, Japanese and Korean, following the system or as chosen.
 
 ## Documentation and contributing
 
@@ -99,3 +103,19 @@ The interface is in Simplified Chinese and English, following the system or as c
 Bugs and suggestions are welcome through [Issues](https://github.com/devyujie/earbuddy/issues).
 
 EarBuddy is released under the [MIT license](LICENSE), by bluedev_; the third-party content it carries is in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
+
+## Thanks
+
+EarBuddy stands on the shoulders of:
+
+- [nsh](https://nsh.dev): the interface, the system's resources and the update; one TypeScript, built to native code, with no Electron.
+- [Rust](https://www.rust-lang.org): reads the devices and charges Windows keeps, and speaks to the system.
+- [Inno Setup](https://jrsoftware.org/isinfo.php): the installer.
+- [GitHub Actions](https://github.com/features/actions): the check on every change, the releases and the OTA.
+- [Tabler Icons](https://tabler.io/icons) and [Lucide](https://lucide.dev): the interface's icons.
+
+The earbud in the interface is a work of Jerry Cannary's, from [Noun Project](https://thenounproject.com).
+
+## Star History
+
+[![Star History](https://api.star-history.com/svg?repos=devyujie/earbuddy&type=Date)](https://www.star-history.com/#devyujie/earbuddy&Date)

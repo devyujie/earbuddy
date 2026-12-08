@@ -30,7 +30,9 @@ nsh 自己的 HTTP 客户端在进程启动时随引擎建好，全局一份。�
 
 应用能接手的只有一处：Rust 里的 `nsh_core::runtime::set_updater_transport`，一个公开、有文档的接口。EarBuddy 的实现在 [`ext/earbuddy-native/src/net.rs`](../../ext/earbuddy-native/src/net.rs)：自己下载清单和更新包，每次请求现读注册表里 Internet Settings 的 `ProxyEnable`、`ProxyServer`（环境变量里有代理时优先用它）。签名、版本、大小、哈希仍然由 nsh 校验。跳转自己跟，每一跳都带上 `Range` 和 `Accept-Encoding: identity`，只跟到 https 或本机回环的地址。PAC 方式没覆盖，写 PAC 的网络收不到更新。
 
-JS 侧每次检查之前调 `System.followProxy()`。第一次调到系统里有代理时才装上，之后一直走它，代理后来关了也不撤。到本机回环的请求不走代理。
+JS 侧每次检查之前调 `System.followProxy()`，它从第一次起就把这条路装上，之后系统里有没有代理都由它自己每次现读：有就走代理，没有就直连。走代理时连接 8 秒（`PROXY_CONNECT`）还没建起来就不再等，同一个请求改成直连再发一次，代理程序没开也能更新。到本机回环的请求不走代理。
+
+一次请求怎么走的，结束后记在 `route()` 里（`System.updateRoute()`）：`"direct"`、`"proxy"`、`"proxy then direct"`；没连上的记 `"direct, not reached"` 或 `"neither reached"`，试过但没应答的不算连上。设置页“网络”一行据此写上次检查更新成没成（`src/state/diagnostics.ts` 的 `routeLine`）；这个值在 Rust 里，没有信号会为它通知，所以界面上读它时顺带读 `updateState` 和 `looked` 两个信号，一次检查结束时它们会变，文字就重新读一遍。
 
 `net.rs` 对 ureq 的依赖声明要和 nsh-core 一样（`~3.5.2`，带 `platform-verifier`、`socks-proxy`），否则会重复编译一份。
 

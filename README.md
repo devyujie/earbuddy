@@ -15,8 +15,10 @@
     <strong>简体中文</strong> ·
     <a href="README.en.md">English</a> ·
     <a href="README.ja.md">日本語</a> ·
-    <a href="README.ko.md">한국어</a> ·
-    <a href="https://github.com/devyujie/earbuddy/releases">下载安装包</a>
+    <a href="README.ko.md">한국어</a>
+  </p>
+  <p>
+    <a href="https://github.com/devyujie/earbuddy/releases"><strong>下载安装包</strong></a>
   </p>
 </div>
 
@@ -31,7 +33,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 
 ## 托盘里的一眼
 
-- **图标跟着读数变。** 百分比、电量条、信号塔三种样式，颜色跟随任务栏的深浅。电量低于提醒线时变红，可以同时发一条 Windows 通知。
+- **图标跟着读数变。** 百分比、电量条、信号塔三种样式，颜色跟随任务栏的深浅。任务栏透明或看不清时，可以把图标颜色固定成深色或浅色。电量低于提醒线时变红，可以同时发一条 Windows 通知。
 - **显示哪块电量，你来定。** “单耳”取各只耳机里最低的那块，“平均”取它们的平均。设备只报一个电量时，只有“平均”可选。
 - **跟着哪台设备，你来定。** 默认是当前连着、会上报电量那一台；也可以固定一台，它没连着时图标变淡。
 - **连着但没读数，一眼能看出来。** 这时图标是一只绿色的耳机；没连着时是淡色的。
@@ -41,6 +43,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 - **电量画成环。** 左耳、右耳各一个环，每次回到首页，环从 0 转到当前电量。
 - **耳机连着的时候，环里的耳机可以拖。** 往任意方向拖出去，松手后带一点弹性回到中间。拖出去的耳机浮在整个窗口的最上层，不会被页面的边缘、侧栏或标题栏裁掉。
 - **用了多久，都有记录。** 耳机连着电脑的时长按天累加：连着时每满一分钟，今天的时间和格子就更新；断开时当场结算；过了零点换到新的一天。首页下方的热力图按年看，每周一列格子，气泡跟着指针，写着所指的那天用了多久。
+- **打开软件之前的时间也算。** 耳机已经连着的时候才打开 EarBuddy，它按 Windows 记下的连接开始时间往前推算，最多 12 小时。鼠标停在格子上，气泡里分开写：软件开启后记录的，和开启前推算的。
 - **记录只存在本机。** 和设置一起放在应用的数据目录里，卸载重装也还在。
 
 <picture>
@@ -58,8 +61,9 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 - **找不到哪一项，搜一下。** 点顶部的搜索框或按 `Ctrl+K`，输入名字，回车就跳到那一行并高亮。
 - **热力图随你调。** 五种主题色（默认的绿、蓝、橙、紫、红），照样子选；周标签、月份标签和颜色指示器各自可以关掉。
 - **窗口的透明度可以调。** Windows 11 上，面板的毛玻璃有一个滑块，往左更透，往右更实。
-- **其余的都在这里。** 托盘样式、读数的间隔、提醒线、关闭按钮的作用、开机自启、在线更新。每一项改了立即生效，并保存在本机。
-- **读数不对时，一键复制诊断信息。** 设置页底部的“诊断信息”把每台设备在 Windows 里的记录整理好，贴进 issue 就行。
+- **其余的都在这里。** 托盘样式、图标颜色、读数的间隔、提醒线、时间格式、关闭按钮的作用、开机自启、在线更新。每一项改了立即生效，并保存在本机。
+- **读数不对时，复制诊断信息。** 先弹窗说明会复制什么：软件版本、设置、系统版本、蓝牙适配器和每台设备的读数；设备地址换成占位值，不带电脑名、用户名和任何文件。确认后再复制，贴进 issue 就行。
+- **用到的权限摊开给你看。** 设置页的最后有一栏“权限”，列出 EarBuddy 用到的系统能力和各自的状态；开关都在 Windows 的设置里。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-zh-dark.png">
@@ -70,7 +74,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 
 - **启动时查一次，之后每 6 小时查一次。** 有新版本就在后台下载，侧栏底部从一开始就显示进度条。下载完，窗口关着就自己重启换上，开着就等你点“重新启动”。
 - **只改了界面的版本走 OTA。** 新代码打成一个几百 KB 的签名包，下次启动直接运行它，不用重装；新包启动失败时，应用自动回到上一个版本。
-- **更新照 Windows 的代理设置走。** 更新包从 GitHub 下载，连不上 GitHub 的网络收不到更新。
+- **更新优先走代理，连不上就直连。** Windows 设了代理，就先经代理去 GitHub 下载；代理没有应答，就改成直连。设置页的“网络”一行写着现在经不经系统代理，以及上次检查更新成没成。
 
 ## 下载
 
@@ -86,7 +90,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 
 会上报电量的蓝牙耳机都行，经典蓝牙和低功耗蓝牙都可以。电量由 Windows 记下，EarBuddy 只读不问。有的耳机只报一个电量，有的要连上并播放几秒声音后才报；充电盒的电量不读。
 
-界面语言是简体中文和 English，可以跟随系统或自选。
+界面语言是简体中文、English、日本語、한국어，可以跟随系统或自选。
 
 ## 文档与参与
 
@@ -99,3 +103,19 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 欢迎通过 [Issues](https://github.com/devyujie/earbuddy/issues) 提交 Bug 与建议。
 
 EarBuddy 以 [MIT](LICENSE) 发布，作者 bluedev_；用到的第三方内容见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 致谢
+
+EarBuddy 站在这些项目的肩膀上：
+
+- [nsh](https://nsh.dev)：界面、系统资源和更新机制；一份 TypeScript，编译成原生代码，不用 Electron。
+- [Rust](https://www.rust-lang.org)：读 Windows 记下的设备和电量，对接系统。
+- [Inno Setup](https://jrsoftware.org/isinfo.php)：安装包。
+- [GitHub Actions](https://github.com/features/actions)：每次提交的检查、发版和 OTA。
+- [Tabler Icons](https://tabler.io/icons) 和 [Lucide](https://lucide.dev)：界面图标。
+
+界面的耳机图形来自 [Noun Project](https://thenounproject.com) 上 Jerry Cannary 的作品。
+
+## 星标曲线
+
+[![星标曲线](https://api.star-history.com/svg?repos=devyujie/earbuddy&type=Date)](https://www.star-history.com/#devyujie/earbuddy&Date)

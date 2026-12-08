@@ -40,7 +40,7 @@ SOFTWARE.
 ## Noun Project 的耳机图标
 
 - 来源：[Noun Project](https://thenounproject.com) 上的 [airpods pro](https://thenounproject.com/icon/airpods-pro-6389827)，作者 [Jerry Cannary](https://thenounproject.com/creator/clashingparadox)，取用日期 2026-12-05。
-- 用途：应用首页电量圆环里的图形，设计稿 `design/ui-sketch.html` 里也画着同样的。`src/lib/marks.ts` 内嵌了它的路径，`src/ui/glyphs.ts` 把它画成环里的图形。图标画着两只耳机，左上一只、右下一只：左耳、右耳的环各取一只，一对耳机是两只都画。左上那一只还用在三处：托盘图标在没有读数时的状态图形、窗口标题栏的标记、应用图标（`assets/mark.svg` 和由它渲染的 `assets/icon.png`，它立在一块电池里）。
+- 用途：应用首页电量圆环里的图形。`src/lib/marks.ts` 内嵌了它的路径，`src/ui/glyphs.ts` 把它画成环里的图形。图标画着两只耳机，左上一只、右下一只：左耳、右耳的环各取一只，一对耳机是两只都画。左上那一只还用在三处：托盘图标在没有读数时的状态图形、窗口标题栏的标记、应用图标（`assets/mark.svg` 和由它渲染的 `assets/icon.png`，它立在一块电池里）。
 - 改动：路径改写成绝对坐标，保留两位小数，去掉了文件末尾的署名文字。形状没有改，和 Noun Project 的原文件在浏览器里逐像素比对过，一致。标题栏的标记只取每条路径的第一圈轮廓（12 像素画不下镂空）；托盘图标和应用图标把它缩放、摆在各自的位置上。电池、底板和渐变是项目自己画的，不属于这个图标。
 - 许可：[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，版权归作者。这个许可要求署名：应用设置页底部的“开源许可”弹窗里写着（`src/lib/credits.ts`），仓库里也记在下面。全文保存在 [docs/licenses/CC-BY-3.0.txt](docs/licenses/CC-BY-3.0.txt)。
 - 署名（照 [Noun Project 的署名格式](https://help.thenounproject.com/hc/en-us/articles/200509928-How-do-I-give-creators-credit-in-my-work)）：

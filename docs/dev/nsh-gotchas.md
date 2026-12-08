@@ -26,6 +26,7 @@
 ## 托盘图标
 
 - Windows 把 SVG 托盘图标当单色的模板来画，SVG 自己的颜色会丢，“低电量变红”用 SVG 做不到。办法是在 Rust 侧栅格化成 PNG（`nsh_core::svg::rasterize_scaled`，`nsh-core` 开 `svg` feature），以 `data:image/png;base64,…` 交给 `Tray.set({ icon })`。实现在 [`ext/earbuddy-native/src/tray.rs`](../../ext/earbuddy-native/src/tray.rs)。
+- 任务栏的深浅（`SystemUsesLightTheme`）和设备一起由 Rust 的循环读取（`lib.rs` 的 `read()`），这个循环在 JS 第一次调 `Bluetooth.devices()` 时才启动。测试里用替身顶替设备读数、又没有调这一次，循环就不跑，任务栏的深浅停在默认的“深色”（白色图标）。本机给截图挂钩子时也要让这一次调用发生。
 - 位图按 1 px 对应 1 pt 交给 nsh 的图片加载器，所以按任务栏小图标的尺寸渲染：`GetSystemMetricsForDpi(SM_CXSMICON = 49, GetDpiForSystem())`，125% 下是 20 px。`17` 是 `SM_CYFULLSCREEN`，别认错。
 - 新程序的托盘图标默认收在隐藏区。Windows 设置里“其他系统托盘图标”改的是 Explorer 给每个程序记的一条记录：`HKCU\Control Panel\NotifyIconSettings\<hash>` 下的 `ExecutablePath`、`UID`、`IsPromoted`。把 `IsPromoted` 设成 1，一秒内图标就上到任务栏，不用重启 Explorer，下次启动也认。手造一条随取名字的键不生效。
 - Explorer 写这条记录的时机：程序图标第一次出现之后过一小会儿，锁屏时也写，每个 exe 路径写一次。在它背后删掉的记录不会再写，它记得自己读过的。删了再跑看起来像“从没写过”，这样就测不对；要测首次运行，换一个 Explorer 没见过的文件夹。
@@ -47,12 +48,15 @@
 - 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
 - 组件函数体只跑一次：在函数体里直接读的信号只读到那一刻的值，之后变了也不会重来。电量环的图（`const strip = sheet()`）和热力图的格子（`const record = usage()`）都这样停住过，应用开着就一直是最初的样子。信号要在 JSX 的属性和子节点、`computed`、`effect` 里读。
 - 要浮在整个窗口上面的东西用 `<Overlay class="inset-0">`：它画在根视图的最上层，不被所在的页面、滚动区裁剪，`pointerEvents: "none"` 时不挡手势。视图在根视图里的位置用 `ref.measure()` 拿 `pagePosition`（异步的，下一次布局后才有）。
-- 写时刻用 nsh 的 `Intl`（`new Intl.DateTimeFormat(语言, { timeZone, hourCycle })`，时区和小时制取自 `localeSettings()`）：`timeZone` 只认设备自己的时区、`UTC`、`+08:00` 这种偏移，以及 `nsh.json` 的 `timeZones` 列出的名字，写别的会抛 `RangeError`；它不翻译月份（`zh-CN` 也给出 `Dec 5`），也没有“上午/下午”。所以 EarBuddy 只用它的 `formatToParts` 取数字，文字自己拼（`src/lib/moment.ts`）。无头测试里设备时区是 `UTC`。
+- 写时刻用 nsh 的 `Intl`（`new Intl.DateTimeFormat(语言, { timeZone, hourCycle })`，时区和小时制取自 `localeSettings()`）：`timeZone` 只认设备自己的时区、`UTC`、`+08:00` 这种偏移，以及 `nsh.json` 的 `timeZones` 列出的名字，写别的会抛 `RangeError`；它不翻译月份（`zh-CN` 也给出 `Dec 5`），也没有“上午/下午”。所以 EarBuddy 只用它的 `formatToParts` 取数字，文字自己拼（`src/lib/moment.ts`）。无头测试里设备时区是 `UTC`。按 12 小时制它也不给“上午/午前/오후”：`dayPeriod` 只有 `AM`、`PM`，所以半天的名字和它在时间前还是后也自己写（`timeText`）。`hourCycle` 取自 `localeSettings()`；设置里固定 12 或 24 小时制，就是把这个值换掉，别处不用管。
 - 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。动效关着时（`motion()` 为假）它停在正中。
+- 要逐帧动的图形用 `Canvas`，把动画值直接交给 `draw(cx)`：`cx.arc` 的起止角可以是动画值，之后不用再调 `draw`，运行时在 UI 线程跟着它画，应用再忙它也按着时钟走（电量环的弧，`src/ui/charge.tsx`）。同一个值派生成别的一律用 `.mul()`、`.add()`：没有 `.multiply`（`Animated.multiply` 是静态的另一个）。派生的节点在组件体里做一次后绑进 `style`；卸载时 `cleanup(() => value.stop())`。
+- `nsh/base` 的 `Tabs` 自带的指示条走多远就花多长时间，隔两页时落在页面内容后面。不传 `indicatorClass`、`indicatorStyle` 就没有指示条；EarBuddy 在 `Tabs` 里自己放一个 `absolute` 的视图当高亮块，`translate` 加固定 110 ms 的过渡，是 `Tabs` 的第一个子节点，宽度跟列表一样（`src/ui/Shell.tsx` 的 `nav-lens`）。
 - 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
 - 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
 - 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。
 - `nsh/base` 的 `Select`：`itemClass` 里用 `focus:`、`selected:`。`spanStyle` 读到的颜色是 `#rrggbbaa`。
+- `nsh/base` 的 `Collapsible`：`open` 由应用给，`children` 是一直显示的标题（自己写成 `role="button"` 的 `Pressable` 去翻它），`content` 只在打开时才挂进树里，做一次后留着状态。`reveal` 是原生的高度动画，合上时内容等区域收完才离开树。它的类名是 `class`，不是 `className`；收起时那个区域仍在布局里（零高），外边距写在这个属性的 `style` 上，别写在内容的第一个子节点上。
 - nsh 的 SVG 渲染器支持 `fill-rule="evenodd"`（镂空）和起点为负的 `viewBox`（例如 `-4 0 15 15`）。镂空要写在同一条路径里：一个 `d` 里带两个闭合的轮廓。拆成两个 `<path>` 就各自填满，没有镂空。
 - TSX 里写成 `readonly ({ a: number } | { b: number })[]` 的类型会让解析报一连串语法错误。先声明一个 `interface`。
 
@@ -73,6 +77,10 @@
 - `open(entry, { clock: { time } })` 给应用一个手动时钟，`Date.now()`、`new Date()` 都跟着它；`app.clock!.fastForward(ms)` 一次拨过去，到期的定时器各跑一次。测计时、跨零点用它。刷新按钮要转 0.7 秒才松开，两次按之间先拨过 1 秒。
 - 一直循环的动画（下载中的转圈按钮、来回扫的进度条）让应用永远不“安静”，这时 `app.wait`、`app.waitUntil`、`press` 这些步骤会等到超时。测试里读界面用测试侧自己的轮询加 `app.texts()`；没有步骤经过时 `app.layout`、`app.shows` 读到的还是上一次布局。
 - `dragAndHold`、`touch` 只有无头模式能用，`drag` 在 Windows 上不支持自定义 `hold`。要看拖动中途的样子，临时在组件里把位移设好，再用 `nsh test --target windows` 截图。
+- 应用写进剪贴板的东西用 `app.clipboard()` 读，一开始是 `null`；“取消”和“确认复制”两条路就是这样分的（`App.test.tsx` 的诊断一条）。
+- 折叠着的内容不在树里：展开之前 `app.texts()`、`app.shows()` 里都没有它，按下标题后再等它出现。
+- 函数替身的调用一律返回 Promise，原函数是同步的也一样。同步的原生读取（`System.proxy()`、`System.updateRoute()`）没法用函数替身换成别的值：界面上读它们的文字，把读到的值当参数来测（`diagnostics.ts` 的 `routeLine(went)`），应用级测试里换不了。
+- `app.scroll(选择器, 距离)` 的选择器要落在滚动区里面：设置页顶部的搜索框（`id:settings-search`）不在，会报 `no scroll view matches`。用页面里的选项文字（“信号塔” / “Signal” / “電波” / “신호”）。
 
 ## 给窗口投递消息
 

@@ -15,14 +15,16 @@
     <a href="README.md">简体中文</a> ·
     <a href="README.en.md">English</a> ·
     <a href="README.ja.md">日本語</a> ·
-    <strong>한국어</strong> ·
-    <a href="https://github.com/devyujie/earbuddy/releases">다운로드</a>
+    <strong>한국어</strong>
+  </p>
+  <p>
+    <a href="https://github.com/devyujie/earbuddy/releases"><strong>다운로드</strong></a>
   </p>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-en-dark.png">
-  <img alt="EarBuddy 홈 화면: 왼쪽·오른쪽 이어폰의 배터리 링과 그 아래 1년치 사용 기록 히트맵" src="assets/promo/home-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-ko-dark.png">
+  <img alt="EarBuddy 홈 화면: 왼쪽·오른쪽 이어폰의 배터리 링과 그 아래 1년치 사용 기록 히트맵" src="assets/promo/home-ko.png">
 </picture>
 
 EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이어폰의 배터리 잔량을 보여 주는 앱입니다. [nsh](https://nsh.dev)로 작성되었고 Electron은 쓰지 않습니다. 읽는 것은 Windows가 스스로 기록해 둔 잔량뿐이라, 이어폰에 명령을 보내지 않고 이어폰이 잠들어 있을 때도 깨우지 않습니다.
@@ -31,7 +33,7 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 
 ## 한눈에 보이는 트레이 아이콘
 
-- **아이콘이 잔량에 따라 바뀝니다.** 스타일은 퍼센트, 배터리 바, 신호 막대 세 가지이고, 색은 작업 표시줄의 밝기에 맞춥니다. 잔량이 경고선 아래로 떨어지면 빨간색으로 바뀌고, 동시에 Windows 알림을 보낼 수도 있습니다.
+- **아이콘이 잔량에 따라 바뀝니다.** 스타일은 퍼센트, 배터리 바, 신호 막대 세 가지이고, 색은 작업 표시줄의 밝기에 맞춥니다. 작업 표시줄이 투명해서 잘 보이지 않을 때는 어두운 색이나 밝은 색으로 고정할 수 있습니다. 잔량이 경고선 아래로 떨어지면 빨간색으로 바뀌고, 동시에 Windows 알림을 보낼 수도 있습니다.
 - **어떤 잔량을 보여 줄지 정할 수 있습니다.** “Each ear”은 각 이어폰의 잔량 중 가장 낮은 값, “Average”은 그 평균을 보여 줍니다. 잔량을 하나만 알려 주는 기기에서는 “Average”만 고를 수 있습니다.
 - **어떤 기기를 따를지도 정할 수 있습니다.** 기본값은 “Automatic”으로, 현재 연결되어 있고 잔량을 알려 주는 기기를 보여 줍니다. 대신 기기를 하나 고정할 수도 있고, 고정한 기기가 연결되지 않은 동안은 아이콘이 흐려집니다.
 - **연결은 되었지만 잔량을 읽지 못하는 상태도 한눈에 알아볼 수 있습니다.** 이때 아이콘은 초록색 이어폰이고, 아무것도 연결되지 않았을 때는 흐린 색입니다.
@@ -41,11 +43,12 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 - **잔량을 링으로 그립니다.** 왼쪽과 오른쪽 이어폰에 링이 하나씩 있고, 홈으로 돌아올 때마다 링이 0에서 현재 잔량까지 차오릅니다.
 - **이어폰이 연결된 동안에는 링 안의 이어폰을 끌 수 있습니다.** 어느 쪽으로든 끌어 내보내고 손을 놓으면, 살짝 튕기면서 가운데로 돌아옵니다. 끌어 낸 이어폰은 창 전체의 맨 앞에 표시되어 페이지 가장자리, 사이드바, 제목 표시줄에도 잘리지 않습니다.
 - **얼마나 썼는지도 전부 기록합니다.** 이어폰이 컴퓨터에 연결된 시간은 날짜별로 합산됩니다. 연결된 동안에는 1분을 쓸 때마다 오늘의 시간과 칸이 갱신되고, 연결이 끊기면 그 자리에서 확정되며, 자정이 지나면 새로운 날로 넘어갑니다. 홈 아래쪽의 히트맵은 연 단위(한 주가 한 열인 칸)로 볼 수 있고, 툴팁은 포인터를 따라다니며 가리킨 날에 얼마나 썼는지를 보여 줍니다.
+- **앱을 열기 전의 시간도 넣습니다.** 이어폰이 연결된 상태에서 EarBuddy를 시작하면 Windows가 기록한 연결 시작 시점부터 거슬러 추정합니다 (최대 12시간). 칸에 마우스를 올리면 앱 실행 중 기록한 부분과 실행 전에 추정한 부분이 나뉘어 표시됩니다.
 - **기록은 이 컴퓨터에만 저장됩니다.** 설정과 함께 앱의 데이터 폴더에 들어 있고, 앱을 지우고 다시 설치해도 그대로 남습니다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-en-dark.png">
-  <img alt="EarBuddy 기기 페이지: 이 컴퓨터에 페어링된 이어폰과 각각의 연결 상태, 마지막으로 연결된 시간" src="assets/promo/devices-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-ko-dark.png">
+  <img alt="EarBuddy 기기 페이지: 이 컴퓨터에 페어링된 이어폰과 각각의 연결 상태, 마지막으로 연결된 시간" src="assets/promo/devices-ko.png">
 </picture>
 
 ## 기기 페이지
@@ -58,19 +61,20 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 - **찾는 항목이 없으면 검색하세요.** 상단의 검색창을 클릭하거나 `Ctrl+K`를 누른 뒤 이름을 입력하고 Enter를 누르면, 그 행으로 이동해 강조해 줍니다.
 - **히트맵은 취향대로 고칠 수 있습니다.** 테마 색은 5가지(기본인 초록, 파랑, 주황, 보라, 빨강)로, 모양을 보고 고릅니다. 주 라벨, 월 라벨, 색상 범례는 각각 끌 수 있습니다.
 - **창의 투명도는 조절할 수 있습니다.** Windows 11에서는 패널의 반투명 유리 효과에 슬라이더가 있어서, 왼쪽으로 갈수록 뒤가 더 비치고 오른쪽으로 갈수록 덜 비칩니다.
-- **나머지 설정도 모두 여기 있습니다.** 트레이 스타일, 읽기 주기, 경고선, 닫기 버튼의 동작, 로그인 시 자동 실행, 온라인 업데이트까지 각각 정할 수 있습니다. 바꾸면 바로 적용되고 이 컴퓨터에 저장됩니다.
-- **잔량이 잘못 표시되면 진단 정보를 복사하세요.** 설정 페이지 맨 아래의 “Copy diagnostics”이 Windows에 기록된 각 기기의 정보를 모아 주니, 그대로 issue에 붙여넣으면 됩니다.
+- **나머지 설정도 모두 여기 있습니다.** 트레이 스타일과 아이콘 색, 읽기 주기, 경고선, 시간 형식, 닫기 버튼의 동작, 로그인 시 자동 실행, 온라인 업데이트까지 각각 정할 수 있습니다. 바꾸면 바로 적용되고 이 컴퓨터에 저장됩니다.
+- **읽은 값이 이상할 때는 진단 정보를 복사합니다.** 먼저 무엇을 복사할지 보여 줍니다. 앱 버전, 설정, Windows 버전, Bluetooth 어댑터, 각 기기의 읽은 값이며, 기기 주소는 임시 값으로 바뀌고 컴퓨터 이름, 사용자 이름, 어떤 파일도 포함되지 않습니다. 확인한 뒤에 복사되고, issue에 붙여 넣으면 됩니다.
+- **쓰는 권한을 한곳에 보여 줍니다.** 설정 페이지 맨 아래의 '권한'에 EarBuddy가 시스템에 요청하는 항목과 각각의 상태가 나열됩니다. 켜고 끄는 것은 Windows 설정에서 합니다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">
-  <img alt="EarBuddy 설정 페이지: 상단의 검색창, 잔량 단계별 트레이 아이콘 모습, 스타일과 읽기 주기의 세그먼트 스위치" src="assets/promo/settings-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-ko-dark.png">
+  <img alt="EarBuddy 설정 페이지: 상단의 검색창, 잔량 단계별 트레이 아이콘 모습, 스타일과 읽기 주기의 세그먼트 스위치" src="assets/promo/settings-ko.png">
 </picture>
 
 ## 자동 업데이트
 
 - **시작할 때 한 번, 그다음에는 6시간마다 확인합니다.** 새 버전이 있으면 백그라운드에서 내려받고, 진행 상황은 사이드바 아래쪽에 처음부터 진행률 표시줄로 표시됩니다. 내려받기가 끝나면 창이 닫혀 있을 때는 스스로 다시 시작해 새 버전으로 바뀌고, 열려 있을 때는 “Restart”을 눌러 주기를 기다립니다.
 - **화면만 바뀐 버전은 OTA로 배포됩니다.** 새 코드는 수백 KB짜리 서명된 패키지 하나로 묶여 다음 시작 때 바로 실행되므로, 다시 설치할 필요가 없습니다. 새 패키지가 시작에 실패하면 앱은 자동으로 이전 버전으로 돌아갑니다.
-- **업데이트는 Windows의 프록시 설정을 따릅니다.** 업데이트 패키지는 GitHub에서 내려받기 때문에, GitHub에 연결할 수 없는 네트워크에서는 업데이트를 받을 수 없습니다.
+- **프록시를 먼저 시도하고, 응답이 없으면 직접 연결합니다.** Windows에 프록시가 설정되어 있으면 먼저 프록시를 거쳐 GitHub에서 내려받고, 프록시가 응답하지 않으면 직접 연결로 바꿉니다. 설정 페이지의 '네트워크' 행에 시스템 프록시를 거치는지와 지난번 업데이트 확인이 성공했는지가 표시됩니다.
 
 ## 다운로드
 
@@ -86,7 +90,7 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 
 잔량을 알려 주는 Bluetooth 이어폰이면 클래식 Bluetooth든 저전력 Bluetooth(LE)든 모두 됩니다. 잔량은 Windows가 기록하고 EarBuddy는 읽기만 합니다. 잔량을 하나만 알려 주는 이어폰도 있고, 연결해서 몇 초간 소리를 재생한 뒤에야 알려 주는 이어폰도 있습니다. 충전 케이스의 잔량은 읽지 않습니다.
 
-화면 언어는 중국어 간체와 영어이며, 시스템을 따르게 하거나 직접 고를 수 있습니다.
+표시 언어는 간체 중국어, 영어, 일본어, 한국어이며 시스템을 따르거나 직접 고를 수 있습니다.
 
 ## 문서와 개발 참여
 
@@ -101,3 +105,19 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 버그와 제안은 [Issues](https://github.com/devyujie/earbuddy/issues)로 알려 주세요.
 
 EarBuddy는 [MIT 라이선스](LICENSE)로 배포되며 제작자는 bluedev_입니다. 사용한 서드파티 자료는 [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md)에 정리되어 있습니다.
+
+## 감사의 말
+
+EarBuddy는 다음 프로젝트 위에 세워졌습니다.
+
+- [nsh](https://nsh.dev): 인터페이스, 시스템 자원, 업데이트 방식. TypeScript 하나로 네이티브 코드까지 빌드되며 Electron은 쓰지 않습니다.
+- [Rust](https://www.rust-lang.org): Windows가 기록한 기기와 잔량을 읽고 시스템과 통신합니다.
+- [Inno Setup](https://jrsoftware.org/isinfo.php): 설치 파일.
+- [GitHub Actions](https://github.com/features/actions): 변경마다 하는 확인, 릴리스, OTA.
+- [Tabler Icons](https://tabler.io/icons)와 [Lucide](https://lucide.dev): 인터페이스 아이콘.
+
+인터페이스의 이어폰 그림은 [Noun Project](https://thenounproject.com)의 Jerry Cannary 작품입니다.
+
+## 스타 추이
+
+[![스타 추이](https://api.star-history.com/svg?repos=devyujie/earbuddy&type=Date)](https://www.star-history.com/#devyujie/earbuddy&Date)

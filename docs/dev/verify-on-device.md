@@ -74,7 +74,7 @@ Get-Process EarBuddy | Where-Object { $_.Path -and $_.Path.StartsWith("$copy\", 
 node -e "const fs = require('node:fs'), dir = process.argv[1]; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/storage.json', JSON.stringify({ 'earbuddy.settings.v1': JSON.stringify({ showOnStart: false, lowNotify: false, language: 'en', appearance: 'dark' }) }))" .nsh/e2e/data/test/com.earbuddy.app.e2e
 ```
 
-`language` 是 `system`、`zh`、`en` 之一，`appearance` 是 `system`、`light`、`dark` 之一，其余的键见 [`src/state/settings.ts`](../../src/state/settings.ts)。设置文件在应用启动之前写。
+`language` 是 `system`、`zh`、`en`、`ja`、`ko` 之一，`appearance` 是 `system`、`light`、`dark` 之一，`hours`（时间的写法）是 `system`、`12`、`24` 之一，`trayInk`（托盘图标的颜色）是 `taskbar`、`dark`、`light` 之一，其余的键见 [`src/state/settings.ts`](../../src/state/settings.ts)。设置文件在应用启动之前写。
 
 ## 截图
 
