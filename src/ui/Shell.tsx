@@ -242,14 +242,20 @@ function DeviceCard() {
 }
 
 /**
- * The page as a sheet of paper. Every page has a layer of its own there from
- * the start, laid out and kept as it was and as it is scrolled, out of sight
- * until it is the page shown. When the page changes, the layer of the page
- * left fades out where it lies while the layer of the new page fades in from
- * nothing (`src/ui/material.ts` has the two lengths): nothing is built
- * first, so the new page is there as soon as it fades. The paper is never
- * bare in between, and the new page is never shown whole first and dimmed
- * after. Where nothing moves, the page changes at once.
+ * The page as a sheet of paper. Every page has a layer of its own there, laid
+ * out and kept as it was and as it is scrolled, out of sight until it is the
+ * page shown. When the page changes, the layer of the page left fades out
+ * where it lies while the layer of the new page fades in from nothing
+ * (`src/ui/material.ts` has the two lengths). The paper is never bare in
+ * between, and the new page is never shown whole first and dimmed after.
+ * Where nothing moves, the page changes at once.
+ *
+ * A page is built the first time it is the one shown, and kept from then on
+ * for as long as the window is open: the window opens on its own page
+ * alone, and nothing of a page never gone to is made (the two other pages
+ * were most of what the window built as it opened). A page gone to for the
+ * first time is built as the change is made, in the same step, before it
+ * comes in; after that no change of page builds anything.
  */
 function Paper() {
   let current: Page = page();
@@ -320,17 +326,22 @@ function Layer(props: { of: Page }) {
     </View>
   );
 }
-/** One page's content, as `of` names it. */
+/** One page's content, as `of` names it: made the first time its page is the one shown, and kept from then on (see `Paper`). */
 function Body(props: { of: Page }) {
+  // The effect and the pages it lets in are of the same step: the page come to is there as its layer comes in.
+  const built = signal(page() === props.of);
+  effect(() => {
+    if (page() === props.of) built.set(true);
+  });
   return (
     <View class="flex-1 flex-col">
-      <If when={props.of === "home"}>
+      <If when={built() && props.of === "home"}>
         <Home />
       </If>
-      <If when={props.of === "devices"}>
+      <If when={built() && props.of === "devices"}>
         <Devices />
       </If>
-      <If when={props.of === "settings"}>
+      <If when={built() && props.of === "settings"}>
         <SettingsPage />
       </If>
     </View>
