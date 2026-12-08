@@ -31,6 +31,8 @@
 - 新程序的托盘图标默认收在隐藏区。Windows 设置里“其他系统托盘图标”改的是 Explorer 给每个程序记的一条记录：`HKCU\Control Panel\NotifyIconSettings\<hash>` 下的 `ExecutablePath`、`UID`、`IsPromoted`。把 `IsPromoted` 设成 1，一秒内图标就上到任务栏，不用重启 Explorer，下次启动也认。手造一条随取名字的键不生效。
 - Explorer 写这条记录的时机：程序图标第一次出现之后过一小会儿，锁屏时也写，每个 exe 路径写一次。在它背后删掉的记录不会再写，它记得自己读过的。删了再跑看起来像“从没写过”，这样就测不对；要测首次运行，换一个 Explorer 没见过的文件夹。
 - 匹配记录用完整的 exe 路径，不用文件名：便携版和安装版是两条。
+- 让任务栏把图标放上任务栏（`Taskbar.promote()`）要读 `NotifyIconSettings` 下每一家的 `ExecutablePath`。取一次长路径名要问文件系统，本机一次约 1.4 ms，五十条就是 70 ms，跑在引擎线程上会把那一轮整个堵住。它放在 `blocking` 线程上（模块里写 `async fn`，`blocking(f).await`），只由启动后一个带退避的循环去问，不跟着 `Tray.set` 每次重画各问一次。路径里没有 `~` 的就是长名，不必再问。
+- `Tray.set` 做到内容没变就不再调：把图标、提示和菜单各项拼成一段文字，和上一次的比较。图标按样式、状态、电量、颜色和尺寸记一次，读数没动到这几样的不重新栅格化。
 - 第一个提示文字会留下。记录里的 `InitialTooltip` 是图标第一次 `Tray.set` 时的文字，之后不再改写；UI Automation 里托盘按钮的名字是第一个提示加当前提示。异步读数到来之前就设图标的话，一个瞬时的状态（“没有已配对的蓝牙耳机”）会留成永久的名字。注册时先用稳定的文字（应用名），下一次 `Tray.set` 再换成实时状态。
 - 清理测试残留时删这些记录有代价：本次登录里 Explorer 见过的路径，记录删了就不再写，下次启动图标留在隐藏区，没有记录可改，直到 Explorer 重启或重新登录。清理时留着默认安装路径的那条。重启 Explorer 动的是用户正在用的 shell，先问。
 - nsh 的托盘回调是发给应用隐藏的顶层 `NshWindow` 的 `WM_APP + 6`（消息号 `0x8006`）：`wParam = anchor << 16 | uid 1`，`lParam` 是 `NIN_SELECT`（`0x400`，左键）或 `WM_CONTEXTMENU`（`0x7B`，右键）。用 `PostMessageW` 把这条消息投给那个窗口，不碰任务栏也能触发 `Tray.set({ onClick })`。那个窗口是隐藏的，句柄要用 `EnumWindows` 按进程号和类名 `NshWindow` 找，主窗口的 `MainWindowHandle` 不是它。
@@ -47,9 +49,11 @@
 
 - 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
 - 组件函数体只跑一次：在函数体里直接读的信号只读到那一刻的值，之后变了也不会重来。电量环的图（`const strip = sheet()`）和热力图的格子（`const record = usage()`）都这样停住过，应用开着就一直是最初的样子。信号要在 JSX 的属性和子节点、`computed`、`effect` 里读。
+- 宿主视图的子节点里用 `.map()` 生成的一串视图，跟着外面那段表达式一起重新求值。表达式里读了信号，哪怕只为取一句 `s(...)`，信号一变这串视图就全部拆掉重建：`nsh test --trace` 里一次点击有上千个 mount items、成对的 `Remove` 和 `Create`，就是这里。要留着的行用 `<Each of={…} key={(item) => item.value}>`，键取不随时间变的原始值（按位置保留是 `key="index"`）；行函数里用 `item()` 读条目，才跟得上变化。组件的属性是惰性的 getter，在属性表达式里读信号没有这个问题。
+- 依赖面小一步，重的活少一片：`settings()` 是一条信号，`s()` 经它读语言，于是改任何一项设置，全应用的文字都会重算。界面上读单项设置一律经 `src/state/settings.ts` 的 `chosen.x()`（每项一个 `computed`，只有这一项变了才通知）。
 - 要浮在整个窗口上面的东西用 `<Overlay class="inset-0">`：它画在根视图的最上层，不被所在的页面、滚动区裁剪，`pointerEvents: "none"` 时不挡手势。视图在根视图里的位置用 `ref.measure()` 拿 `pagePosition`（异步的，下一次布局后才有）。
 - 写时刻用 nsh 的 `Intl`（`new Intl.DateTimeFormat(语言, { timeZone, hourCycle })`，时区和小时制取自 `localeSettings()`）：`timeZone` 只认设备自己的时区、`UTC`、`+08:00` 这种偏移，以及 `nsh.json` 的 `timeZones` 列出的名字，写别的会抛 `RangeError`；它不翻译月份（`zh-CN` 也给出 `Dec 5`），也没有“上午/下午”。所以 EarBuddy 只用它的 `formatToParts` 取数字，文字自己拼（`src/lib/moment.ts`）。无头测试里设备时区是 `UTC`。按 12 小时制它也不给“上午/午前/오후”：`dayPeriod` 只有 `AM`、`PM`，所以半天的名字和它在时间前还是后也自己写（`timeText`）。`hourCycle` 取自 `localeSettings()`；设置里固定 12 或 24 小时制，就是把这个值换掉，别处不用管。
-- 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。动效关着时（`motion()` 为假）它停在正中。
+- 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。动效关着时（`motion()` 为假）它停在正中。比重、颜色这些要写在传给它的属性表达式里：在组件体里先算好再传，传的只是创建时的那一个值，之后不再变。
 - 要逐帧动的图形用 `Canvas`，把动画值直接交给 `draw(cx)`：`cx.arc` 的起止角可以是动画值，之后不用再调 `draw`，运行时在 UI 线程跟着它画，应用再忙它也按着时钟走（电量环的弧，`src/ui/charge.tsx`）。同一个值派生成别的一律用 `.mul()`、`.add()`：没有 `.multiply`（`Animated.multiply` 是静态的另一个）。派生的节点在组件体里做一次后绑进 `style`；卸载时 `cleanup(() => value.stop())`。
 - `nsh/base` 的 `Tabs` 自带的指示条走多远就花多长时间，隔两页时落在页面内容后面。不传 `indicatorClass`、`indicatorStyle` 就没有指示条；EarBuddy 在 `Tabs` 里自己放一个 `absolute` 的视图当高亮块，`translate` 加固定 110 ms 的过渡，是 `Tabs` 的第一个子节点，宽度跟列表一样（`src/ui/Shell.tsx` 的 `nav-lens`）。
 - 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
@@ -66,6 +70,8 @@
   - 函数替身收到应用传的实参，可以用闭包，但必须返回一个值。返回 `undefined` 会报 `the embedding app did not answer`；`async () => null` 可以。
   - 传进替身的回调不可调用，下载进度这类靠回调驱动的东西驱动不了。EarBuddy 让更新流程走一个可替换的端口（`src/state/updater.ts` 的 `runtime`）：单元测试换端口，应用级测试只用瞬间完成的替身。
 - 应用里的 `setTimeout` 只在测试执行步骤（`press`、`wait`、`waitUntil`）时推进。测试侧自己用 `setTimeout` 轮询，推动不了应用。等应用里的异步结果用 `app.waitUntil` 或 `app.wait`，别先轮询再断言。
+  - 替身的调用也一样，只在步骤进行中才有谁应答。应用在步骤结束之后才调到替身（比如按下之后先等 300 ms 再调），这个调用就没人接，日志是 `host.call("nsh/updater#…"): the embedding app did not answer`。等这种晚一步的结果，用 `app.waitUntil(() => 记录到了)`。
+- 量一次改动的代价：`nsh test <文件> --trace` 在每一步下面列 `perf commit: N ops, T µs (list js …), M mount items` 和这一批里的每一项。可以比的数字是 ops 和 mount items（同一次运行里前后一致），时间是本机这一次的。
 - 选择器有 `id:`、`label:`、`text:`，可以复合（`id:x >> text:y`）。一段文字匹配到两个视图会报错。`app.layout("id:x")` 给位置，可以用来断言上下关系。
 - `effect(fn)` 的 fn 可以返回清理函数。`computed(fn)` 是派生的 accessor。依赖整个设置对象会在任何设置变化时重跑，只关心一个开关时写 `computed(() => settings().x)`。
 - 每个测试文件一个引擎，文件里的模块状态跨测试保留。要自己复位，或者让上一条流程走完。每次 `open` 是一个新应用。

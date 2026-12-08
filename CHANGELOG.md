@@ -38,6 +38,11 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 侧栏的高亮块无论隔几页都在 110 毫秒内到位，和页面一起换过去。
 - 首页电量下面的那句话重写了。
 - README 的下载链接单独一行；末尾加了“致谢”（用到的技术）和星标曲线。
+- 改一项设置只动用到它的地方。以前改任何一项，各分段控件的选项、侧栏的三个页面、托盘预览都整个拆掉重建，几百段文字也重读一遍；现在它们按各自的键留着，文字只在换了语言时重读。切换深浅色是原地换色。
+- 窗口打开时只建当前这一页，另外两页第一次切过去时才建。从托盘点开的窗口少建三分之二的东西。
+- 托盘图标只在它画的内容变了时重画；图标、提示和菜单都没变时，不再再去设置任务栏。
+- 使用记录只在耳机连上或断开、连着时每隔几分钟、退出时写盘，不再跟着每一次电量的变化整份重写。
+- 启动更快：让任务栏把图标放到任务栏上的那一步挪到了后台，也不再跟着托盘图标的每次重画各做一次。首次运行时它让应用一启动就停住一小会儿。
 
 ### 问题修复
 
@@ -46,6 +51,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 首页热力图的格子在应用运行期间从不刷新，只有下面“今天多久”在变。
 - 拖动中的耳机会被页面的边缘、侧栏和标题栏裁掉。现在它浮在整个窗口的最上层。
 - 拖着耳机时切到别的页面，耳机图标会留在别的页面上。现在一切页它就当场回正。
+- 侧栏的下载进度条只在出现时画一次，之后不动。现在它跟着下载往前走，颜色也跟着外观变。
 
 ### 其他变更
 
@@ -93,6 +99,11 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The sidebar's lens arrives within 110 ms however many pages it crosses, with the page.
 - The sentence under the charge on the home page is written anew.
 - In the README the download is on a line of its own, and at the end come “Thanks” (what the app is built with) and the chart of its stars.
+- Changing a setting touches only what depends on it. Any change used to take apart and make again every segmented control's choices, the sidebar's three pages and the tray preview, and to read again some hundreds of lines of the interface; they are kept now by their own keys, and the words are read again only as the language changes. Light and dark are switched in place.
+- The window opens with its own page alone, and the other two are made the first time they are come to: a window opened from the tray makes two thirds less.
+- The tray icon is drawn again only as what it shows changes; with the icon, the tooltip and the menu as they were, the taskbar is not set again.
+- The usage record is written when an earbud connects or goes, every few minutes while one stays, and at the end: no more whole writes with every change of a charge.
+- The start is quicker: asking the taskbar to keep the icon out of its hidden icons is done in the background, and no longer again with every drawing of the icon. On a first run it held the app still for a moment as it began.
 
 ### Bug Fixes
 
@@ -101,6 +112,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The squares of the home page's heatmap never changed while the app ran; only “Today …” under them did.
 - An earbud being dragged was clipped by the page's edge, the sidebar and the title bar. It now shows over the whole window.
 - An earbud left out of its ring by a drag stayed over whichever page was come to. It is put home at once when the page changes.
+- The download's bar in the sidebar was drawn once as it appeared and never moved. It goes along with the download now, and its color follows the appearance.
 
 ### Chores
 
