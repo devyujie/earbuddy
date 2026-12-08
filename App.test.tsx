@@ -252,8 +252,12 @@ test("the window's three show the pointer: the close one red, the others washed"
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded"));
+  // From the settings page, as the person reaches its row: a page is built the first time it is the one shown, so until then its row is nowhere to be pressed.
+  await app.press(word("设置", "Settings"));
+  await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
   await app.press("id:update-action");
-  await until(() => asked.length > 0);
+  // Waited for with the driver, not a loop of the test's own: a stand-in is answered while a step of the driver runs, and the app asks for the restart a moment after the press (three asks of what is held come first).
+  await app.waitUntil(() => asked.length > 0, { timeout: 5000 });
   expect(asked).toEqual(["restarts into the package"]);
 });
 

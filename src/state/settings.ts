@@ -1,4 +1,4 @@
-import { signal, Storage } from "nsh";
+import { computed, signal, Storage, type Accessor } from "nsh";
 import type { TrayMode } from "../lib/trayIcons";
 
 /**
@@ -115,13 +115,30 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   return next;
 }
 
-/** The settings; `setting("trayMode")` reads one and tracks it. */
+/**
+ * The settings, one record: `settings()` is told again when any setting
+ * changes, so what reads one setting through it (every line of the app's
+ * words follows `language` that way) runs again when any other does too.
+ * What shows on screen reads its own through `chosen`.
+ */
 export const settings = signal<Settings>(DEFAULT_SETTINGS);
 
-/** Reads one setting, tracking it. */
-export function setting<K extends keyof Settings>(key: K): Settings[K] {
-  return settings()[key];
-}
+/** One setting on its own, tracked where it is read: told again only where that one changed. */
+const alone = <K extends keyof Settings>(key: K): Accessor<Settings[K]> => computed(() => settings()[key]);
+
+/** The settings that something on screen follows on its own. */
+export const chosen = {
+  language: alone("language"),
+  appearance: alone("appearance"),
+  hours: alone("hours"),
+  intervalSeconds: alone("intervalSeconds"),
+  lowThreshold: alone("lowThreshold"),
+  lowNotify: alone("lowNotify"),
+  heatmapTheme: alone("heatmapTheme"),
+  heatmapWeeks: alone("heatmapWeeks"),
+  heatmapMonths: alone("heatmapMonths"),
+  heatmapScale: alone("heatmapScale"),
+} as const;
 
 /** Whether nothing was saved as the settings were read: the app's first run on this computer, where what Windows keeps rather than the app is put to the defaults too (starting at sign-in). Once is enough: the settings are written at once, so that no later start, update or hot update reads as a first one. */
 export const firstRun = signal(false);

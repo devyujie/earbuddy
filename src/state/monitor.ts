@@ -2,7 +2,7 @@ import { effect, signal, Notifications, type Accessor, type NotificationPermissi
 import { Bluetooth, type Desktop, type Device, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
-import { settings, type LevelSource, type Settings } from "./settings";
+import { chosen, settings, type LevelSource, type Settings } from "./settings";
 
 type Role = "left" | "right" | "unnamed";
 
@@ -186,7 +186,7 @@ const held = <T>(given: unknown): Accessor<T> => (typeof given === "function" ? 
  */
 export function startMonitor(): void {
   // Rust reads at the interval the user chose, and again when they change it.
-  effect(() => Bluetooth.setInterval(settings().intervalSeconds));
+  effect(() => Bluetooth.setInterval(chosen.intervalSeconds()));
   if (started) return;
   started = true;
   void (async () => {
@@ -245,11 +245,12 @@ export async function requestNotifyPermission(): Promise<void> {
 export function watchLowBattery(): void {
   const warned = new Set<string>();
   effect(() => {
-    const config = settings();
-    if (!config.lowNotify || config.lowThreshold <= 0) return;
+    // The two settings of it alone: no other setting has the devices looked over again.
+    const threshold = chosen.lowThreshold();
+    if (!chosen.lowNotify() || threshold <= 0) return;
     for (const device of monitor.devices()) {
       const lowest = lowestOf(device);
-      const low = device.connected === true && lowest !== null && lowest <= config.lowThreshold;
+      const low = device.connected === true && lowest !== null && lowest <= threshold;
       if (!low) {
         warned.delete(device.id);
         continue;

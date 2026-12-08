@@ -2,7 +2,7 @@ import { cleanup, computed, effect, signal, Storage } from "nsh";
 import { Application, Tray } from "nsh/desktop";
 import { Taskbar } from "earbuddy-native";
 import { s } from "../lib/i18n";
-import { trayBitmap } from "../lib/trayIcons";
+import { trayBitmap, type TrayIconInput } from "../lib/trayIcons";
 import { showMain } from "../state/app";
 import { batteryText, monitor, refreshDevices, trayColor } from "../state/monitor";
 import { settings } from "../state/settings";
@@ -44,20 +44,56 @@ export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
  * the menu of the right click is here. Call it once, in the app root
  * (outside the window, which may stay closed): its effect lives as long as
  * the app.
+ *
+ * The taskbar is told again only as what it shows changes: a reading that
+ * moved no charge leaves the icon as it is, and a setting that changed
+ * neither the icon nor a word of the menu does not reach the taskbar.
  */
 export function startTray(): void {
-  effect(() => {
+  // The icon as the taskbar has it now, with what it was drawn from: drawn again only where that changed (a reading that found the devices different reaches here with every charge as it was).
+  let drawn: { from: string; icon: string } | null = null;
+  const icon = computed(() => {
     const config = settings();
+    const status = monitor.tray();
+    const input: TrayIconInput = { mode: config.trayMode, level: status.level, state: status.state, color: trayColor(status, config, monitor.taskbarLight()) };
+    // The taskbar's own size for an icon is read each time: a scale of the display changed since is drawn at its next change.
+    const side = Taskbar.iconSide();
+    const from = `${input.mode}|${input.state}|${input.level}|${input.color}|${side}`;
+    if (drawn?.from === from) return drawn.icon;
+    const made = trayBitmap(input, side);
+    drawn = { from, icon: made };
+    return made;
+  });
+  // What the taskbar was told last, as one text: the same again needs no telling.
+  let told = "";
+  effect(() => {
     const status = monitor.tray();
     const atLogin = launchAtLogin();
     const said = status.state === "level" && status.device ? `${status.device.name} · ${batteryText(status.device)}` : status.tooltip || s("appName");
     // With an update waiting, a restart is what puts it in place; the menu says so. (Only that is followed here, not the download's progress, so the icon is not redrawn for it.)
     const waiting = updateReady();
+    const picture = icon();
+    // The taskbar keeps the first text an icon came with as its name in its own settings,
+    // so until there is a reading there is the app's name and nothing an early moment could get wrong.
+    const tooltip = (status.tooltip ? `${s("appName")} · ${status.tooltip}` : s("appName")).slice(0, 127);
+    // The icon, the words and the two states the menu shows: what the taskbar has to hear, as one text to tell it by.
+    const next = [
+      picture,
+      tooltip,
+      s("home"),
+      s("devices"),
+      s("settings"),
+      said,
+      s("refresh"),
+      // 2 where Windows cannot say of starting at login (the menu's word is greyed out), 1 where it is on, 0 where off.
+      atLogin === null ? 2 : atLogin ? 1 : 0,
+      waiting === null ? s("restart") : s("updateRestartVersion", { version: waiting.version ?? "" }),
+      s("quit"),
+    ].join("\u{1F}");
+    if (next === told) return;
     Tray.set({
-      icon: trayBitmap({ mode: config.trayMode, level: status.level, state: status.state, color: trayColor(status, config, monitor.taskbarLight()) }),
-      // The taskbar keeps the first text an icon came with as its name in its own settings,
-      // so until there is a reading there is the app's name and nothing an early moment could get wrong.
-      tooltip: (status.tooltip ? `${s("appName")} · ${status.tooltip}` : s("appName")).slice(0, 127),
+      icon: picture,
+      tooltip,
       onClick: () => showMain(),
       menu: [
         { label: s("home"), onSelect: () => showMain("home") },
@@ -68,13 +104,15 @@ export function startTray(): void {
         { label: s("refresh"), onSelect: () => void refreshDevices() },
         { type: "separator" },
         { label: s("openAtLogin"), checked: atLogin === true, disabled: atLogin === null, onSelect: () => void setLaunchAtLogin(atLogin !== true) },
-        { label: waiting ? s("updateRestartVersion", { version: waiting.version ?? "" }) : s("restart"), onSelect: () => void (waiting ? restartToUpdate() : Application.restart()) },
+        {
+          label: waiting ? s("updateRestartVersion", { version: waiting.version ?? "" }) : s("restart"),
+          onSelect: () => void (waiting ? restartToUpdate() : Application.restart()),
+        },
         { type: "separator" },
         { label: s("quit"), onSelect: () => Application.quit() },
       ],
     });
-    // Each time the icon is drawn is a chance to ask as well.
-    if (shown === false) askToShowNow();
+    told = next;
   });
   cleanup(askToShow());
 }
@@ -104,6 +142,12 @@ let shown: boolean | null = null;
  * again: where the person moves the icon after that (Settings >
  * Personalization > Taskbar) is theirs to say.
  *
+ * The asking is `Taskbar.promote()`, in its own time: reading what the
+ * taskbar has noted of every program there is takes longer than a frame,
+ * and nothing of the app waits on it. It is asked from here alone, on this
+ * clock of its own, and never as the icon is drawn again: a reading or a
+ * setting that has the icon drawn says nothing of where it goes.
+ *
  * Returns what stops the asking, for the app root's cleanup.
  */
 function askToShow(): () => void {
@@ -118,7 +162,7 @@ function askToShow(): () => void {
     });
   void (async () => {
     shown = await placed();
-    for (let waits = 0; !stopped && !askToShowNow(); waits++) {
+    for (let waits = 0; !stopped && !(await askToShowNow()); waits++) {
       await wait(ASK_AGAIN[Math.min(waits, ASK_AGAIN.length - 1)]);
     }
   })();
@@ -129,10 +173,16 @@ function askToShow(): () => void {
 }
 
 /** Asks the taskbar once: whether the icon is shown there from now on. */
-function askToShowNow(): boolean {
+async function askToShowNow(): Promise<boolean> {
   if (shown === true) return true;
   // Until the storage has said whether this was settled, asking could undo what the person chose.
-  if (shown === null || Taskbar.promote() === "unknown") return false;
+  if (shown === null) return false;
+  try {
+    if ((await Taskbar.promote()) === "unknown") return false;
+  } catch (error) {
+    console.warn("tray: not asked", error);
+    return false;
+  }
   shown = true;
   void Storage.setItem(PLACED, Taskbar.program()).catch((error) => console.warn("tray: place not remembered", error));
   return true;
