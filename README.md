@@ -7,7 +7,6 @@
     <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="星标" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E6%98%9F%E6%A0%87"></a>
     <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="热更新" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.zh.json&amp;style=flat-square"></a>
     <img alt="平台: Windows 10 / 11" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%20%2F%2011-0078D6?style=flat-square">
   </p>
   <!-- /badges -->
@@ -34,7 +33,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 ## 托盘里的一眼
 
 - **图标跟着读数变。** 百分比、电量条、信号塔三种样式，颜色跟随任务栏的深浅。电量低于提醒线时变红，可以同时发一条 Windows 通知。
-- **显示哪块电量，你来定。** “最低”取各只耳机里最低的那块，“平均”取它们的平均。设备只报一个电量时，只有“平均”可选。
+- **显示哪块电量，你来定。** “最低”取各只耳机里最低的那块，“平均”取它们的平均。设备只报一个电量时，只有“平均”可选。默认显示平均。
 - **跟着哪台设备，你来定。** 默认是当前连着、会上报电量那一台；也可以固定一台，它没连着时图标变淡。
 - **连着但没读数，一眼能看出来。** 这时图标是一只绿色的耳机；没连着时是淡色的。
 
@@ -59,7 +58,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 
 - **找不到哪一项，搜一下。** 点顶部的搜索框或按 `Ctrl+K`，输入名字，回车就跳到那一行并高亮。
 - **热力图随你调。** 五种主题色（默认的绿、蓝、橙、紫、红），照样子选；周标签、月份标签和颜色指示器各自可以关掉。
-- **其余的都在这里。** 托盘样式、读数的间隔、提醒线、时间格式、关闭按钮的作用、开机自启、在线更新。每一项改了立即生效，并保存在本机。
+- **其余的都在这里。** 托盘样式、读数的间隔、提醒线、时间格式、关闭按钮的作用、开机自启（默认开启）、在线更新。每一项改了立即生效，并保存在本机；恢复默认前会先确认。
 - **读数不对时，复制诊断信息。** 先弹窗说明会复制什么：软件版本、设置、系统版本、蓝牙适配器和每台设备的读数；设备地址换成占位值，不带电脑名、用户名和任何文件。确认后再复制，贴进 issue 就行。
 
 <picture>

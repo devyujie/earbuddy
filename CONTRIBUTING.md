@@ -11,11 +11,25 @@
 
 ## 怎么参与
 
-1. Fork 这个仓库，从最新的 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。
-2. 改代码，照下面的约定；文档和截图跟着一起改。
-3. 在自己机器上确认 `nsh check`、`nsh test` 通过。发出 pull request 后，CI 会再跑一遍类型检查、测试和构建。
-4. 发 pull request，写清改了什么、怎么验证的。
-5. 代码由维护者审阅、合并；发版也由维护者负责，贡献者不用管发版。
+仓库有两个长期的分支：`main` 是发布线，已发布的版本都来自它，只接受 pull request，不能直接推送；`dev` 是集成分支，开发的 pull request 都提到这里。
+
+1. Fork 这个仓库，把 `main` 更新到最新：最新的代码在 `main`。
+2. 从 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。`dev` 上有还没发布、而你的改动要用到的内容时，从 `dev` 开。
+3. 改代码，照下面的约定；文档和截图跟着一起改。
+4. 在自己机器上确认 `nsh check`、`nsh test` 通过。
+5. 发 pull request，**提到 `dev`**，写清改了什么、怎么验证的。CI 会再跑一遍：第三方声明和它的来源一致、类型检查、测试、构建。
+6. 维护者审阅后合进 `dev`。`dev` 上的改动攒到一起，复核过了再由维护者合进 `main`、发版；发版不用贡献者操心。
+
+从自己的 fork 开一个基于最新 `main` 的分支：
+
+```sh
+git clone https://github.com/<你的账号>/earbuddy.git
+cd earbuddy
+git remote add upstream https://github.com/devyujie/earbuddy.git
+git fetch upstream
+git checkout -b feat/<名字> upstream/main
+# 改动要用到 dev 上还没发布的内容时，把 upstream/main 换成 upstream/dev
+```
 
 提交信息用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`类型(范围): 标题`，标题用中文，写改了什么。类型从 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`chore`、`build`、`ci` 里选。
 
@@ -41,7 +55,8 @@ nsh build      # 把界面打包成字节码
 
 - `README.md`、`README.en.md`、`README.ja.md`、`README.ko.md`：四份结构一致，一起改。
 - `CHANGELOG.md`：一份文件，每个版本先中文、后英文；还没发布的改动记在 `Unreleased`。
-- `CONTRIBUTING.md`、`THIRD_PARTY_NOTICES.md` 和各自的 `.en.md`：流程或第三方内容变了就改。
+- `CONTRIBUTING.md`：贡献流程变了就改。
+- `THIRD_PARTY_NOTICES.json`：仓库用到的第三方内容都在这一份里。新用到别的图标、字体、代码或工具时加一条，运行 `node scripts/notices.cjs`：应用里“开源许可”弹窗的列表（`src/lib/credits.ts`）和两份 `THIRD_PARTY_NOTICES` 顶部的一览表都由它生成。许可要求署名文字的，再在两份声明的正文里各写一段。CI 核对这些生成物和来源一致。
 - `assets/promo/` 里 README 用的图片：界面变了就重拍。
 - `docs/dev/` 里的开发笔记：做法变了就改。
 
@@ -52,15 +67,18 @@ nsh build      # 把界面打包成字节码
 - 界面文字简体中文、English、日本語、한국어 各一条，占位符各条一样，都在 `src/lib/i18n.ts`（`i18n.test.ts` 核对每条四种语言都全）；取文字用 `s(key)`，只用一次的话用 `t(中, 英, 日, 韩)`，放在渲染或函数里，文字跟着语言切换。
 - 需要组件时，先用 nsh 自带的（`nsh`、`nsh/base`、`nsh/base/plot`，用法和样子见[官方示例库](https://nsh.dev/play/gallery/)）；没有的再在 `src/ui/kit.tsx` 里封装。
 - `Text`、`View`、`Image` 这些宿主元素只从 `"nsh"` 导入，不从别的模块转手。经别的模块导入时它们被当成普通组件，子节点按嵌套深度成倍重复构建。
-- 组件函数只跑一次：信号在用到的地方读（文字、样式、`computed`、`effect` 里），不在函数体开头读；成排的内容用 `<Each>`，别在 `.map()` 里创建重组件。在函数体开头读了的，之后变了也不会重来。
+- 组件函数只跑一次：信号在用到的地方读（文字、样式、`computed`、`effect` 里），不在函数体开头读；在函数体开头读了的，之后变了也不会重来。
+- 成排的内容一律用 `<Each>` 并给 `key`。`.map()` 生成的视图跟着外面的表达式一起重新求值，表达式里读到信号，信号一变就全部拆掉重建。
+- 界面上读单项设置用 `chosen.x()`（`src/state/settings.ts`），不读整个 `settings()`：每句文字都跟着语言走，读整个设置对象会让改任何一项都重算全部文字。
+- 默认值只在第一次运行时生效，也就是应用发现还没有保存的设置的那一刻：它把默认值写进存储，其中“登录时启动”归 Windows 管，由应用打开。之后的应用更新和热更新不再触发它。设置项有增减时，读到的设置按现在的样子归一：新增的取默认值，删掉的和读不出的值被清掉，然后写回存储（`src/state/settings.ts` 的 `loadSettings` 和 `withSaved`）。卸载重装不清存储，之前的设置照旧生效。
 - 弹窗都用 `src/ui/kit.tsx` 的 `Card`（居中的卡片，后面压暗），进度条用它的 `Bar`（`nsh/base` 的 `Progress`）。开源许可、设备详情是现成的例子。
 - 时间一律按系统时区显示。Windows 按本机时钟登记的时刻（上次连接）在 Rust 读取处由 `local_filetime` 换算成真正的时刻；界面上把时刻写成文字只用 `src/lib/moment.ts` 的 `momentText`（系统的时区、系统的 12 或 24 小时制，或设置里固定的一种；应用的语言），别处不要再拼时间。
 - 界面上哪里慢，用 `nsh test <文件> --trace` 看每次提交的操作数和耗时。
 - 应用级测试里要换读数、拨时间，照[开发笔记](docs/dev/nsh-gotchas.md#无头测试)的做法：`"Bluetooth.refresh"` 的替身加侧栏的刷新按钮，`clock` 的手动时钟。
 - 设置页加一项时，在 `src/ui/settingsIndex.ts` 登记它的名字和关键字，并给那一行 `Row` 传 `setting`，顶部的搜索才找得到它。
-- 电量只读耳机上报的：界面直接遍历 `device.batteries`；“单耳”取各只里最低的，“平均”取平均（`levelOf`、`sourcesOf`，在 `src/state/monitor.ts`）。
+- 电量只读耳机上报的：界面直接遍历 `device.batteries`；“最低”取各只里最低的，“平均”取平均（`levelOf`、`sourcesOf`，在 `src/state/monitor.ts`）。
 - 更新和 OTA 的流程在 `src/state/updater.ts`，走一个可替换的 `runtime` 端口，单元测试换掉它。
-- 新增第三方内容时，同步 `src/lib/credits.ts`（应用里“开源许可”弹窗的内容）和两份 `THIRD_PARTY_NOTICES`。
+- 第三方内容只在 `THIRD_PARTY_NOTICES.json` 登记；`src/lib/credits.ts` 是由它生成的，不手改。
 - 应用图标由 `scripts/make-icon.cjs` 和 `scripts/render-icon.ps1` 生成：换图标就改脚本，再依序运行。
 
 ## 写 nsh 时

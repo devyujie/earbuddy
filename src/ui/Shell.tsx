@@ -5,7 +5,7 @@ import appIcon from "../../assets/mark@4x.png";
 import { s } from "../lib/i18n";
 import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
-import { batteryText, linkOf, monitor, refreshDevices } from "../state/monitor";
+import { chargeText, linkOf, monitor, refreshDevices } from "../state/monitor";
 import { momentText } from "../lib/moment";
 import { settings } from "../state/settings";
 import { Devices } from "./Devices";
@@ -148,9 +148,10 @@ function Sidebar() {
       <Tabs orientation="vertical" accessibilityLabel={s("nav")} class="relative flex-col" style={{ gap: ROW_GAP }}>
         {/* Under the tabs, which are laid out after it: the lens, taking the height of a row where the page shown's row stands. */}
         <View class="pointer-events-none absolute left-0 right-0" style={{ height: ROW, ...lens() }} testID="nav-lens" />
-        {NAV.map(([name, label, glyph]) => (
-          <Item page={name} label={s(label)} glyph={glyph} />
-        ))}
+        {/* Rows kept by their page: the names follow the language, and are read again as it changes, where each is shown. */}
+        <Each of={NAV} key={([name]) => name}>
+          {(row) => <Item page={row()[0]} label={s(row()[1])} glyph={row()[2]} />}
+        </Each>
       </Tabs>
       <View class="min-h-2 flex-1" />
       <UpdateCard />
@@ -206,7 +207,8 @@ function DeviceCard() {
     if (!read()) return "";
     if (now === null) return s("sideEmpty");
     if (now.connected !== true) return s("sideLast", { time: momentText(now.lastConnected) });
-    return now.batteries.length > 0 ? batteryText(now) : s("noReadingShort");
+    // The charge the tray follows, as its line beside the name: the average alone where that is what follows, else every charge.
+    return now.batteries.length > 0 ? chargeText(now, settings().source) : s("noReadingShort");
   };
   return (
     <View
@@ -240,14 +242,20 @@ function DeviceCard() {
 }
 
 /**
- * The page as a sheet of paper. Every page has a layer of its own there from
- * the start, laid out and kept as it was and as it is scrolled, out of sight
- * until it is the page shown. When the page changes, the layer of the page
- * left fades out where it lies while the layer of the new page fades in from
- * nothing (`src/ui/material.ts` has the two lengths): nothing is built
- * first, so the new page is there as soon as it fades. The paper is never
- * bare in between, and the new page is never shown whole first and dimmed
- * after. Where nothing moves, the page changes at once.
+ * The page as a sheet of paper. Every page has a layer of its own there, laid
+ * out and kept as it was and as it is scrolled, out of sight until it is the
+ * page shown. When the page changes, the layer of the page left fades out
+ * where it lies while the layer of the new page fades in from nothing
+ * (`src/ui/material.ts` has the two lengths). The paper is never bare in
+ * between, and the new page is never shown whole first and dimmed after.
+ * Where nothing moves, the page changes at once.
+ *
+ * A page is built the first time it is the one shown, and kept from then on
+ * for as long as the window is open: the window opens on its own page
+ * alone, and nothing of a page never gone to is made (the two other pages
+ * were most of what the window built as it opened). A page gone to for the
+ * first time is built as the change is made, in the same step, before it
+ * comes in; after that no change of page builds anything.
  */
 function Paper() {
   let current: Page = page();
@@ -318,17 +326,22 @@ function Layer(props: { of: Page }) {
     </View>
   );
 }
-/** One page's content, as `of` names it. */
+/** One page's content, as `of` names it: made the first time its page is the one shown, and kept from then on (see `Paper`). */
 function Body(props: { of: Page }) {
+  // The effect and the pages it lets in are of the same step: the page come to is there as its layer comes in.
+  const built = signal(page() === props.of);
+  effect(() => {
+    if (page() === props.of) built.set(true);
+  });
   return (
     <View class="flex-1 flex-col">
-      <If when={props.of === "home"}>
+      <If when={built() && props.of === "home"}>
         <Home />
       </If>
-      <If when={props.of === "devices"}>
+      <If when={built() && props.of === "devices"}>
         <Devices />
       </If>
-      <If when={props.of === "settings"}>
+      <If when={built() && props.of === "settings"}>
         <SettingsPage />
       </If>
     </View>

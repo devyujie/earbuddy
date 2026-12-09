@@ -106,7 +106,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   expect(updateState()).toMatchObject({ phase: "ready", version: "1.2.0" });
   expect(busy()).toBe(false);
   // With the window open the change waits: nothing restarts the app on its own.
-  expect(updateLine()).toBe("Version 1.2.0 is downloaded and runs after a restart.");
+  expect(updateLine()).toBe("Version 1.2.0 is downloaded and takes effect after a restart.");
 
   // By hand, from the window: the run that follows comes back with the window shown. What came was unpacked when it was found: the restart is only a restart, made once nothing has been held.
   asked = [];
@@ -227,7 +227,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   } });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "unreached" });
-  expect(updateLine()).toBe("GitHub could not be reached. Check the network or the proxy, then try again.");
+  expect(updateLine()).toBe("GitHub could not be reached. Check the network or proxy and try again.");
   expect(unreached(new Error("io: 远程主机强迫关闭了一个现有的连接。 (os error 10054)"))).toBe(true);
   expect(unreached(new Error("https://github.com/x/latest.json: HTTP status 404"))).toBe(false);
 });
@@ -243,7 +243,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   await checkForUpdates(true);
   expect(asked).toEqual(["waits for the end"]);
   expect(updateState()).toMatchObject({ phase: "ready", version: "1.2.0" });
-  expect(updateLine()).toBe("Version 1.2.0 is downloaded and runs after a restart.");
+  expect(updateLine()).toBe("Version 1.2.0 is downloaded and takes effect after a restart.");
 
   // Another version is gone on with.
   asked = [];
@@ -257,7 +257,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   steer({ check: async () => ({ ...NEWER, canInstall: false }) });
   await checkForUpdates(false);
   expect(updateState()).toMatchObject({ phase: "manual", version: "1.2.0", url: NEWER.url });
-  expect(updateLine()).toBe("Version 1.2.0 is out. It cannot be installed from here; get it on GitHub.");
+  expect(updateLine()).toBe("Version 1.2.0 is out; get it on GitHub.");
   // Nothing was downloaded: no restart puts anything in place.
   await restartToUpdate();
 });
@@ -302,7 +302,7 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   // Nothing is unpacked: a package is run by the next start, and the app that is installed stays.
   expect(asked).toEqual(["package looked for", "package downloaded"]);
   expect(updateState()).toMatchObject({ phase: "ready", kind: "package", version: "1.2.1" });
-  expect(updateLine()).toBe("Version 1.2.1 is downloaded and runs after a restart.");
+  expect(updateLine()).toBe("Version 1.2.1 is downloaded and takes effect after a restart.");
 
   asked = [];
   await restartToUpdate();
@@ -362,14 +362,14 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   const state = { ...updateState(), version: "1.2.0", received: 0, total: 100 };
   expect(updateLine({ ...state, phase: "checking" })).toBe("正在检查更新…");
   expect(updateLine({ ...state, phase: "downloading" })).toBe("正在下载新版本 1.2.0");
-  expect(updateLine({ ...state, phase: "ready" })).toBe("新版本 1.2.0 已下载，重新启动后换上。");
+  expect(updateLine({ ...state, phase: "ready" })).toBe("新版本 1.2.0 已下载，重启后生效。");
   expect(updateLine({ ...state, phase: "ready" }, true)).toBe("新版本 1.2.0 已下载");
   expect(updateLine({ ...state, phase: "current" })).toBe("已是最新版本。");
-  expect(updateLine({ ...state, phase: "manual" })).toBe("有新版本 1.2.0，这里不能自己安装，请到 GitHub 下载。");
+  expect(updateLine({ ...state, phase: "manual" })).toBe("有新版本 1.2.0，请到 GitHub 下载。");
   expect(updateLine({ ...state, phase: "manual" }, true)).toBe("有新版本 1.2.0");
   expect(updateLine({ ...state, phase: "failed", failed: "check" })).toBe("检查更新失败，稍后再试。");
   expect(updateLine({ ...state, phase: "failed", failed: "download" })).toBe("新版本没能下载完。");
-  expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("新版本没能换上，请到 GitHub 下载安装包。");
+  expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("新版本没能装上，请到 GitHub 下载安装包。");
   expect(updateMeasure({ ...state, phase: "downloading", received: 50 })).toBe("50%");
   expect(updateMeasure({ ...state, phase: "downloading", received: 3 * 1048576 + 50000, total: null })).toBe("");
   expect(updateMeasure({ ...state, phase: "ready", received: 50 })).toBe("");

@@ -4,6 +4,18 @@
 
 EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。仓库里还带着下面这些第三方内容，它们保留各自的许可证和版权，不在 EarBuddy 的 MIT 许可范围内。
 
+<!-- overview:start -->
+## 一览
+
+| 名称 | 作者 | 许可 | 随应用分发 |
+| --- | --- | --- | --- |
+| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | 是 |
+| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | 是 |
+| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | 是 |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | 否 |
+| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc.，适用 Vercel 自己的条款 | 否 |
+<!-- overview:end -->
+
 ## `.agents/skills/` 下的十个 skill
 
 - 来源：[emilkowalski/skills](https://github.com/emilkowalski/skills)，用 `npx skills add emilkowalski/skills` 安装，对应的提交哈希记在 [skills-lock.json](skills-lock.json)。

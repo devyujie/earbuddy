@@ -46,7 +46,9 @@ import { CURVES, GLASS } from "./material";
 export const ROLE = {
   /** The page's title. */
   title: "text-[20px] font-medium leading-[26px] tracking-[-0.02em]",
-  /** A section's title. */
+  /** A part of a page's title, over rows of their own titles: larger than those, to stand apart from them. */
+  section: "text-[18px] font-medium leading-6 tracking-[-0.02em]",
+  /** A section's title in a dialog or aside. */
   heading: "text-base font-medium leading-6 tracking-[-0.02em]",
   /** The one sentence under a title that says what the page shows. */
   lede: "text-[16px] leading-6 text-muted-foreground",
@@ -114,8 +116,8 @@ export function Status(props: { tone: Accessor<LevelState>; text: Accessor<strin
 
 // ============ Controls ============
 
-/** A button with a verb on it. `filled` is the page's one main action. */
-export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
+/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm. */
+export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
   const ink = () => (props.filled ? token("fill-ink") : token("foreground"));
   return (
     <Pressable
@@ -123,8 +125,8 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.filled ? PILL_CLASS : FIELD_CLASS}`}
-      style={props.filled ? filledStyle() : fieldStyle()}
+      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
       <Text class="whitespace-nowrap text-[13px] font-medium leading-[18px]" style={{ color: ink() }}>
@@ -147,6 +149,11 @@ export interface Segment<T> {
  * the chosen one. The list is `nsh/base`'s `Tabs`: its presses, its keyboard
  * and its indicator are the runtime's, so the thumb's travel is drawn by it
  * and nothing is measured or animated from here.
+ *
+ * The segments are rows kept by their value (`<Each>`): the page makes the
+ * list of choices again as the settings change, since their words follow
+ * the language, and a choice that stays is not made again then, only read:
+ * its word and whether it is the one chosen.
  */
 export function Segmented<T extends string | number>(props: {
   label: string;
@@ -170,12 +177,14 @@ export function Segmented<T extends string | number>(props: {
           : { borderRadius: 6, backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("border")}` }
       }
     >
-      {props.options.map((option) => (
-        <Tab selected={option.value === props.value()} onPress={() => props.onChange(option.value)} class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5">
-          <If when={option.tray}>{() => <TrayGlyph mode={option.tray as TrayMode} />}</If>
-          <Text class="whitespace-nowrap text-[13px] leading-[18px] text-foreground">{option.label}</Text>
-        </Tab>
-      ))}
+      <Each of={props.options} key={(option) => option.value}>
+        {(option) => (
+          <Tab selected={option().value === props.value()} onPress={() => props.onChange(option().value)} class="h-7 flex-row items-center justify-center gap-1.5 rounded-full px-2.5">
+            <If when={option().tray}>{() => <TrayGlyph mode={option().tray as TrayMode} />}</If>
+            <Text class="whitespace-nowrap text-[13px] leading-[18px] text-foreground">{option().label}</Text>
+          </Tab>
+        )}
+      </Each>
     </Tabs>
   );
 }
@@ -295,6 +304,8 @@ const GLIDE = "w-full transition duration-180 ease-[cubic-bezier(0.2,0,0,1)]";
 export function Bar(props: { value?: number; unknown?: boolean; label: string; testID?: string }) {
   const sweep = createAnimatedValue(0);
   const travel = createAnimatedValue(0);
+  // How far the sweep has got across the track: the two nodes are made once, here, and not each time the bar's styles are read.
+  const swept = sweep.mul(travel);
   // Two thirds of the track: how far the third that sweeps crosses.
   const cross = (bounds: Bounds) => travel.set((bounds.size.width * 2) / 3);
   effect(() => {
@@ -303,18 +314,26 @@ export function Bar(props: { value?: number; unknown?: boolean; label: string; t
     else void sweep.keyframes([0, 1], { duration: 800, easing: Easing.bezier(0.42, 0, 0.58, 1), iterations: "infinite", direction: "alternate" });
   });
   cleanup(() => void sweep.stop());
-  const fill = { height: 4, borderRadius: 2, backgroundColor: token("foreground") };
-  const share = Math.max(0, Math.min(100, props.value ?? 0));
   return (
     <Progress
-      value={props.unknown ? undefined : share}
+      value={props.unknown ? undefined : Math.max(0, Math.min(100, props.value ?? 0))}
       indeterminate={props.unknown}
       accessibilityLabel={props.label}
       testID={props.testID}
       onLayout={(event) => cross(event.bounds)}
-      trackStyle={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: token("ring-track") }}
+      trackStyle={{
+        height: 4,
+        borderRadius: 2,
+        overflow: "hidden",
+        backgroundColor: token("ring-track"),
+      }}
+      // Read where they show, so that the fill follows the value as it comes, and the colors as the appearance changes.
       indicatorClass={props.unknown ? "w-1/3" : motion() ? GLIDE : "w-full"}
-      indicatorStyle={props.unknown ? { ...fill, transform: [{ translateX: sweep.mul(travel) }] } : { ...fill, translate: `${share - 100}% 0` }}
+      indicatorStyle={
+        props.unknown
+          ? { height: 4, borderRadius: 2, backgroundColor: token("foreground"), transform: [{ translateX: swept }] }
+          : { height: 4, borderRadius: 2, backgroundColor: token("foreground"), translate: `${Math.max(0, Math.min(100, props.value ?? 0)) - 100}% 0` }
+      }
     />
   );
 }
@@ -340,7 +359,8 @@ export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>;
   });
   return (
     <View class="min-h-0 flex-1 flex-col">
-      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pt-6">
+      {/* Room under the title, so that what scrolls under it is never read as the title's own lines. */}
+      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
         <Text class={ROLE.title}>{props.title()}</Text>
         <View class="shrink-0 flex-row items-center gap-3">
           {props.state}
@@ -385,11 +405,11 @@ export function Lede(props: { children?: JSX.Element }) {
   return <View class="mt-1.5 max-w-[672px] flex-col">{props.children}</View>;
 }
 
-/** A part of a page: its title, then twelve points, then what it holds. */
-export function Section(props: { title: string; children?: JSX.Element }) {
+/** A part of a page: its title, then twelve points, then what it holds. The first part of a page stands nearer, under the title's own room. */
+export function Section(props: { title: string; first?: boolean; children?: JSX.Element }) {
   return (
-    <View class="mt-8 flex-col">
-      <Text class={ROLE.heading}>{props.title}</Text>
+    <View class={`${props.first ? "mt-3" : "mt-8"} flex-col`}>
+      <Text class={ROLE.section}>{props.title}</Text>
       <View class="mt-3 flex-col">{props.children}</View>
     </View>
   );
@@ -442,15 +462,17 @@ const column = (at: number): ViewStyle => {
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };
 };
 
-/** A table's head. */
+/** A table's head. The columns are rows kept by their word: the words follow the language, and a setting that changes neither them nor the head's cells is not a new head. */
 export function TableHead(props: { head: readonly string[] }) {
   return (
     <View class="flex-row items-baseline gap-4 border-b border-border pb-2.5">
-      {props.head.map((label, at) => (
-        <View class={`min-w-0 flex-col ${at === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at)}>
-          <Text class={`${ROLE.meta} font-medium`}>{label}</Text>
-        </View>
-      ))}
+      <Each of={props.head}>
+        {(label, at) => (
+          <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>
+            <Text class={`${ROLE.meta} font-medium`}>{label()}</Text>
+          </View>
+        )}
+      </Each>
     </View>
   );
 }
@@ -459,11 +481,13 @@ export function TableHead(props: { head: readonly string[] }) {
 export function Tr(props: { cells: readonly JSX.Element[] }) {
   return (
     <View class="flex-row items-center gap-4 border-b border-border py-2.5">
-      {props.cells.map((cell, at) => (
-        <View class={`min-w-0 flex-col ${at === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at)}>
-          {cell}
-        </View>
-      ))}
+      <Each of={props.cells} key="index">
+        {(cell, at) => (
+          <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>
+            {cell()}
+          </View>
+        )}
+      </Each>
     </View>
   );
 }
@@ -481,17 +505,24 @@ export function NameCell(props: { name: string; address: string }) {
 /**
  * A label and its value, in two lanes: what something is read from or kept
  * in. The value has a color of its own, so that it follows the appearance
- * wherever the list stands.
+ * wherever the list stands. The rows are kept by their label, and each
+ * value is read where it shows: the list is made again as any setting
+ * changes, and what it holds is not drawn again for that.
  */
 export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
   return (
     <View class="flex-col gap-2">
-      {props.rows.map(([label, value, mono]) => (
-        <View class="flex-row gap-6">
-          <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{label}</Text>
-          <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{value()}</Text>
-        </View>
-      ))}
+      <Each of={props.rows} key={(row) => row[0]}>
+        {(row) => {
+          const [, , mono] = row();
+          return (
+            <View class="flex-row gap-6">
+              <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{row()[0]}</Text>
+              <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{row()[1]()}</Text>
+            </View>
+          );
+        }}
+      </Each>
     </View>
   );
 }

@@ -4,14 +4,14 @@
 
 Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.1] - 2026-12-09
 
 <!-- zh -->
 
 ### 新增功能
 
 - 设置页的搜索打开时，后面的页面被模糊并压暗，搜索框和页面不再混在一起。
-- README 顶部的标签：星标数、最新版本、CI 的状态、热更新包的版本（还没有时显示“暂无”）、支持的系统。四种语言的 README 各用自己的文字。
+- README 顶部的标签：星标数、最新版本、CI 的状态、支持的系统。四种语言的 README 各用自己的文字。
 - 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
 - 界面新增日语和韩语，可以跟随系统，也可以自选；日语、韩语的 README 换成各自语言的截图。
 - 设置里新增“时间格式”：跟随系统、12 小时制、24 小时制。
@@ -28,12 +28,22 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
+- “开源许可”弹窗放大，列表可以滚动；每一行只有名称和许可，作者只在该许可要求署名时出现。
 - 设置页行与行之间的分割线是直的，不带圆角。
+- 设置页各部分的标题放大，和下面的每一行分得开；标题下面留出一截，滚动的内容不再贴着它。
+- “恢复默认设置”先弹窗确认；所有确认弹窗的“取消”改成描边按钮，和确认区分开。
+- 取值的默认改成平均电量：托盘、首页和侧栏跟着显示平均；读取间隔去掉 2 分钟；“启动”一节的说明去掉。
 - 设置页的几行改了名字，说得更短：样式改叫“图标样式”，电量的取值是“最低 / 平均”，关闭按钮是“留在托盘 / 退出”，去掉了几处说明。
 - 电量环的出现动画由运行时逐帧绘制：弧从空扫到电量，耳机图标跟着浮出来，应用再忙也不掉帧。
 - 侧栏的高亮块无论隔几页都在 110 毫秒内到位，和页面一起换过去。
 - 首页电量下面的那句话重写了。
 - README 的下载链接单独一行；末尾加了“致谢”（用到的技术）和星标曲线。
+- 改一项设置只动用到它的地方。以前改任何一项，各分段控件的选项、侧栏的三个页面、托盘预览都整个拆掉重建，几百段文字也重读一遍；现在它们按各自的键留着，文字只在换了语言时重读。切换深浅色是原地换色。
+- 窗口打开时只建当前这一页，另外两页第一次切过去时才建。从托盘点开的窗口少建三分之二的东西。
+- 托盘图标只在它画的内容变了时重画；图标、提示和菜单都没变时，不再再去设置任务栏。
+- 使用记录只在耳机连上或断开、连着时每隔几分钟、退出时写盘，不再跟着每一次电量的变化整份重写。
+- 启动更快：让任务栏把图标放到任务栏上的那一步挪到了后台，也不再跟着托盘图标的每次重画各做一次。首次运行时它让应用一启动就停住一小会儿。
+- 设置页托盘预览里“连着，没读数”改成“没读数”；英文和韩文的标签原先太长，被截掉了一截，现在放得下。
 
 ### 问题修复
 
@@ -42,6 +52,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 首页热力图的格子在应用运行期间从不刷新，只有下面“今天多久”在变。
 - 拖动中的耳机会被页面的边缘、侧栏和标题栏裁掉。现在它浮在整个窗口的最上层。
 - 拖着耳机时切到别的页面，耳机图标会留在别的页面上。现在一切页它就当场回正。
+- 侧栏的下载进度条只在出现时画一次，之后不动。现在它跟着下载往前走，颜色也跟着外观变。
 
 ### 其他变更
 
@@ -51,14 +62,19 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 去掉“仅显示耳机等音频设备”这个设置：EarBuddy 只列音频设备。
 - 贡献指南写明界面文字四种语言各一条，以及诊断弹窗的流程。
 - 不再维护设计稿，`design/` 目录去掉了。
+- `main` 只收 pull request：别的分支经 `dev` 攒到一起、复核过了，才合进去；`dev` 是默认分支。README 顶部“热更新包版本”的标签去掉了，它要工作流直接往 `main` 提交文件。
 - 去掉“面板透明度”的滑块，面板保持设计时的透明度。
+- 默认值只在第一次运行时生效：那一刻写进存储，之后的应用更新和热更新不再触发。设置项有增减时，读到的设置按现在的样子归一并写回。
+- 仓库用到的第三方内容集中记在一个文件里（`THIRD_PARTY_NOTICES.json`）：“开源许可”弹窗的列表和两份第三方声明顶部的一览表由它生成，CI 核对它们一致。
+- 装好后的样子：图标是百分比，显示平均电量，每 5 秒读一次，提醒线 20%，允许通知，随 Windows 登录自启（第一次运行时开启），启动时只在托盘里，其余跟随系统。
+- CI 快了：一次运行 26 分钟里有 24 分钟在让 nsh 为这个应用编译运行时。现在它编译一次后缓存起来，CI、Release 和 OTA 共用，由推到 `dev` 时的一个作业备好。
 
 <!-- en -->
 
 ### New Features
 
 - With the settings page's search open, the page behind it is blurred and dimmed, so the search no longer runs into it.
-- Badges at the top of the README: the stars, the newest version, the state of CI, the version of the OTA package (“None” until there is one), and the systems supported. Each of the four READMEs says them in its own language.
+- Badges at the top of the README: the stars, the newest version, the state of CI, and the systems supported. Each of the four READMEs says them in its own language.
 - “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
 - The interface is in Japanese and Korean too, following the system or as chosen; the Japanese and Korean READMEs have screenshots in their own languages.
 - A “Time format” setting: as the system counts the hours, 12-hour or 24-hour.
@@ -75,12 +91,22 @@ Each version lists its Chinese entries first and its English entries after, in f
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
+- The “Open-source licences” dialog is larger and its list scrolls; a line has a name and a licence, and a maker only where the licence asks for one.
 - The lines between the rows of the settings page are straight, with no rounded ends.
+- The titles of the settings page's parts are larger, apart from the rows under them, and there is room under the page's title, so that what scrolls no longer lies against it.
+- “Reset to defaults” asks first; the Cancel of every confirming dialog is an outlined button, apart from the confirm beside it.
+- The charge followed from the start is the average, in the tray, on the home page and in the sidebar; the two-minute reading interval is gone, and so are the descriptions of the Startup part.
 - Some rows of the settings page are named otherwise and say less: Icon style, the charge as Lowest or Average, the close button as Stay in tray or Quit, and a few descriptions are gone.
 - The rings' appearance is drawn by the runtime frame by frame: the arc sweeps from empty to the charge and the mark comes up with it, keeping up with the clock however busy the app is.
 - The sidebar's lens arrives within 110 ms however many pages it crosses, with the page.
 - The sentence under the charge on the home page is written anew.
 - In the README the download is on a line of its own, and at the end come “Thanks” (what the app is built with) and the chart of its stars.
+- Changing a setting touches only what depends on it. Any change used to take apart and make again every segmented control's choices, the sidebar's three pages and the tray preview, and to read again some hundreds of lines of the interface; they are kept now by their own keys, and the words are read again only as the language changes. Light and dark are switched in place.
+- The window opens with its own page alone, and the other two are made the first time they are come to: a window opened from the tray makes two thirds less.
+- The tray icon is drawn again only as what it shows changes; with the icon, the tooltip and the menu as they were, the taskbar is not set again.
+- The usage record is written when an earbud connects or goes, every few minutes while one stays, and at the end: no more whole writes with every change of a charge.
+- The start is quicker: asking the taskbar to keep the icon out of its hidden icons is done in the background, and no longer again with every drawing of the icon. On a first run it held the app still for a moment as it began.
+- In the tray preview of the settings page, the charge that has no reading is “No reading”; the English and the Korean words were too long and were cut.
 
 ### Bug Fixes
 
@@ -89,6 +115,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The squares of the home page's heatmap never changed while the app ran; only “Today …” under them did.
 - An earbud being dragged was clipped by the page's edge, the sidebar and the title bar. It now shows over the whole window.
 - An earbud left out of its ring by a drag stayed over whichever page was come to. It is put home at once when the page changes.
+- The download's bar in the sidebar was drawn once as it appeared and never moved. It goes along with the download now, and its color follows the appearance.
 
 ### Chores
 
@@ -98,7 +125,12 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The “Show audio devices only” setting is gone: EarBuddy lists audio devices alone.
 - The contributing guide says that the interface's words come in four languages, and how the diagnostics dialog goes.
 - The design sketch is no longer kept: the `design/` folder is gone.
+- `main` takes pull requests only: what is made elsewhere gathers on `dev`, is gone over, and is merged from there; `dev` is the default branch. The badge of the OTA version is gone from the top of the README, for it had a workflow commit to `main` straight.
 - The “Panel transparency” slider is gone: the panes keep the transparency they were designed with.
+- The defaults take effect once, on the first run, and are written to the storage then; an update or a hot update does not trigger them again. When settings are added or removed, what was saved is read as the settings are now and written back.
+- The third-party content the repository carries is listed in one file (`THIRD_PARTY_NOTICES.json`): it makes the list of the “Open-source licences” dialog and the overview table at the top of both notices, and CI checks that they agree.
+- As installed: the icon shows the percent of the average charge, read every 5 s, the warning line at 20%, notifications allowed, starting at sign-in (turned on at the first run), in the tray alone at its start, and the rest as the system has it.
+- CI is quicker: of the 26 minutes a run took, 24 went into nsh compiling its runtime for the app. It is compiled once and kept now, in one cache for CI, Release and OTA, made by a job that runs as dev is pushed to.
 
 ## [1.2.0] - 2026-12-07
 

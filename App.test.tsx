@@ -3,11 +3,15 @@
 // and the appearance, what is chosen is kept, and an update shows where it
 // stands.
 import { expect, open, test } from "nsh/test";
+import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
 import type { Device, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
+
+/** The version the app is, as its settings page says of it: the one in `nsh.json`, whatever it is by now. */
+const VERSION = appInfo().version ?? "";
 
 /** A newer version, as the runtime's check reports one that can be installed from here. */
 const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
@@ -16,7 +20,8 @@ const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-w
 let asked: string[] = [];
 
 /** The settings the app starts with, over what a test names. */
-const saved = (over: Record<string, unknown>): Record<string, string> => ({ "earbuddy.settings.v1": JSON.stringify(over) });
+// With the window shown at start unless a test says otherwise: the tests look at it, while the app starts in the tray.
+const saved = (over: Record<string, unknown>): Record<string, string> => ({ "earbuddy.settings.v1": JSON.stringify({ showOnStart: true, ...over }) });
 
 /** Stands in the runtime's updater: what the last check found, a download over at once, and a word when what came is unpacked or restarted into; the restart itself is the runtime's, so it is not seen here. */
 const feed =
@@ -51,10 +56,10 @@ async function until(kept: () => boolean): Promise<void> {
 }
 
 test("opens, and its settings name what the tray can show", async () => {
-  const app = await open("./App.tsx", DESKTOP);
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
   const chinese = app.texts().includes("首页");
   const word = (zh: string, en: string) => (chinese ? zh : en);
-  const saved = () => JSON.parse(app.storage()["earbuddy.settings.v1"] ?? "{}");
+  const kept = () => JSON.parse(app.storage()["earbuddy.settings.v1"] ?? "{}");
   // A press returns before the setting is written, so what was kept is waited for.
   const until = async (kept: () => boolean) => {
     for (let tries = 0; tries < 100 && !kept(); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -68,37 +73,48 @@ test("opens, and its settings name what the tray can show", async () => {
 
   // What is chosen is kept, for the tray to read it the next time the app starts…
   await app.press(word("电量条", "Bar"));
-  await until(() => saved().trayMode === "bar");
+  await until(() => kept().trayMode === "bar");
 
   // …as is the appearance, and the page's last line says where the project lives.
   await app.scroll(word("信号塔", "Signal"), 800);
   await app.press(word("深色", "Dark"));
-  await until(() => saved().appearance === "dark");
+  await until(() => kept().appearance === "dark");
   expect(app.texts()).toContain(word("GitHub 仓库", "GitHub repository"));
 
   // …as is the language: the page and the sidebar with it read in what was chosen, and back again.
   await app.press(chinese ? "English" : "简体中文");
-  await until(() => saved().language === (chinese ? "en" : "zh"));
+  await until(() => kept().language === (chinese ? "en" : "zh"));
   expect(app.texts()).toContain(chinese ? "Settings" : "设置");
   expect(app.texts()).toContain(chinese ? "Devices" : "设备");
   await app.press(chinese ? "简体中文" : "English");
-  await until(() => saved().language === (chinese ? "zh" : "en"));
+  await until(() => kept().language === (chinese ? "zh" : "en"));
   expect(app.texts()).toContain(word("设置", "Settings"));
 
   // …as is what the close button does.
   await app.press(word("退出", "Quit"));
-  await until(() => saved().closeAction === "quit");
+  await until(() => kept().closeAction === "quit");
 
-  // …as are the defaults, put back from the end of the page.
+  // …as are the defaults, once the asking is agreed to. Cancelled first, which changes nothing.
   await app.press("id:reset");
-  await until(() => saved().trayMode === "percent");
-  expect(saved().appearance).toBe("system");
-  expect(saved().language).toBe("system");
-  expect(saved().closeAction).toBe("hide");
+  await app.waitUntil(() => app.shows("id:reset-confirm"), { timeout: 3000 });
+  expect(app.texts()).toContain(word("恢复默认设置？", "Reset to defaults?"));
+  await app.press("id:reset-cancel");
+  await until(() => !app.texts().includes(word("恢复默认设置？", "Reset to defaults?")));
+  expect(kept().trayMode).toBe("bar");
+  await app.press("id:reset");
+  await app.press("id:reset-confirm");
+  await until(() => kept().trayMode === "percent");
+  expect(kept().appearance).toBe("system");
+  expect(kept().language).toBe("system");
+  expect(kept().closeAction).toBe("hide");
+  // From the tray alone: the window is not the app's to open at its start.
+  expect(kept().showOnStart).toBe(false);
+  // The charge the tray follows is the average, as it is from the start.
+  expect(kept().source).toBe("average");
 });
 
 test("the settings page ends in a link that shows the licences, and their close button puts them away", async () => {
-  const app = await open("./App.tsx", DESKTOP);
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
   const chinese = app.texts().includes("首页");
   const word = (zh: string, en: string) => (chinese ? zh : en);
   await app.press(word("设置", "Settings"));
@@ -123,7 +139,7 @@ test("the settings page ends in a link that shows the licences, and their close 
 });
 
 test("the search at the top of the settings finds a setting and takes the page to its row", async () => {
-  const app = await open("./App.tsx", DESKTOP);
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.press(word("设置", "Settings"));
   // The reset button is a long way down the page, out of the window while the page stands at its top.
@@ -144,7 +160,7 @@ test("the search at the top of the settings finds a setting and takes the page t
 });
 
 test("the window's three show the pointer: the close one red, the others washed", async () => {
-  const app = await open("./App.tsx", DESKTOP);
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
   const color = (id: string) => app.viewStyle(id)?.backgroundColor;
   const red = "#c42b1cff";
   expect(color("id:caption-close")).not.toBe(red);
@@ -158,7 +174,7 @@ test("the window's three show the pointer: the close one red, the others washed"
 
 (UPDATES ? test : test.skip)("an update found at the start stands in the sidebar above what the tray follows, and restarts the app when asked", async () => {
   asked = [];
-  const app = await open("./App.tsx", { ...DESKTOP, modules: feed(() => NEWER) });
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}), modules: feed(() => NEWER) });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   // Until the download is over nothing is shown: the look at the start does not show itself.
   await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
@@ -176,9 +192,9 @@ test("the window's three show the pointer: the close one red, the others washed"
   await app.press(word("设置", "Settings"));
   await app.scroll("id:update-action", 2000);
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
-  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
+  expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
-  expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart."));
+  expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart."));
   await app.press("id:update-action");
   // What was unpacked when it was found is put in place by the end of the run, so nothing is asked of the updater again; the restart leaves the window as it stood for the run that follows (the restart itself is the runtime's, which a headless run does not take).
   await until(() => app.storage()["earbuddy.updateWindow.v1"] === "shown");
@@ -229,19 +245,23 @@ test("the window's three show the pointer: the close one red, the others washed"
   // …and the sidebar then shows what is found, as it does at the start.
   finds = () => NEWER;
   await app.press("id:update-action");
-  await onScreen("新版本 1.2.0 已下载，重新启动后换上。", "Version 1.2.0 is downloaded and runs after a restart.");
-  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
+  await onScreen("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart.");
+  expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   expect(app.shows("id:update-card")).toBe(true);
 });
 
 (UPDATES ? test : test.skip)("a newer package of the code alone is shown as an update is, and the restart goes into it: nothing waits for the end of the run", async () => {
   asked = [];
-  const app = await open("./App.tsx", { ...DESKTOP, modules: packageFeed });
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}), modules: packageFeed });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded"));
+  // From the settings page, as the person reaches its row: a page is built the first time it is the one shown, so until then its row is nowhere to be pressed.
+  await app.press(word("设置", "Settings"));
+  await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
   await app.press("id:update-action");
-  await until(() => asked.length > 0);
+  // Waited for with the driver, not a loop of the test's own: a stand-in is answered while a step of the driver runs, and the app asks for the restart a moment after the press (three asks of what is held come first).
+  await app.waitUntil(() => asked.length > 0, { timeout: 5000 });
   expect(asked).toEqual(["restarts into the package"]);
 });
 
@@ -297,7 +317,7 @@ test("the rings say what is read and stand empty when the earbuds go, and the re
   const start = new Date(2026, 11, 7, 10).getTime();
   const seen = (ms: number) => (start + ms) / 1000;
   reported = { devices: [earbuds({ lastConnected: seen(0) })], bluetoothAvailable: true, scannedAt: seen(0) };
-  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false }), modules: devices });
+  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false, source: "each" }), modules: devices });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
   // The rings' charges: what stands between how often Windows is read (beside the title) and the record's title, a charge alone.
   const charges = () => {
@@ -379,8 +399,23 @@ const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): 
   return at < 0 ? names[names.length - 1] : names[at];
 };
 
+/** The devices half of a report, as `Bluetooth.diagnose` writes it of two paired devices: made up here, for a machine that runs the tests may have none paired, and then there is nothing to copy. That no address of theirs is told of is the Rust module's, checked there on made-up devices. */
+const DIAGNOSED = [
+  "EarBuddy report · Windows 10.0.26100 · read in 1 ms",
+  "bluetooth available: true",
+  "bluetooth adapter: none on the machine now",
+  "",
+  "devices: 2",
+  "",
+  "== device 1 · Soundbuds (Bluetooth Classic, audio)",
+  "node BTHENUM\\DEV_AA000000000001\\7&1: present=true problem=none",
+  "",
+  "== device 2 · Other (Bluetooth LE, not audio)",
+  "address in words: AA:00:00:00:00:02",
+].join("\n");
+
 test("copying the diagnostics asks first, says what goes into it, and copies once agreed", async () => {
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: { "earbuddy-native": { ...devices["earbuddy-native"], "Bluetooth.diagnose": () => DIAGNOSED } } });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
   await app.press(word("设置", "Settings"));
   await app.scroll(word("信号塔", "Signal"), 4000);
@@ -401,9 +436,8 @@ test("copying the diagnostics asks first, says what goes into it, and copies onc
   expect(report).toContain("EarBuddy ");
   expect(report).toContain("settings: ");
   expect(report).toContain("bluetooth adapter: ");
-  // Each device stands as "device 1", and where its address was, one made up for the report: no other address is in it.
-  expect(report).toContain("== device 1 · ");
-  expect(report).not.toMatch(/\b(?!AA:00:00:00:00:)[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/);
+  // The devices half comes whole, after the half about the app, as it was read.
+  expect(report.endsWith(`\n\n${DIAGNOSED}`)).toBe(true);
 });
 
 test("the interface reads in Japanese and Korean too, and the hours follow the setting", async () => {
@@ -429,3 +463,24 @@ test("the interface reads in Japanese and Korean too, and the hours follow the s
   expect(app.texts().some((text) => text.includes("오후 9:14"))).toBe(false);
 });
 
+test("the average is what the tray follows from the start: a device reporting two charges reads as one ring, and as two when the lowest is chosen", async () => {
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  // The rings' charges: the texts between how often Windows is read and the record's title.
+  const charges = () => {
+    const texts = app.texts();
+    const from = texts.indexOf(word("每 5 秒读取", "Reads every 5 s")) + 1;
+    return texts.slice(from, texts.indexOf(word("使用记录", "Usage"))).filter((text) => /^\d+%$/.test(text));
+  };
+  // One ring, with the average of 80 and 75.
+  await until(() => app.texts().some((text) => text.includes(word("平均电量", "Average charge"))));
+  expect(charges()).toEqual(["78%"]);
+  // The lowest: a ring for each earbud. A page takes a moment to come in, and a press sent before it is there is lost.
+  await app.press(word("设置", "Settings"));
+  await app.wait(500);
+  await app.press(word("最低", "Lowest"));
+  await app.press(word("首页", "Home"));
+  await until(() => charges().includes("80%"));
+  expect(charges()).toEqual(["80%", "75%"]);
+});

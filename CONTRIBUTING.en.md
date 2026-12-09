@@ -11,11 +11,25 @@ English · [中文](CONTRIBUTING.md)
 
 ## Taking part
 
-1. Fork the repository and branch off the latest `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch.
-2. Make your change by the conventions below, and change with it what is written about it: the documentation and the pictures.
-3. Make sure `nsh check` and `nsh test` pass on your machine. Once the pull request is open, CI runs the type check, the tests and the build again.
-4. Open the pull request and say what changed and how it was verified.
-5. A maintainer reviews and merges; releasing is the maintainers' part too, so nothing of it is asked of a contributor.
+The repository has two long-lived branches: `main` is the line releases come from, and takes pull requests only, never a direct push; `dev` is where the development is integrated, and where a pull request goes.
+
+1. Fork the repository, with `main` up to date: the newest code is on `main`.
+2. Branch off `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch. Where your change builds on what is on `dev` and not yet released, branch off `dev`.
+3. Make your change by the conventions below, and change with it what is written about it: the documentation and the pictures.
+4. Make sure `nsh check` and `nsh test` pass on your machine.
+5. Open the pull request **against `dev`** and say what changed and how it was verified. CI runs again: the third-party notices as their one source makes them, the type check, the tests and the build.
+6. A maintainer reviews and merges it into `dev`. What gathers on `dev` is taken into `main` by a maintainer once it has been gone over, and released; a contributor has nothing to do with that.
+
+A branch off the newest `main`, from your fork:
+
+```sh
+git clone https://github.com/<your account>/earbuddy.git
+cd earbuddy
+git remote add upstream https://github.com/devyujie/earbuddy.git
+git fetch upstream
+git checkout -b feat/<name> upstream/main
+# For a change that builds on what is on dev and not yet released: upstream/dev instead
+```
 
 Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in Chinese and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.
 
@@ -41,7 +55,8 @@ Whatever a change touches, change what is written about it in the same pull requ
 
 - `README.md`, `README.en.md`, `README.ja.md` and `README.ko.md`: four editions with the same structure, changed together.
 - `CHANGELOG.md`: one file, each version in Chinese first and in English after; what is not released yet goes under `Unreleased`.
-- `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md` and their `.en.md` twins: when the flow or the third-party content changes.
+- `CONTRIBUTING.md`: when the way of contributing changes.
+- `THIRD_PARTY_NOTICES.json`: every piece of third-party content the repository carries. When another icon, font, piece of code or tool is used, add an entry and run `node scripts/notices.cjs`: it makes the list of the app's "Open-source licences" dialog (`src/lib/credits.ts`) and the overview table at the top of both `THIRD_PARTY_NOTICES` files. Where a licence asks for words of attribution, say them in a section of both notices as well. CI checks that what is made is as the source makes it.
 - The pictures under `assets/promo/`, which the README shows: taken again when the interface changes.
 - The development notes under `docs/dev/`: changed when a way of doing things changes.
 
@@ -52,15 +67,18 @@ Whatever a change touches, change what is written about it in the same pull requ
 - Interface words come in four languages, Simplified Chinese, English, Japanese and Korean, with the same placeholders, all in `src/lib/i18n.ts` (`i18n.test.ts` checks that no line is missing); call for them with `s(key)`, or `t(zh, en, ja, ko)` for the one place they are used, inside a render or a function, so the text follows a change of language.
 - When a component is needed, take nsh's own first (`nsh`, `nsh/base`, `nsh/base/plot`; their use and looks are in the [official gallery](https://nsh.dev/play/gallery/)); wrap one of the app's own in `src/ui/kit.tsx` only where there is none.
 - Import the host elements, `Text`, `View` and `Image`, from `"nsh"` and from nowhere else. Through another module they are taken for ordinary components, and their children are built again for every level of nesting.
-- A component function runs once: read a signal where it is used (in a text, a style, a `computed`, an `effect`), not at the top of the function; use `<Each>` for rows, and do not make heavy components inside a `.map()`. What was read at the top of the function is read once, and never again as it changes.
+- A component function runs once: read a signal where it is used (in a text, a style, a `computed`, an `effect`), not at the top of the function. What was read at the top of the function is read once, and never again as it changes.
+- Rows are always made with `<Each>` and a `key`. The views a `.map()` makes are evaluated again with the expression around them: where that expression reads a signal, every one of them is taken apart and made again as the signal changes.
+- On the screen read one setting through `chosen.x()` (`src/state/settings.ts`), not the whole `settings()`: every line of the interface follows the language that way, and through the whole record any change would read them all again.
+- The defaults take effect once, on the first run, when the app finds no settings saved: it writes them to the storage then, and turns on starting at sign-in, which is Windows' to keep. An update or a hot update after that does not trigger it again. When a setting is added or removed, what was saved is read as the settings are now: one added takes its default, one removed and what does not read are dropped, and that is written back (`loadSettings` and `withSaved` of `src/state/settings.ts`). Uninstalling leaves the storage, so what was chosen before is kept.
 - Dialogs are `Card` of `src/ui/kit.tsx` (a card centred over the dimmed page) and progress bars are its `Bar` (`nsh/base`'s `Progress`). The "Open-source licences" and "Device details" dialogs are the examples.
 - Every time is shown by the clock of the system. The moments Windows notes by the clock of the computer itself (a last connection) are read as the moments they were in the Rust module (`local_filetime`), so that the interface adds no offset of its own. A moment is put into words in one place, `momentText` of `src/lib/moment.ts` (the system's zone; its 12 or 24 hours, or one fixed in the settings; the app's language): nowhere else is a time put together.
 - To find what is slow, `nsh test <file> --trace` prints the operations and the time of every commit.
 - To change the readings or move the time in an app-level test, do as in the [development notes](docs/dev/nsh-gotchas.md) (in Chinese): a stand-in for `"Bluetooth.refresh"` with the sidebar's refresh button, and the manual clock.
 - For a new setting, enter its name and its words in `src/ui/settingsIndex.ts` and give its `Row` a `setting`, or the search at the top of the page cannot find it.
-- Only the earbuds' charges are read: the interface goes through `device.batteries` itself; "each ear" stands for the lowest of them and "average" for their mean (`levelOf`, `sourcesOf`, in `src/state/monitor.ts`).
+- Only the earbuds' charges are read: the interface goes through `device.batteries` itself; "Lowest" stands for the lowest of them and "average" for their mean (`levelOf`, `sourcesOf`, in `src/state/monitor.ts`).
 - The update, and OTA, is in `src/state/updater.ts` and goes through a replaceable `runtime` port, which the unit tests replace.
-- When adding third-party content, update `src/lib/credits.ts` (what the app's "Open-source licences" dialog lists) and both `THIRD_PARTY_NOTICES` files.
+- Third-party content is entered in `THIRD_PARTY_NOTICES.json` alone; `src/lib/credits.ts` is made from it and is not edited by hand.
 - The app icon is generated by `scripts/make-icon.cjs` and `scripts/render-icon.ps1`: to change it, change the script and run both in that order.
 
 ## Writing nsh

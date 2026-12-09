@@ -68,7 +68,7 @@ Get-Process EarBuddy | Where-Object { $_.Path -and $_.Path.StartsWith("$copy\", 
 
 不要动用户自己的 `%APPDATA%\com.earbuddy.app\storage.json`，验证用独立的 APPDATA。确实要在用户的数据上跑开发进程时，动手前记下这个文件的 md5，跑完再对一遍。
 
-副本的设置在 `<数据目录>\<应用标识>\storage.json`，键是 `earbuddy.settings.v1`，值是一段 JSON 字符串。应用启动时读到它，没写的项用默认值：打开窗口、发低电量通知、查更新。只让副本启动时不打开窗口、不发通知，再把语言和外观钉住：
+副本的设置在 `<数据目录>\<应用标识>\storage.json`，键是 `earbuddy.settings.v1`，值是一段 JSON 字符串。应用启动时读到它，没写的项用默认值：不出窗口（只在托盘里）、发低电量通知、查更新、显示平均电量。只有存储里还没有设置（第一次运行）时，应用才会自己把“登录时启动”打开，并随即将默认值写进存储；之后的应用更新和热更新不会再触发。要让开发进程每次都从默认值开始，给它一个独立的数据目录并在启动前清空：把 `APPDATA` 和 `LOCALAPPDATA` 指到仓库里一个 git 忽略的文件夹（比如 `.nshdev-data`），先删掉里面的数据再启动。这样预览也不碰你自己的设置。只让副本启动时不打开窗口、不发通知，再把语言和外观钉住：
 
 ```sh
 node -e "const fs = require('node:fs'), dir = process.argv[1]; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/storage.json', JSON.stringify({ 'earbuddy.settings.v1': JSON.stringify({ showOnStart: false, lowNotify: false, language: 'en', appearance: 'dark' }) }))" .nsh/e2e/data/test/com.earbuddy.app.e2e

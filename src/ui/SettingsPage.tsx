@@ -1,4 +1,4 @@
-import { Image, appInfo, colorScheme, openUrl, Text, token, View } from "nsh";
+import { Image, appInfo, colorScheme, openUrl, Text, token, View, type Accessor } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
@@ -6,12 +6,12 @@ import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { licencesShown, page } from "../state/app";
 import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
-import { INTERVALS, THRESHOLDS, resetSettings, settings, update } from "../state/settings";
+import { INTERVALS, THRESHOLDS, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
-import { DiagnoseButton } from "./actions";
+import { DiagnoseButton, ResetButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
-import { Button, DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
+import { DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
 import { UpdateButton, updateLine } from "./Update";
 
@@ -51,7 +51,7 @@ export function SettingsPage() {
   const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
     <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
-      <Section title={s("trayIconSection")}>
+      <Section title={s("trayIconSection")} first>
         <Row title={s("style")} setting="style" hint={s("trayPreviewTitle")} first>
           <Segmented<TrayMode> label={s("trayIcon")} options={styles()} value={() => config().trayMode} onChange={(trayMode) => void update({ trayMode })} />
         </Row>
@@ -119,14 +119,14 @@ export function SettingsPage() {
       </Section>
 
       <Section title={s("startup")}>
-        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : s("openAtLoginHint")}>
+        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined}>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
         </Row>
-        <Row title={s("showAtStart")} setting="start" hint={s("showAtStartHint")}>
+        <Row title={s("showAtStart")} setting="start">
           <Switch on={() => config().showOnStart} onChange={(showOnStart) => void update({ showOnStart })} label={s("showAtStart")} />
         </Row>
         <Row title={s("resetTitle")} setting="reset">
-          <Button label={s("reset")} small testID="reset" onPress={() => void resetSettings()} />
+          <ResetButton />
         </Row>
       </Section>
 
@@ -184,10 +184,12 @@ const closeActions = (): readonly Segment<CloseAction>[] => [
 /** The themes' names. */
 const THEME_NAME = (): Record<HeatmapTheme, string> => ({ default: s("themeDefault"), blue: s("themeBlue"), orange: s("themeOrange"), purple: s("themePurple"), red: s("themeRed") });
 
-/** The heatmap's colors, chosen from what each looks like: the five shades of every theme side by side, the chosen one outlined. */
+/** The places of a palette's colors: a day without use at the first, then more and more. */
+const SHADES = [0, 1, 2, 3, 4] as const;
+
+/** The heatmap's colors, chosen from what each looks like: the five shades of every theme side by side, the chosen one outlined. Each name and each color is read where it shows, so they follow the language, the theme and the appearance. */
 function ThemeChoice() {
   const chosen = () => settings().heatmapTheme;
-  const name = THEME_NAME();
   return (
     <View class="flex-row gap-2" testID="heatmap-themes">
       {THEMES.map((theme) => (
@@ -195,13 +197,14 @@ function ThemeChoice() {
           onPress={() => void update({ heatmapTheme: theme })}
           selected={chosen() === theme}
           role="radio"
-          accessibilityLabel={name[theme]}
+          accessibilityLabel={THEME_NAME()[theme]}
           testID={`heatmap-theme-${theme}`}
           class="flex-row items-center gap-[3px] rounded-md p-1.5 active:opacity-70"
           style={{ cursor: "pointer", boxShadow: `inset 0 0 0 ${chosen() === theme ? 2 : 1}px ${token(chosen() === theme ? "foreground" : "border")}` }}
         >
-          {palette(theme, colorScheme() === "dark").map((shade) => (
-            <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: shade }} />
+          {/* A palette's five places: each square reads its own color where it is drawn, and the squares are made once. */}
+          {SHADES.map((at) => (
+            <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: palette(theme, colorScheme() === "dark")[at] }} />
           ))}
         </Pressable>
       ))}
@@ -238,7 +241,13 @@ interface Sample {
   state: TrayState;
 }
 
-/** The tray's icon for each charge it can show, on both taskbars: what the style and the battery choice make of it. */
+/**
+ * The tray's icon for each charge it can show, on both taskbars: what the
+ * style and the battery choice make of it. The samples are rows kept by
+ * their place (the warning line adds one where it is a charge of its own),
+ * and each icon and each word is read where it is drawn: the list is made
+ * again as the settings change, and nothing of it is made again for that.
+ */
 function TrayPreview() {
   const config = settings;
   const samples = (): Sample[] => {
@@ -251,37 +260,31 @@ function TrayPreview() {
     if (line > 0 && line !== 30 && line !== 80) cols.push({ label: s("previewTurnsRed", { n: line }), level: line, state: "level" });
     return [...cols, { label: s("previewNoReading"), level: null, state: "unknown" }, { label: s("disconnected"), level: null, state: "away" }];
   };
-  const icon = (sample: Sample, light: boolean): string =>
-    traySvg({ mode: config().trayMode, level: sample.level, state: sample.state, color: trayColor({ state: sample.state, level: sample.level, device: null, tooltip: "" }, config(), light) });
+  const icon = (sample: Accessor<Sample>, light: boolean): string =>
+    traySvg({ mode: config().trayMode, level: sample().level, state: sample().state, color: trayColor({ state: sample().state, level: sample().level, device: null, tooltip: "" }, config(), light) });
   const column = "w-[104px] shrink-0";
   return (
     <View class="flex-col gap-2">
       <View class="flex-row items-center gap-4">
         <View class={column} />
-        {samples().map((sample) => (
-          <Text class={`min-w-0 flex-1 truncate text-[13px] leading-[18px] text-muted-foreground`}>{sample.label}</Text>
-        ))}
+        <Each of={samples()} key="index">
+          {(sample) => <Text class="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-muted-foreground">{sample().label}</Text>}
+        </Each>
       </View>
-      <View class="flex-row items-center gap-4">
-        <Text class={`${column} ${ROLE.meta}`}>{s("darkTaskbar")}</Text>
-        {samples().map((sample) => (
-          <View class="min-w-0 flex-1">
-            <Strip light={false}>
-              <Image src={icon(sample, false)} style={{ width: 16, height: 16 }} />
-            </Strip>
-          </View>
-        ))}
-      </View>
-      <View class="flex-row items-center gap-4">
-        <Text class={`${column} ${ROLE.meta}`}>{s("lightTaskbar")}</Text>
-        {samples().map((sample) => (
-          <View class="min-w-0 flex-1">
-            <Strip light={true}>
-              <Image src={icon(sample, true)} style={{ width: 16, height: 16 }} />
-            </Strip>
-          </View>
-        ))}
-      </View>
+      {([false, true] as const).map((light) => (
+        <View class="flex-row items-center gap-4">
+          <Text class={`${column} ${ROLE.meta}`}>{light ? s("lightTaskbar") : s("darkTaskbar")}</Text>
+          <Each of={samples()} key="index">
+            {(sample) => (
+              <View class="min-w-0 flex-1">
+                <Strip light={light}>
+                  <Image src={icon(sample, light)} style={{ width: 16, height: 16 }} />
+                </Strip>
+              </View>
+            )}
+          </Each>
+        </View>
+      ))}
     </View>
   );
 }

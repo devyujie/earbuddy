@@ -28,7 +28,7 @@ export function Devices() {
   const detail = () => monitor.devices().find((device) => device.id === opened()) ?? null;
   return (
     <Page title={() => s("devices")} shown={() => page() === "devices"} state={<Text class={ROLE.meta}>{read() ? s("pairedCount", { n: total() }) : s("reading")}</Text>}>
-      <Section title={s("pairedEarbuds")}>
+      <Section title={s("pairedEarbuds")} first>
         <If when={read() && !snapshot().bluetoothAvailable}>
           <Text class={ROLE.lede}>{s("noBluetooth")}</Text>
         </If>

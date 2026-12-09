@@ -7,7 +7,6 @@
     <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="스타" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%EC%8A%A4%ED%83%80"></a>
     <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="최신 버전" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="OTA 업데이트" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.ko.json&amp;style=flat-square"></a>
     <img alt="지원 OS: Windows 10 / 11" src="https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
   </p>
   <!-- /badges -->
@@ -34,7 +33,7 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 ## 한눈에 보이는 트레이 아이콘
 
 - **아이콘이 잔량에 따라 바뀝니다.** 스타일은 퍼센트, 배터리 바, 신호 막대 세 가지이고, 색은 작업 표시줄의 밝기에 맞춥니다.  잔량이 경고선 아래로 떨어지면 빨간색으로 바뀌고, 동시에 Windows 알림을 보낼 수도 있습니다.
-- **어떤 잔량을 보여 줄지 정할 수 있습니다.** “최저”은 각 이어폰의 잔량 중 가장 낮은 값, “평균”은 그 평균을 보여 줍니다. 잔량을 하나만 알려 주는 기기에서는 “평균”만 고를 수 있습니다.
+- **어떤 잔량을 보여 줄지 정할 수 있습니다.** “최저”은 각 이어폰의 잔량 중 가장 낮은 값, “평균”은 그 평균을 보여 줍니다. 잔량을 하나만 알려 주는 기기에서는 “평균”만 고를 수 있습니다. 처음에는 “평균”으로 되어 있습니다.
 - **어떤 기기를 따를지도 정할 수 있습니다.** 기본값은 “Automatic”으로, 현재 연결되어 있고 잔량을 알려 주는 기기를 보여 줍니다. 대신 기기를 하나 고정할 수도 있고, 고정한 기기가 연결되지 않은 동안은 아이콘이 흐려집니다.
 - **연결은 되었지만 잔량을 읽지 못하는 상태도 한눈에 알아볼 수 있습니다.** 이때 아이콘은 초록색 이어폰이고, 아무것도 연결되지 않았을 때는 흐린 색입니다.
 
@@ -59,7 +58,7 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 
 - **찾는 항목이 없으면 검색하세요.** 상단의 검색창을 클릭하거나 `Ctrl+K`를 누른 뒤 이름을 입력하고 Enter를 누르면, 그 행으로 이동해 강조해 줍니다.
 - **히트맵은 취향대로 고칠 수 있습니다.** 테마 색은 5가지(기본인 초록, 파랑, 주황, 보라, 빨강)로, 모양을 보고 고릅니다. 주 라벨, 월 라벨, 색상 범례는 각각 끌 수 있습니다.
-- **나머지 설정도 모두 여기 있습니다.** 트레이 스타일, 읽기 주기, 경고선, 시간 형식, 닫기 버튼의 동작, 로그인 시 자동 실행, 온라인 업데이트까지 각각 정할 수 있습니다. 바꾸면 바로 적용되고 이 컴퓨터에 저장됩니다.
+- **나머지 설정도 모두 여기 있습니다.** 트레이 스타일, 읽기 주기, 경고선, 시간 형식, 닫기 버튼의 동작, 로그인 시 자동 실행(처음부터 켜짐), 온라인 업데이트까지 각각 정할 수 있습니다. 바꾸면 바로 적용되고 이 컴퓨터에 저장되며, 기본값으로 복원하기 전에 한 번 확인합니다.
 - **읽은 값이 이상할 때는 진단 정보를 복사합니다.** 먼저 무엇을 복사할지 보여 줍니다. 앱 버전, 설정, Windows 버전, Bluetooth 어댑터, 각 기기의 읽은 값이며, 기기 주소는 임시 값으로 바뀌고 컴퓨터 이름, 사용자 이름, 어떤 파일도 포함되지 않습니다. 확인한 뒤에 복사되고, issue에 붙여 넣으면 됩니다.
 
 <picture>

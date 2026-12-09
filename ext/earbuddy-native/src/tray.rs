@@ -58,8 +58,20 @@ impl Taskbar {
     /// Asks the taskbar to show the app's icon outside its hidden icons, and
     /// says what became of it. With the taskbar's note saying so already, it
     /// writes nothing.
-    pub fn promote() -> Placement {
-        promote()
+    ///
+    /// Asked off the engine's thread: the taskbar has a note for every
+    /// program that ever showed an icon, and reading them all takes longer
+    /// than a frame, during which nothing of the app would answer. Resolves
+    /// with [`Placement::Unknown`] as well where it could not be run.
+    ///
+    /// # Rust
+    ///
+    /// `async`, as what runs off the engine's thread is: `blocking`.
+    pub async fn promote() -> Placement {
+        match blocking(placed_now).await {
+            Ok(placement) => placement,
+            Err(_) => Placement::Unknown,
+        }
     }
 
     /// What tells this copy of the app from another (a portable one, one
@@ -138,11 +150,14 @@ fn base64(bytes: &[u8]) -> String {
 /// icon, under `HKEY_CURRENT_USER`: a subkey for each.
 const NOTIFY_ICON_SETTINGS: &str = "Control Panel\\NotifyIconSettings";
 
-pub fn promote() -> Placement {
-    let Ok(exe) = std::env::current_exe() else {
-        return Placement::Unknown;
+/// Asks the taskbar once, where nothing else waits on it (see
+/// [`Taskbar::promote`]).
+fn placed_now() -> Placement {
+    // Each entry's path is read against this one: read once, whatever many entries there are.
+    let program = match std::env::current_exe() {
+        Ok(exe) => program_path(&exe.to_string_lossy()),
+        Err(_) => return Placement::Unknown,
     };
-    let exe = exe.to_string_lossy();
     let mut placement = Placement::Unknown;
     let Some(root) = open(HKEY_CURRENT_USER, &wide(NOTIFY_ICON_SETTINGS), KEY_READ) else {
         return placement;
@@ -171,7 +186,7 @@ pub fn promote() -> Placement {
         let Some(entry) = open(root.0, &name, KEY_READ | KEY_SET_VALUE) else {
             continue;
         };
-        if this_program(&entry, &exe) {
+        if this_program(&entry, &program) {
             placement = match dword(&entry, "IsPromoted") {
                 Some(1) if placement == Placement::Shown => Placement::Shown,
                 Some(1) => Placement::There,
@@ -204,26 +219,48 @@ fn open(key: HKEY, path: &[u16], access: u32) -> Option<Key> {
 
 /// Whether the entry is this program's: by the whole path of its file, as
 /// the taskbar tells programs apart (a copy in another folder is another).
-fn this_program(entry: &Key, exe: &str) -> bool {
-    string(entry, "ExecutablePath").is_some_and(|path| same_program(&path, exe))
+/// `program` is the file's path as [`program_path`] reads it.
+fn this_program(entry: &Key, program: &[u16]) -> bool {
+    string(entry, "ExecutablePath").is_some_and(|path| same_program(without_nul(&win32::wide(&path)), program))
 }
 
-/// `exe` as the taskbar knows a program, for the app to keep: its long
+/// `path` of this program as the taskbar's notes name a file: its long
+/// name, which a note's own path reads as however it is written (see
+/// [`same_program`]); the name as it is given where the file system has no
+/// long one to say.
+fn program_path(exe: &str) -> Vec<u16> {
+    let exe = win32::wide(exe);
+    win32::long_path(&exe).unwrap_or_else(|| without_nul(&exe).to_vec())
+}
+
+/// An `exe` as the taskbar knows a program, for the app to keep: its long
 /// path, in lower case (the same for the same file however it is written).
 fn program(exe: &str) -> String {
-    win32::long_path(&wide(exe)).map(|path| String::from_utf16_lossy(&path).to_lowercase()).unwrap_or_else(|| exe.to_lowercase())
+    String::from_utf16_lossy(&program_path(exe)).to_lowercase()
 }
 
-/// Whether `path` and `exe` name one file: each read as its long name, so
-/// a short (`PROGRA~1`) name is the same file still; and told apart as
-/// Windows tells paths apart (case aside).
-fn same_program(path: &str, exe: &str) -> bool {
-    let (path, exe) = (wide(path), wide(exe));
-    match (win32::long_path(&path), win32::long_path(&exe)) {
-        (Some(path), Some(exe)) => win32::same_text(&path, &exe),
-        // A copy that is gone (an entry left from another folder) has no long name to read.
-        _ => win32::same_text(&path[..path.len() - 1], &exe[..exe.len() - 1]),
+/// Whether the entry's `path` and this program's name one file: each read
+/// as its long name, so a short (`PROGRA~1`) name is the same file still;
+/// and told apart as Windows tells paths apart (case aside).
+///
+/// The entry's path is read for what it is where it can only be a long one:
+/// Windows writes a short name with a `~` in it, and only where the name is
+/// longer than it says. Reading a path for its long name asks the file
+/// system, which a note for every other program on the computer would pay
+/// for nothing.
+fn same_program(path: &[u16], program: &[u16]) -> bool {
+    if win32::same_text(path, program) {
+        return true;
     }
+    if !path.contains(&u16::from(b'~')) {
+        return false;
+    }
+    win32::long_path(path).is_some_and(|long| win32::same_text(&long, program))
+}
+
+/// A path as [`wide`](win32::wide) wrote it, without its closing NUL.
+fn without_nul(path: &[u16]) -> &[u16] {
+    path.strip_suffix(&[0]).unwrap_or(path)
 }
 
 /// The value called `name` of `key`: its type and its bytes.
@@ -339,25 +376,37 @@ mod tests {
             fn GetShortPathNameW(long: *const u16, short: *mut u16, length: u32) -> u32;
         }
         let exe = std::env::current_exe().unwrap();
-        let exe = exe.to_string_lossy();
-        assert!(same_program(&exe, &exe));
+        let exe = exe.to_string_lossy().into_owned();
+        let units = |text: &str| without_nul(&win32::wide(text)).to_vec();
+        let mine = program_path(&exe);
+        assert!(same_program(&units(&exe), &mine));
         // However it is written: in another case…
-        assert!(same_program(&exe.to_uppercase(), &exe));
+        assert!(same_program(&units(&exe.to_uppercase()), &mine));
         // …or with a short name, where the volume makes them.
         let mut short = vec![0u16; 32_768];
         // SAFETY: the path ends in a NUL, and the buffer is as long as said.
         let length = unsafe { GetShortPathNameW(win32::wide(&exe).as_ptr(), short.as_mut_ptr(), short.len() as u32) };
         assert!(length > 0);
-        assert!(same_program(&String::from_utf16_lossy(&short[..length as usize]), &exe));
+        assert!(same_program(&short[..length as usize], &mine));
         // A copy of the program in another folder is another program to the taskbar.
-        let copy = std::path::Path::new(exe.as_ref()).with_file_name("copy.exe");
-        assert!(!same_program(&copy.to_string_lossy(), &exe));
+        let copy = std::path::Path::new(&exe).with_file_name("copy.exe");
+        assert!(!same_program(&units(&copy.to_string_lossy()), &mine));
         // So what the app keeps of a program is its path, the same however it was written.
-        assert_eq!(program(&exe.to_uppercase()), program(exe.as_ref()));
+        assert_eq!(program(&exe.to_uppercase()), program(&exe));
     }
 
     #[test]
     fn a_program_whose_icon_the_taskbar_never_saw_is_unknown() {
-        assert_eq!(promote(), Placement::Unknown);
+        assert_eq!(placed_now(), Placement::Unknown);
+    }
+
+    #[test]
+    fn a_path_is_asked_of_the_file_system_only_where_a_short_name_is_in_it() {
+        let mine = program_path("nowhere-at-all");
+        assert!(same_program(without_nul(&win32::wide("NOWHERE-AT-ALL")), &mine));
+        // No `~` in it: the path is read as it stands, and not for a long name it cannot but be.
+        assert!(!same_program(without_nul(&win32::wide(r"C:\Program Files\EarBuddy\EarBuddy.exe")), &mine));
+        // A `~` in it, and nothing there of that name: no such file.
+        assert!(!same_program(without_nul(&win32::wide(r"C:\PROGRA~1\NOWHERE~1.EXE")), &mine));
     }
 }

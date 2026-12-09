@@ -1,5 +1,5 @@
 import { locale } from "nsh";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 
 /**
  * The app's words come in four languages: Chinese, English, Japanese and
@@ -13,9 +13,13 @@ export type Tongue = "zh" | "en" | "ja" | "ko";
 /** The language a tag names among the app's: Chinese, Japanese or Korean where it starts so, English otherwise. */
 const tongueOf = (tag: string): Tongue => (/^zh/i.test(tag) ? "zh" : /^ja/i.test(tag) ? "ja" : /^ko/i.test(tag) ? "ko" : "en");
 
-/** The language the app is shown in. */
+/**
+ * The language the app is shown in. It follows that setting alone, not the
+ * settings as one record: every line of the app's words is read again as
+ * the language changes, and none of them is when another setting does.
+ */
 export const tongue = (): Tongue => {
-  const language = settings().language;
+  const language = chosen.language();
   return language === "system" ? tongueOf(locale()) : language;
 };
 
@@ -87,10 +91,8 @@ export const strings = {
   notifyOnceHint: w("降到提醒线时通知一次，充电或断开后才会再次通知。", "Notifies once at the line, and again only after a charge or a disconnect.", "警告線に達したら一度だけ通知し、充電するか接続が切れるまでは再通知しません。", "경고선에 닿으면 한 번 알리고, 충전하거나 연결이 끊어져야 다시 알립니다."),
   startup: w("启动", "Startup", "起動", "시작"),
   openAtLogin: w("开机自动启动", "Open at login", "ログイン時に起動", "로그인 시 시작"),
-  openAtLoginHint: w("登录 Windows 时自己启动。", "It starts itself when you sign in to Windows.", "Windows にサインインすると自動で起動します。", "Windows에 로그인하면 저절로 시작됩니다."),
   openUnavailableHint: w("安装后才可以设置。", "(available once the app is installed)", "インストール後に設定できます。", "(설치 후 설정할 수 있습니다)"),
   showAtStart: w("启动时打开窗口", "Open the window at start", "起動時にウィンドウを開く", "시작 시 창 열기"),
-  showAtStartHint: w("关闭后，启动时只留在托盘里。", "When off, it starts in the tray.", "オフにすると、起動後はトレイにだけ表示されます。", "끄면 시작할 때 트레이에만 나타납니다."),
   lookSection: w("语言与外观", "Language and appearance", "言語と外観", "언어 및 모양"),
   language: w("界面语言", "Language", "表示言語", "표시 언어"),
   // Each language is named in itself, so someone who reads no other finds it.
@@ -110,11 +112,14 @@ export const strings = {
   style: w("图标样式", "Icon style", "アイコンのスタイル", "아이콘 스타일"),
   trayPreviewTitle: w("各档电量在深色、浅色任务栏上的样子", "How each charge looks on a dark and on a light taskbar", "各残量がダーク／ライトのタスクバーでどう見えるか", "각 잔량이 어두운 작업 표시줄과 밝은 작업 표시줄에서 보이는 모습"),
   previewTurnsRed: w("{n}% 变红", "{n}% turns red", "{n}% で赤くなります", "{n}%에서 빨간색"),
-  previewNoReading: w("连着，没读数", "Connected, no reading", "接続済み、読み取りなし", "연결됨, 읽은 값 없음"),
+  previewNoReading: w("没读数", "No reading", "読み取りなし", "읽은 값 없음"),
   darkTaskbar: w("深色任务栏", "Dark taskbar", "ダーク", "다크"),
   lightTaskbar: w("浅色任务栏", "Light taskbar", "ライト", "라이트"),
   repo: w("GitHub 仓库", "GitHub repository", "GitHub リポジトリ", "GitHub 저장소"),
   reset: w("恢复默认", "Reset to defaults", "初期設定に戻す", "기본값으로 복원"),
+  resetAskTitle: w("恢复默认设置？", "Reset to defaults?", "初期設定に戻しますか？", "기본값으로 복원할까요?"),
+  resetAskBody: w("所有设置都会回到刚安装时的样子。", "Every setting goes back to what it was when EarBuddy was installed.", "すべての設定をインストール時の状態に戻します。", "모든 설정을 설치 직후의 상태로 되돌립니다."),
+  confirmReset: w("确认恢复", "Reset", "戻す", "복원"),
   resetTitle: w("恢复默认设置", "Reset to defaults", "初期設定に戻します", "기본값으로 복원"),
   // How often Windows is read, beside the state at the title's right.
   readsEvery: w("每 {n} 秒读取", "Reads every {n} s", "{n} 秒ごとに読み込み", "{n}초마다 읽음"),
@@ -143,8 +148,8 @@ export const strings = {
   notNotedYet: w("通常要连上并播放几秒声音后才会出现；把耳机放回充电盒再取出，有时也有用。", "It usually appears after a few seconds of sound; putting the earbuds back in their case and out again can help too.", "接続して数秒間音を再生すると表示されるのが普通です。イヤホンをケースに戻してからもう一度取り出すと表示されることもあります。", "보통 연결 뒤 몇 초간 소리를 재생하면 나타납니다. 이어폰을 충전 케이스에 넣었다가 다시 꺼내면 나타나기도 합니다."),
   ledeWaiting: w("耳机连着，但 Windows 还没有记下它的电量。把耳机放回充电盒再取出，或者播放几秒声音，通常就会读到。", "The earbuds are connected, but Windows has not noted a charge yet. Putting them back in the case and out again, or playing a few seconds of sound, usually does it.", "イヤホンは接続されていますが、Windows はまだ残量を記録していません。ケースに戻してから取り出すか、数秒間音を再生すると、たいてい読み取れます。", "이어폰이 연결되어 있지만 Windows가 아직 잔량을 기록하지 않았습니다. 충전 케이스에 넣었다가 다시 꺼내거나 몇 초간 소리를 재생하면 대개 읽힙니다."),
   // What stands under the title: the charges, then how the lowest of them stands.
-  chargeAverage: w("平均电量 {level}%", "average charge {level}%", "平均残量 {level}%", "평균 잔량 {level}%"),
-  chargeWhole: w("电量 {level}%", "charge {level}%", "残量 {level}%", "잔량 {level}%"),
+  chargeAverage: w("平均电量 {level}%", "Average charge {level}%", "平均残量 {level}%", "평균 잔량 {level}%"),
+  chargeWhole: w("电量 {level}%", "Charge {level}%", "残量 {level}%", "잔량 {level}%"),
   ledeFine: w("{charge}。降到 {threshold}% 时会提醒。", "{charge}. It warns when a charge comes down to {threshold}%.", "{charge}。{threshold}% まで下がると知らせます。", "{charge}. {threshold}%까지 떨어지면 알려 줍니다."),
   ledePlain: w("{charge}。", "{charge}.", "{charge}。", "{charge}."),
   ledeLow: w("{charge}，电量偏低，可以充电了。", "{charge}: the charge is low; time to charge.", "{charge}。残量が少なくなっています。そろそろ充電してください。", "{charge}. 잔량이 부족합니다. 충전하시는 게 좋습니다."),

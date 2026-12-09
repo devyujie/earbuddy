@@ -7,7 +7,6 @@
     <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="スター" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E3%82%B9%E3%82%BF%E3%83%BC"></a>
     <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新バージョン" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases"><img alt="OTA 更新" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevyujie%2Fearbuddy%2Fmain%2F.github%2Fbadges%2Fota.ja.json&amp;style=flat-square"></a>
     <img alt="対応 OS: Windows 10 / 11" src="https://img.shields.io/badge/%E5%AF%BE%E5%BF%9C%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
   </p>
   <!-- /badges -->
@@ -34,7 +33,7 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 ## ひと目でわかるトレイアイコン
 
 - **アイコンは残量に合わせて変わります。** スタイルはパーセント、バッテリーバー、信号バーの3種類で、色はタスクバーの明暗に合わせます。残量が警告ラインを下回ると赤くなり、Windows の通知を同時に出すこともできます。
-- **どの残量を表示するかは、自分で決められます。** “最低” は各イヤホンが報告する残量のうち最も低いもの、“平均” はその平均です。残量を1つしか報告しないデバイスでは、“平均” だけが選べます。
+- **どの残量を表示するかは、自分で決められます。** “最低” は各イヤホンが報告する残量のうち最も低いもの、“平均” はその平均です。残量を1つしか報告しないデバイスでは、“平均” だけが選べます。最初は“平均”になっています。
 - **どのデバイスを見るかも、自分で決められます。** 既定の “Automatic” は、接続されていて残量を報告しているデバイスに合わせます。代わりに1台を固定することもでき、そのデバイスが接続されていない間はアイコンが薄く表示されます。
 - **接続されているのに読み取れないときは、ひと目でわかります。** このときアイコンは緑色のイヤホンで、何も接続されていないときは薄い色になります。
 
@@ -59,7 +58,7 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 
 - **見つからない項目は検索で探せます。** 一番上の検索ボックスをクリックするか `Ctrl+K` を押して名前を入力し、Enter を押すと、その行に移動してハイライトされます。
 - **ヒートマップは好みに合わせられます。** テーマカラーは5色（既定の緑、青、橙、紫、赤）で、見た目で選べます。週ラベル、月ラベル、色の凡例はそれぞれオフにできます。
-- **そのほかの設定もここにあります。** トレイアイコンのスタイル、読み取りの間隔、警告ライン、時刻の表示、閉じるボタンの動作、ログイン時の自動起動、オンラインアップデート。変更はすぐに反映され、このパソコンに保存されます。
+- **そのほかの設定もここにあります。** トレイアイコンのスタイル、読み取りの間隔、警告ライン、時刻の表示、閉じるボタンの動作、ログイン時の自動起動（最初からオン）、オンラインアップデート。変更はすぐに反映され、このパソコンに保存されます。初期設定に戻す前には確認があります。
 - **残量の表示がおかしいときは、診断情報をコピーします。** まず何をコピーするかを示します。アプリのバージョン、設定、Windows のバージョン、Bluetooth アダプター、各デバイスの読み取り結果で、デバイスのアドレスは置き換えられ、コンピューター名・ユーザー名・ファイルは含まれません。確認してからコピーし、issue に貼り付けてください。
 
 <picture>

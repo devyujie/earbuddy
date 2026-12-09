@@ -2,7 +2,7 @@ import { effect, signal, Notifications, type Accessor, type NotificationPermissi
 import { Bluetooth, type Desktop, type Device, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
-import { settings, type LevelSource, type Settings } from "./settings";
+import { chosen, settings, type LevelSource, type Settings } from "./settings";
 
 type Role = "left" | "right" | "unnamed";
 
@@ -30,6 +30,12 @@ export function batteryText(device: Device): string {
   const list = device.batteries;
   if (!device.reportsBattery || list.length === 0) return s("noBattery");
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
+}
+
+/** The charge the tray follows, in words for the line beside a device's name: the average where the setting has it and there are two to average (the home page draws one ring then), else every charge of it. */
+export function chargeText(device: Device, source: LevelSource): string {
+  if (source !== "average" || device.connected !== true || device.batteries.length < 2) return batteryText(device);
+  return s("chargeAverage", { level: levelOf(device, source) ?? 0 });
 }
 
 /** The charge of `device` that `source` names; `null` when it has none. Each earbud's own stands as the lower of them, the one that runs out first. */
@@ -180,7 +186,7 @@ const held = <T>(given: unknown): Accessor<T> => (typeof given === "function" ? 
  */
 export function startMonitor(): void {
   // Rust reads at the interval the user chose, and again when they change it.
-  effect(() => Bluetooth.setInterval(settings().intervalSeconds));
+  effect(() => Bluetooth.setInterval(chosen.intervalSeconds()));
   if (started) return;
   started = true;
   void (async () => {
@@ -239,11 +245,12 @@ export async function requestNotifyPermission(): Promise<void> {
 export function watchLowBattery(): void {
   const warned = new Set<string>();
   effect(() => {
-    const config = settings();
-    if (!config.lowNotify || config.lowThreshold <= 0) return;
+    // The two settings of it alone: no other setting has the devices looked over again.
+    const threshold = chosen.lowThreshold();
+    if (!chosen.lowNotify() || threshold <= 0) return;
     for (const device of monitor.devices()) {
       const lowest = lowestOf(device);
-      const low = device.connected === true && lowest !== null && lowest <= config.lowThreshold;
+      const low = device.connected === true && lowest !== null && lowest <= threshold;
       if (!low) {
         warned.delete(device.id);
         continue;

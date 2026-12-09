@@ -38,8 +38,8 @@ jobs:
   release:
     name: Build and publish
     runs-on: windows-latest
-    # nsh compiles its own desktop runtime from source, beside the app's crate:
-    # a run with nothing cached yet takes the better part of an hour.
+    # With nothing kept yet (ci.yml says what is kept and where it is made): nsh compiles its desktop
+    # runtime from source, and the better part of an hour goes.
     timeout-minutes: 90
     env:
       # The nsh the app is developed with, the one the README names.
@@ -49,13 +49,18 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # What was compiled is kept for the runs that follow, and is rebuilt only where the Rust changed.
-      # A stored cache is never overwritten, so the prefix is raised by hand when a new one should be stored in full.
+      # What nsh compiles for this app, and the crate's dependencies: made on dev by CI's job "warm",
+      # and read from there by the runs from main. The same is given in ci.yml and ota.yml: one key for them all.
+      # Where none is kept yet this run makes it, on main for the runs from main, and that run is a slow one.
       - uses: Swatinem/rust-cache@v2
         with:
-          prefix-key: v1-rust
+          shared-key: runtime
+          prefix-key: v2-rust
           workspaces: ext/earbuddy-native -> target
-          cache-on-failure: true
+          # nsh compiles the runtime in `target/`, which is no workspace's own target directory, so it is kept as it is.
+          cache-directories: target
+          # Another nsh compiles other crates.
+          env-vars: NSH_VERSION
 
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex
@@ -180,14 +185,9 @@ jobs:
           files: dist/*
           body_path: .nsh/out/release-notes.md
 
-      # The README's badge of the OTA says there is no package yet for this version (scripts/ota-badge.ps1 -None):
-      # an app runs a package only when its build is higher than its own, and this app has the package of its own.
-      # The four files behind the badge are put on main here; the app is out whatever becomes of this.
-      - name: The README's badge
-        continue-on-error: true
+      # The other runs that read the cache do not compile for the installer: what it compiled in `target/runner`
+      # is this run's alone, and is not kept where this run is the one that makes the cache (the head of ci.yml).
+      - name: What the installer compiled is not kept
+        if: always()
         shell: pwsh
-        run: |
-          ./scripts/ota-badge.ps1 -None
-          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be written ($LASTEXITCODE)" }
-          ./scripts/badge-commit.ps1 -Message "chore(badges): v${{ env.version }} 还没有热更新包"
-          if ($LASTEXITCODE -ne 0) { throw "The badge's files could not be put on main ($LASTEXITCODE)" }
+        run: Remove-Item -LiteralPath target\runner -Recurse -Force -ErrorAction SilentlyContinue

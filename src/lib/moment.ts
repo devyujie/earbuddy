@@ -1,6 +1,6 @@
 import { locale, localeSettings } from "nsh";
 import { MONTHS, strings, tongue, type Tongue } from "./i18n";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 
 /**
  * A moment in words, as a calendar app writes one: today or yesterday and
@@ -50,7 +50,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The clock of the system with the app's language, and the count of the hours as the setting has it: the system's, or fixed. */
 export function clock(): Clock {
   const system = localeSettings();
-  const fixed = settings().hours;
+  const fixed = chosen.hours();
   return {
     tongue: tongue(),
     zone: system.timeZone,

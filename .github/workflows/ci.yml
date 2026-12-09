@@ -1,49 +1,135 @@
-# The app's checks, for a change that is not on main yet: the Rust and the TypeScript are checked,
-# the tests run (the Rust's and the interface's, headless), and the app is built.
+# The app's checks, for a change that is not on main yet: the third-party notices are as their one
+# source makes them, the Rust and the TypeScript are checked, the tests run (the Rust's and the
+# interface's, headless), and the app is built.
 #
-# It runs for a pull request, and from the button. It does not run for a push to main: a release
-# (release.yml) runs the same tests before it builds, so on main they would be run twice for an hour
-# of a runner's time each; run `nsh check` and `nsh test` on a change before it is pushed (CONTRIBUTING).
+# It runs for a pull request, and from the button. A pull request from dev into main is the one run
+# a batch of changes gets: dev is tested where it is integrated before it is pushed (CONTRIBUTING),
+# and a pull request from someone else into dev has its run too. A push to any other branch runs
+# nothing. A push to dev runs the job "warm" alone, which keeps what was compiled and checks nothing.
+#
+# The time went into compiling, not into the tests. Besides the app's crate, in the repository's
+# `target/` and from source, nsh compiles its own desktop runtime for this app: the tool that
+# `nsh check` reads the crate's types with, and the headless runner that `nsh test` runs. That was
+# 24 minutes of the 26 a run took. It is kept in one cache now, under one key, for CI, Release and
+# OTA alike. What is left is linking the tool and the runner again, for the crate is a path
+# dependency and Cargo builds those again on a fresh checkout.
+#
+# GitHub shows a cache to the branch it was made for and to the default branch, and one made in a
+# pull request to that pull request alone. So the cache is made on a push to dev, where every run
+# finds it; a pull request never makes one. Where a run finds none, because nothing was pushed to
+# dev since the key changed (a new Rust, the crate's Cargo.lock, another nsh) or the cache was not
+# read for seven days and went, Release makes it on main, where the runs from main read it: that
+# run is a slow one. A cache is kept only from a run that went through in full: one kept from a
+# failed run holds only what it had compiled by then, under the same key, and every run that
+# follows would find it and never be given the rest.
 name: CI
-# A run from the button is named for the branch; one for a pull request by what it is.
+# A run from the button, or a push, is named for the branch; one for a pull request by what it is.
 run-name: "ci: ${{ github.event.pull_request.title || github.ref_name }}"
 
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
+# A pull request pushed to again does not finish the run of what is left. A push to dev waits for
+# the one before it: the second finds what the first kept.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: Check, test, build
+  warm:
+    name: What nsh compiles is kept
+    if: github.event_name == 'push'
     runs-on: windows-latest
-    # nsh compiles its own desktop runtime from source, beside the app's crate:
-    # a run with nothing cached yet takes about 40 minutes.
+    # With nothing kept yet nsh compiles its desktop runtime from source: about half an hour.
     timeout-minutes: 90
     env:
       # The nsh the app is developed with, the one the README names. A newer one is taken on on purpose:
-      # change it here and in the README together, after everything passes locally with it.
+      # change it here, in the job "check" below and in the README together, after everything passes locally with it.
       NSH_VERSION: v0.8.1
     steps:
       - uses: actions/checkout@v7
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Asked whether it is kept, not given it: what follows runs only when it is not.
+      # The same is given in the job "check" below, and in release.yml and ota.yml: one key for them all.
+      - uses: Swatinem/rust-cache@v2
+        id: kept
+        with:
+          shared-key: runtime
+          prefix-key: v2-rust
+          workspaces: ext/earbuddy-native -> target
+          # nsh compiles the runtime in `target/`, which is no workspace's own target directory, so it is kept as it is.
+          cache-directories: target
+          # Another nsh compiles other crates.
+          env-vars: NSH_VERSION
+          lookup-only: true
+
+      - name: Install nsh
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: irm https://nsh.dev/install.ps1 | iex
+        shell: pwsh
+
+      - name: nsh is found by the steps that follow
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          $bin = Join-Path $env:LOCALAPPDATA "nsh\bin"
+          if (-not (Test-Path (Join-Path $bin "nsh.exe"))) { throw "nsh.exe is not in $bin" }
+          Add-Content $env:GITHUB_PATH $bin
+        shell: pwsh
+
+      # The tool that `nsh check` reads the crate's types with, and the headless runner of the tests, are both
+      # compiled here: `nsh check` alone would keep only the first. Asked for by a name no test has, the runner is
+      # built and no test runs. The tests are the pull request's: one that fails on this machine must not keep
+      # back what took half an hour to compile, as it did the first time.
+      - name: The runtime is compiled, and no test is run
+        if: steps.kept.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          ./scripts/with-retry.ps1 -Command "nsh check"
+          ./scripts/with-retry.ps1 -Command "nsh test --filter no-test-is-named-this"
+
+  check:
+    name: Check, test, build
+    if: github.event_name != 'push'
+    runs-on: windows-latest
+    # With nothing kept, as where Release has not made the cache yet: nsh compiles its runtime from source, about half an hour.
+    timeout-minutes: 90
+    env:
+      # The nsh the app is developed with, the one the README names. A newer one is taken on on purpose:
+      # change it here, in the job "warm" above and in the README together, after everything passes locally with it.
+      NSH_VERSION: v0.8.1
+    steps:
+      - uses: actions/checkout@v7
+
+      # The licences dialog's list and the notices' overview are made from one file (THIRD_PARTY_NOTICES.json):
+      # a new entry and what is made of it are never apart. Said first, for it takes a moment.
+      - name: The third-party notices are as their one source makes them
+        shell: pwsh
+        run: node scripts/notices.cjs --check
+
       # The app has a Rust crate, and nsh's type check runs `cargo check`.
       - uses: dtolnay/rust-toolchain@stable
 
-      # What was compiled is kept for the runs that follow, and is rebuilt only where the Rust changed.
-      # A stored cache is never overwritten, so the prefix is raised by hand when a new one should be stored in full.
+      # What nsh compiles for this app, and the crate's dependencies: made on dev, by the job "warm" above.
+      # The same is given there, and in release.yml and ota.yml: one key for them all.
       - uses: Swatinem/rust-cache@v2
         with:
-          prefix-key: v1-rust
+          shared-key: runtime
+          prefix-key: v2-rust
           workspaces: ext/earbuddy-native -> target
-          # A run that fails keeps what it compiled: the next one spends its time on what failed.
-          cache-on-failure: true
+          # nsh compiles the runtime in `target/`, which is no workspace's own target directory, so it is kept as it is.
+          cache-directories: target
+          # Another nsh compiles other crates.
+          env-vars: NSH_VERSION
+          # A pull request reads and never makes: a cache it made would be its own (the head of this file).
+          save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex

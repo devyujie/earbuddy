@@ -1,4 +1,5 @@
 import { Storage, effect, signal, untracked } from "nsh";
+import type { Snapshot } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { monitor } from "./monitor";
 
@@ -143,6 +144,16 @@ export function count(state: Counting, record: Usage, now: number, on: boolean, 
   return { state: { previous: now, since }, record: next, added };
 }
 
+/** The earbuds a reading found connected, by their id, as it lists them. */
+export function connectedOf(snapshot: Snapshot): string[] {
+  return snapshot.devices.filter((device) => device.isAudio && device.connected === true).map((device) => device.id);
+}
+
+/** Whether two readings found the same earbuds connected: so a charge that changed between them is no change here. */
+export function samePlugged(before: readonly string[], after: readonly string[]): boolean {
+  return before.length === after.length && before.every((id, at) => id === after[at]);
+}
+
 /** One record as it was saved; empty where nothing reads. */
 async function kept(key: string, name: string): Promise<Usage> {
   let saved: unknown = null;
@@ -197,16 +208,23 @@ export function startUsage(): void {
   started = true;
   let state: Counting = { previous: Date.now(), since: null };
   let steps = 0;
-  const step = (force: boolean) => {
+  // The earbuds connected as the count stood last; `null` before the first step.
+  let plugged: string[] | null = null;
+  const step = (settled: boolean) => {
     const snapshot = monitor.snapshot();
-    const on = snapshot.devices.some((device) => device.isAudio && device.connected === true);
+    const pluggedNow = connectedOf(snapshot);
+    const on = pluggedNow.length > 0;
     // When the reading that found the devices different was made; none is yet, so now.
     const noticed = (snapshot.scannedAt ?? Date.now() / 1000) * 1000;
     const taken = count(state, usage(), Date.now(), on, noticed);
     state = taken.state;
     if (taken.added) usage.set(taken.record);
-    // Saved when it is asked (an earbud connected or went), whether or not the step added anything: what the steps before it counted may not be on disk yet; saved too when none is connected, and every few steps while one stays.
-    if (force || (taken.added && (!on || ++steps >= STEPS_PER_SAVE))) {
+    // Saved when a reading found an earbud connected or gone since the step before (the count is settled then), whether or not the step
+    // added anything: what the steps before it counted may not be on disk yet. A reading that found only a charge changed saves nothing:
+    // it added no use, and what is saved is as it was. Saved too when none is connected, and every few steps while one stays.
+    const changed = plugged !== null && !samePlugged(plugged, pluggedNow);
+    plugged = pluggedNow;
+    if ((settled && changed) || (taken.added && (!on || ++steps >= STEPS_PER_SAVE))) {
       steps = 0;
       void saveUsage();
     }
