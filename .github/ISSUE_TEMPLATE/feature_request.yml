@@ -24,6 +24,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: screenshots
+    attributes:
+      label: "截图或草图 *"
+      description: "Screenshots or sketches: 把图片拖进这个框 · drag the pictures into this box"
+    validations:
+      required: true
+  - type: textarea
     id: alternatives
     attributes:
       label: "考虑过的别的办法"
@@ -33,8 +40,3 @@ body:
     attributes:
       label: "补充"
       description: "Additional context"
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: "截图或草图"
-      description: "Screenshots or sketches: 把图片拖进这个框 · drag the pictures into this box"
