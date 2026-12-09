@@ -4,6 +4,20 @@
 
 Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+<!-- zh -->
+
+### 其他变更
+
+- 功能建议的表单里，“截图或草图”改成必填，排在“期望的效果”后面。
+
+<!-- en -->
+
+### Chores
+
+- In the feature proposal form, the screenshot is required and comes right after what you expect it to do.
+
 ## [1.2.1] - 2026-12-09
 
 <!-- zh -->

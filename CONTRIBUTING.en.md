@@ -7,7 +7,7 @@ English · [中文](CONTRIBUTING.md)
 [Open an issue](https://github.com/devyujie/earbuddy/issues/new/choose). There are two forms, each in Chinese and in English:
 
 - **Bug report**: title, Windows version, EarBuddy version, diagnostics, what happened and what you expected; all six are required, with notes and screenshots optional. The diagnostics are in the "Diagnostics" section at the end of the settings page: press "Copy diagnostics", read what it says will be copied, and press "Copy". The report has no device address, computer name, user name or file; device names are kept, so delete any you would rather not publish before pasting.
-- **Feature proposal**: the problem to solve, and what you expect it to do.
+- **Feature proposal**: the problem to solve, what you expect it to do, and screenshots or sketches; all three are required, with the alternatives you considered and additional context optional.
 
 ## Taking part
 
