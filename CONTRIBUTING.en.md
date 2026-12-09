@@ -14,7 +14,7 @@ English · [中文](CONTRIBUTING.md)
 The repository has two long-lived branches: `main` is the line releases come from, and takes pull requests only, never a direct push; `dev` is where the development is integrated, and where a pull request goes.
 
 1. Fork the repository, with `main` up to date: the newest code is on `main`.
-2. Branch off `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch.
+2. Branch off `main`: `feat/…`, `fix/…` or `docs/…`, one thing per branch. Where your change builds on what is on `dev` and not yet released, branch off `dev`.
 3. Make your change by the conventions below, and change with it what is written about it: the documentation and the pictures.
 4. Make sure `nsh check` and `nsh test` pass on your machine.
 5. Open the pull request **against `dev`** and say what changed and how it was verified. CI runs again: the third-party notices as their one source makes them, the type check, the tests and the build.
@@ -28,6 +28,7 @@ cd earbuddy
 git remote add upstream https://github.com/devyujie/earbuddy.git
 git fetch upstream
 git checkout -b feat/<name> upstream/main
+# For a change that builds on what is on dev and not yet released: upstream/dev instead
 ```
 
 Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in Chinese and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.

@@ -14,7 +14,7 @@
 仓库有两个长期的分支：`main` 是发布线，已发布的版本都来自它，只接受 pull request，不能直接推送；`dev` 是集成分支，开发的 pull request 都提到这里。
 
 1. Fork 这个仓库，把 `main` 更新到最新：最新的代码在 `main`。
-2. 从 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。
+2. 从 `main` 开一个分支：`feat/…`、`fix/…` 或 `docs/…`，一个分支只做一件事。`dev` 上有还没发布、而你的改动要用到的内容时，从 `dev` 开。
 3. 改代码，照下面的约定；文档和截图跟着一起改。
 4. 在自己机器上确认 `nsh check`、`nsh test` 通过。
 5. 发 pull request，**提到 `dev`**，写清改了什么、怎么验证的。CI 会再跑一遍：第三方声明和它的来源一致、类型检查、测试、构建。
@@ -28,6 +28,7 @@ cd earbuddy
 git remote add upstream https://github.com/devyujie/earbuddy.git
 git fetch upstream
 git checkout -b feat/<名字> upstream/main
+# 改动要用到 dev 上还没发布的内容时，把 upstream/main 换成 upstream/dev
 ```
 
 提交信息用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`类型(范围): 标题`，标题用中文，写改了什么。类型从 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`chore`、`build`、`ci` 里选。
