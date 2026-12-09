@@ -84,14 +84,16 @@ jobs:
           Add-Content $env:GITHUB_PATH $bin
         shell: pwsh
 
-      # The tool that `nsh check` reads the crate's types with, and the headless runner of the tests,
-      # are both compiled here: `nsh check` alone would keep only the first.
-      - name: The runtime is compiled, and the tests are run on it
+      # The tool that `nsh check` reads the crate's types with, and the headless runner of the tests, are both
+      # compiled here: `nsh check` alone would keep only the first. Asked for by a name no test has, the runner is
+      # built and no test runs. The tests are the pull request's: one that fails on this machine must not keep
+      # back what took half an hour to compile, as it did the first time.
+      - name: The runtime is compiled, and no test is run
         if: steps.kept.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           ./scripts/with-retry.ps1 -Command "nsh check"
-          ./scripts/with-retry.ps1 -Command "nsh test"
+          ./scripts/with-retry.ps1 -Command "nsh test --filter no-test-is-named-this"
 
   check:
     name: Check, test, build

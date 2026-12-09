@@ -428,8 +428,16 @@ pub fn diagnose() -> String {
         lines.extend(device.report.iter().cloned());
         lines.extend(read_in_full(device));
     }
-    let mut text = lines.join("\n");
-    for (at, device) in snapshot.devices.iter().enumerate() {
+    without_addresses(&lines.join("\n"), &snapshot.devices)
+}
+
+/// `text` as a report says it: where the address of a device was written, in
+/// a line or inside a node's id, one made up for the report stands instead,
+/// the same one wherever it was the same address, so that the nodes a device
+/// has still read as its own.
+fn without_addresses(text: &str, devices: &[Device]) -> String {
+    let mut text = text.to_owned();
+    for (at, device) in devices.iter().enumerate() {
         text = text.replace(device.address.as_str(), &format!("AA:00:00:00:00:{:02X}", at + 1)).replace(device.id.trim(), &format!("AA0000000000{:02X}", at + 1));
     }
     text
@@ -710,5 +718,53 @@ mod tests {
         assert_eq!(connection(Transport::Classic, None, false, 0, false, None), (Some(false), Nothing));
         // Paired, its node on the machine, and nothing saying it is away, though no sound of it is in use: connected (a Classic device that has no sound).
         assert_eq!(connection(Transport::Classic, None, false, 0, true, None), (Some(true), Driver));
+    }
+
+    /// A report goes out of the computer, so no address of a device is left in it, wherever it was written. Checked on made-up devices: a machine may have none paired, as one that runs the tests for a change.
+    #[test]
+    fn a_report_tells_no_address_of_a_device() {
+        let device = |id: &str, address: &str| Device {
+            id: id.into(),
+            name: "Soundbuds".into(),
+            address: address.into(),
+            transport: Transport::Classic,
+            is_audio: true,
+            connected: Some(true),
+            connected_by: crate::model::ConnectedBy::Container,
+            reports_battery: true,
+            battery_source: BatterySource::Device,
+            batteries: Vec::new(),
+            lowest: None,
+            last_connected: None,
+            connected_since: None,
+            class_of_device: None,
+            instance_id: format!(r"BTHENUM\DEV_{id}\7&1"),
+            services: Vec::new(),
+            report: Vec::new(),
+        };
+        let first = device("AABBCCDDEEFF", "AA:BB:CC:DD:EE:FF");
+        let second = device("112233445566", "11:22:33:44:55:66");
+        // As Windows writes the address, inside a node's id, and as a report writes it for people.
+        let said = [
+            "== device 1 · Soundbuds (Bluetooth Classic, audio)",
+            r"node BTHENUM\DEV_AABBCCDDEEFF\7&1: present=true problem=none",
+            r"charge* = 80 on BTHHFENUM\BTHHFAUD\7&1&AABBCCDDEEFF_C00000000",
+        ]
+        .join("\n");
+        // In a line of a node's id and in a line of a charge alike: one made up for the device, so that its nodes still read as its own.
+        assert_eq!(
+            without_addresses(&said, &[first.clone(), second.clone()]),
+            [
+                "== device 1 · Soundbuds (Bluetooth Classic, audio)",
+                r"node BTHENUM\DEV_AA000000000001\7&1: present=true problem=none",
+                r"charge* = 80 on BTHHFENUM\BTHHFAUD\7&1&AA000000000001_C00000000",
+            ]
+            .join("\n")
+        );
+        // Each device as one of its own, by its number.
+        assert_eq!(
+            without_addresses("for people: 11:22:33:44:55:66, as Windows writes it: 112233445566", &[first, second]),
+            "for people: AA:00:00:00:00:02, as Windows writes it: AA000000000002"
+        );
     }
 }

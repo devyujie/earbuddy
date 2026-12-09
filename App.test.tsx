@@ -399,8 +399,23 @@ const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): 
   return at < 0 ? names[names.length - 1] : names[at];
 };
 
+/** The devices half of a report, as `Bluetooth.diagnose` writes it of two paired devices: made up here, for a machine that runs the tests may have none paired, and then there is nothing to copy. That no address of theirs is told of is the Rust module's, checked there on made-up devices. */
+const DIAGNOSED = [
+  "EarBuddy report · Windows 10.0.26100 · read in 1 ms",
+  "bluetooth available: true",
+  "bluetooth adapter: none on the machine now",
+  "",
+  "devices: 2",
+  "",
+  "== device 1 · Soundbuds (Bluetooth Classic, audio)",
+  "node BTHENUM\\DEV_AA000000000001\\7&1: present=true problem=none",
+  "",
+  "== device 2 · Other (Bluetooth LE, not audio)",
+  "address in words: AA:00:00:00:00:02",
+].join("\n");
+
 test("copying the diagnostics asks first, says what goes into it, and copies once agreed", async () => {
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: { "earbuddy-native": { ...devices["earbuddy-native"], "Bluetooth.diagnose": () => DIAGNOSED } } });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
   await app.press(word("设置", "Settings"));
   await app.scroll(word("信号塔", "Signal"), 4000);
@@ -421,9 +436,8 @@ test("copying the diagnostics asks first, says what goes into it, and copies onc
   expect(report).toContain("EarBuddy ");
   expect(report).toContain("settings: ");
   expect(report).toContain("bluetooth adapter: ");
-  // Each device stands as "device 1", and where its address was, one made up for the report: no other address is in it.
-  expect(report).toContain("== device 1 · ");
-  expect(report).not.toMatch(/\b(?!AA:00:00:00:00:)[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/);
+  // The devices half comes whole, after the half about the app, as it was read.
+  expect(report.endsWith(`\n\n${DIAGNOSED}`)).toBe(true);
 });
 
 test("the interface reads in Japanese and Korean too, and the hours follow the setting", async () => {
