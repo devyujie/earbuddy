@@ -57,6 +57,21 @@ jobs:
       # The app has a Rust crate, and nsh's type check runs `cargo check`.
       - uses: dtolnay/rust-toolchain@stable
 
+      # What nsh compiles for this app, and the crate's dependencies: made on dev by CI's job "warm",
+      # and read from there by the runs from main. The same is given in ci.yml and release.yml: one key for them all.
+      # It is read here and never made: `nsh check` compiles only the first half of what is kept, and a cache
+      # stays as it was first made.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: runtime
+          prefix-key: v2-rust
+          workspaces: ext/earbuddy-native -> target
+          # nsh compiles the runtime in `target/`, which is no workspace's own target directory, so it is kept as it is.
+          cache-directories: target
+          # Another nsh compiles other crates.
+          env-vars: NSH_VERSION
+          save-if: "false"
+
       - name: Install nsh
         run: irm https://nsh.dev/install.ps1 | iex
         shell: pwsh
