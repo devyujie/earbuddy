@@ -3,11 +3,15 @@
 // and the appearance, what is chosen is kept, and an update shows where it
 // stands.
 import { expect, open, test } from "nsh/test";
+import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
 import type { Device, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
+
+/** The version the app is, as its settings page says of it: the one in `nsh.json`, whatever it is by now. */
+const VERSION = appInfo().version ?? "";
 
 /** A newer version, as the runtime's check reports one that can be installed from here. */
 const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
@@ -188,7 +192,7 @@ test("the window's three show the pointer: the close one red, the others washed"
   await app.press(word("设置", "Settings"));
   await app.scroll("id:update-action", 2000);
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
-  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
+  expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart."));
   await app.press("id:update-action");
@@ -242,7 +246,7 @@ test("the window's three show the pointer: the close one red, the others washed"
   finds = () => NEWER;
   await app.press("id:update-action");
   await onScreen("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart.");
-  expect(app.texts()).toContain(word("当前版本 1.2.0", "Version 1.2.0"));
+  expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   expect(app.shows("id:update-card")).toBe(true);
 });
 
