@@ -43,6 +43,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 托盘图标只在它画的内容变了时重画；图标、提示和菜单都没变时，不再再去设置任务栏。
 - 使用记录只在耳机连上或断开、连着时每隔几分钟、退出时写盘，不再跟着每一次电量的变化整份重写。
 - 启动更快：让任务栏把图标放到任务栏上的那一步挪到了后台，也不再跟着托盘图标的每次重画各做一次。首次运行时它让应用一启动就停住一小会儿。
+- 设置页托盘预览里“连着，没读数”改成“没读数”；英文和韩文的标签原先太长，被截掉了一截，现在放得下。
 
 ### 问题修复
 
@@ -105,6 +106,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The tray icon is drawn again only as what it shows changes; with the icon, the tooltip and the menu as they were, the taskbar is not set again.
 - The usage record is written when an earbud connects or goes, every few minutes while one stays, and at the end: no more whole writes with every change of a charge.
 - The start is quicker: asking the taskbar to keep the icon out of its hidden icons is done in the background, and no longer again with every drawing of the icon. On a first run it held the app still for a moment as it began.
+- In the tray preview of the settings page, the charge that has no reading is “No reading”; the English and the Korean words were too long and were cut.
 
 ### Bug Fixes
 

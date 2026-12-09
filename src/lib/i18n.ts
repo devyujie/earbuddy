@@ -112,7 +112,7 @@ export const strings = {
   style: w("图标样式", "Icon style", "アイコンのスタイル", "아이콘 스타일"),
   trayPreviewTitle: w("各档电量在深色、浅色任务栏上的样子", "How each charge looks on a dark and on a light taskbar", "各残量がダーク／ライトのタスクバーでどう見えるか", "각 잔량이 어두운 작업 표시줄과 밝은 작업 표시줄에서 보이는 모습"),
   previewTurnsRed: w("{n}% 变红", "{n}% turns red", "{n}% で赤くなります", "{n}%에서 빨간색"),
-  previewNoReading: w("连着，没读数", "Connected, no reading", "接続済み、読み取りなし", "연결됨, 읽은 값 없음"),
+  previewNoReading: w("没读数", "No reading", "読み取りなし", "읽은 값 없음"),
   darkTaskbar: w("深色任务栏", "Dark taskbar", "ダーク", "다크"),
   lightTaskbar: w("浅色任务栏", "Light taskbar", "ライト", "라이트"),
   repo: w("GitHub 仓库", "GitHub repository", "GitHub リポジトリ", "GitHub 저장소"),
