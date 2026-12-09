@@ -66,6 +66,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 默认值只在第一次运行时生效：那一刻写进存储，之后的应用更新和热更新不再触发。设置项有增减时，读到的设置按现在的样子归一并写回。
 - 仓库用到的第三方内容集中记在一个文件里（`THIRD_PARTY_NOTICES.json`）：“开源许可”弹窗的列表和两份第三方声明顶部的一览表由它生成，CI 核对它们一致。
 - 装好后的样子：图标是百分比，显示平均电量，每 5 秒读一次，提醒线 20%，允许通知，随 Windows 登录自启（第一次运行时开启），启动时只在托盘里，其余跟随系统。
+- CI 快了：一次运行 26 分钟里有 24 分钟在让 nsh 为这个应用编译运行时。现在它编译一次后缓存起来，CI、Release 和 OTA 共用，由推到 `dev` 时的一个作业备好。
 
 <!-- en -->
 
@@ -127,6 +128,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The defaults take effect once, on the first run, and are written to the storage then; an update or a hot update does not trigger them again. When settings are added or removed, what was saved is read as the settings are now and written back.
 - The third-party content the repository carries is listed in one file (`THIRD_PARTY_NOTICES.json`): it makes the list of the “Open-source licences” dialog and the overview table at the top of both notices, and CI checks that they agree.
 - As installed: the icon shows the percent of the average charge, read every 5 s, the warning line at 20%, notifications allowed, starting at sign-in (turned on at the first run), in the tray alone at its start, and the rest as the system has it.
+- CI is quicker: of the 26 minutes a run took, 24 went into nsh compiling its runtime for the app. It is compiled once and kept now, in one cache for CI, Release and OTA, made by a job that runs as dev is pushed to.
 
 ## [1.2.0] - 2026-12-07
 
