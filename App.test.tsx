@@ -416,6 +416,41 @@ test("the record of use stands at the foot of its page, its grid as wide as the 
   }
 });
 
+test("the mark in a ring can be dragged from its ring while the earbuds are connected, and not once they are away", async () => {
+  // Connected and saying its charge: the two charges as one ring, so there is one mark.
+  reported = { devices: [earbuds({ batteries: [{ role: "left", level: 40 }, { role: "right", level: 35 }], lowest: 35 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("Home") ? en : zh);
+  const mark = "id:ring-mark-buds";
+  // The mark while it is out of its ring: it is shown over the window from the start of a drag until it has come home.
+  const lifted = "id:ring-lifted-buds";
+  await until(() => app.layout(mark) !== null && app.texts().some((text) => text === word("已连接", "Connected")));
+  // The sweep that brings the mark up, let be over.
+  await app.wait(1200);
+  expect(app.layout(lifted)).toBeNull();
+
+  // Taken from its ring and let go: it is out of the ring for as long as the hand holds it, and home again after.
+  await app.dragAndHold(mark, { x: 60, y: 40 });
+  await app.waitUntil(() => app.layout(lifted) !== null, { timeout: 4000 });
+  await app.drop();
+  await app.waitUntil(() => app.layout(lifted) === null, { timeout: 8000 });
+
+  // The earbuds go. The same drag on the dim mark leaves it where it is: until 2026-12-10 the mark went with the hand, for its drag handlers stayed on it.
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_794_000_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  await app.press("id:device-refresh");
+  await until(() => app.texts().some((text) => text === word("未连接", "Not connected")));
+  await app.wait(400);
+  const atRest = app.layout(mark)!;
+  await app.dragAndHold(mark, { x: 60, y: 40 });
+  await app.wait(400);
+  expect(app.layout(lifted)).toBeNull();
+  expect(app.layout(mark)).toEqual(atRest);
+  await app.drop();
+  await app.wait(400);
+  expect(app.layout(lifted)).toBeNull();
+  expect(app.layout(mark)).toEqual(atRest);
+});
+
 /** The sidebar's page, named as the interface names it at the moment (of the names given, the one it shows; else the last): the language may have changed since. */
 const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): string => {
   const texts = app.texts();

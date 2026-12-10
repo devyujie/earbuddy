@@ -15,6 +15,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 问题修复
 
 - 窗口最大化时首页的使用记录是一片空白。格子之间的距离交给了绘图库认错的那个比例，窗口一宽它就过了头，格子被排成了负的宽度。现在任何宽度下都画得出来。
+- 耳机没连接时，首页圆环里的耳机图标还能被鼠标拖走。现在只在耳机连接着的时候才能拖动。
 
 ### 其他变更
 
@@ -30,6 +31,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### Bug fixes
 
 - In a maximized window the record of use on the home page was blank. The gap between its squares went to the plot as a share it does not take, and in a wide window that share passed one, which laid the squares out narrower than nothing. The grid draws at any width now.
+- With the earbuds away, their mark inside a ring on the home page could still be dragged with the mouse. It can be dragged only while they are connected.
 
 ### Chores
 
