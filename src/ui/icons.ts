@@ -14,6 +14,7 @@ const PATHS = {
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   out: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
   search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   // The window's own buttons: a line to minimize, a square to maximize, the two of `copy` to restore, a cross to close.
   minus: '<path d="M5 12h14"/>',
   square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',

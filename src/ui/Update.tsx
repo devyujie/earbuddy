@@ -7,9 +7,9 @@ import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type Up
 import { Bar, Button } from "./kit";
 
 /**
- * What the interface says of the update, in a sentence and with what can
- * be done about it: the block above what the tray follows in the sidebar,
- * and the settings page's row. Both read the same state, so they agree.
+ * What the interface says of the update, in a sentence and with what can be
+ * done about it: the block above what the tray follows in the sidebar, and
+ * the about page. Both read the same state, so they agree.
  */
 
 /** What there is to say of the update; nothing when there is nothing. `short` is for the sidebar's narrow block. */
@@ -67,15 +67,15 @@ function action(state: UpdateState): Action {
   }
 }
 
-/** The settings page's button on the update: what can be done now, busy while a look or a download is going on. */
-export function UpdateButton() {
+/** The about page's button on the update: what can be done now, busy while a look or a download is going on. `main` makes it the page's one main action, filled whatever can be done; `tall`, a larger one. */
+export function UpdateButton(props: { main?: boolean; tall?: boolean } = {}) {
   const state = updateState;
   const label = () => {
     if (!busy()) return action(state()).label;
     return state().phase === "checking" ? s("updateChecking") : s("updateDownloadingShort");
   };
   const now = () => action(state());
-  return <Button label={label()} onPress={now().onPress} filled={now().filled} icon={now().icon} busy={busy()} testID="update-action" />;
+  return <Button label={label()} onPress={now().onPress} filled={props.main || now().filled} icon={now().icon} busy={busy()} tall={props.tall} testID="update-action" />;
 }
 
 /**

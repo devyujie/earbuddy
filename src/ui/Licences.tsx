@@ -37,8 +37,8 @@ const LINE_HEIGHT = 44;
 const LINES_SHOWN = 8;
 
 /**
- * The licences of what the app ships, over the page, from the settings page's
- * last link: the app's one kind of dialog (`Card`, a card on a blurred
+ * The licences of what the app ships, over the page, from the about page's
+ * link: the app's one kind of dialog (`Card`, a card on a blurred
  * window), wider than most, for a list runs across. One line for a work: its
  * name, who made it where the licence asks that they be named (Noun
  * Project's icons), and its licence, at the end of the line. Nothing more is

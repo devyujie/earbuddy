@@ -118,8 +118,8 @@ export function Status(props: { tone: Accessor<LevelState>; text: Accessor<strin
 
 // ============ Controls ============
 
-/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm. */
-export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
+/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm; `tall` is a larger one (the about page's, under its picture). */
+export function Button(props: { label?: string; onPress: () => void; small?: boolean; tall?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
   const ink = () => (props.filled ? token("fill-ink") : token("foreground"));
   return (
     <Pressable
@@ -127,7 +127,7 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
       style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>

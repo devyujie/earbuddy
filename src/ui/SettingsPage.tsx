@@ -1,26 +1,25 @@
-import { Image, appInfo, colorScheme, openUrl, Text, token, View, type Accessor } from "nsh";
+import { Image, colorScheme, Text, token, View, type Accessor } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
-import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
-import { licencesShown, page } from "../state/app";
+import { page } from "../state/app";
 import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
 import { INTERVALS, THRESHOLDS, settings, update } from "../state/settings";
 import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
 import { DiagnoseButton, ResetButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
-import { DropDown, Group, Icon, Page, ROLE, Row, Segmented, Strip, Switch, type Segment } from "./kit";
+import { DropDown, Group, Page, ROLE, Row, Segmented, Strip, Switch, type Segment } from "./kit";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
-import { UpdateButton, updateLine } from "./Update";
 
 /**
  * The settings page: what the tray shows and follows, how often it reads,
  * what it warns at, which language and look the app has, how the usage
- * heatmap looks, how see-through the window's panes are, how it starts, its
- * update, and at the end the device's address with the report to copy. Each
- * change takes effect at once and is saved.
+ * heatmap looks, what the window's close button does, how it starts and
+ * whether it looks for an update, and at the end the device's address with
+ * the report to copy. Each change takes effect at once and is saved. What
+ * the app is and the update itself are on the about page.
  *
  * The title stays at the top of the page; the rest scrolls under it.
  *
@@ -131,13 +130,11 @@ export function SettingsPage() {
         </Row>
       </Group>
 
+      {/* Whether a look for an update is made at the start is a setting; the update itself is on the about page. */}
       <If when={UPDATES}>
         <Group title={s("updateSection")}>
           <Row title={s("checkUpdates")} setting="updateCheck" first>
             <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
-          </Row>
-          <Row title={s("updateVersion", { version: appInfo().version ?? "" })} setting="updateNow" hint={updateLine()}>
-            <UpdateButton />
           </Row>
         </Group>
       </If>
@@ -150,7 +147,6 @@ export function SettingsPage() {
       </Group>
 
       <SettingsSearch />
-      <Foot />
     </Page>
   );
 }
@@ -288,34 +284,4 @@ function TrayPreview() {
       ))}
     </View>
   );
-}
-
-/** The page's last line: the version, where the project lives, and the link that shows the app's licenses over the page. */
-function Foot() {
-  const repo = () => openUrl(REPO).catch((error: unknown) => console.warn("link:", error));
-  return (
-    <View class="mt-10 flex-row items-center justify-center pb-2">
-      <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
-      <Dot />
-      <FootLink onPress={repo} label={s("repo")} outward />
-      <Dot />
-      <FootLink onPress={() => licencesShown.set(true)} label={s("licences")} />
-    </View>
-  );
-}
-
-/** A few words at the foot of the page that do a thing on a press, underlined as a link is; `outward` adds the mark of a page outside the app. */
-function FootLink(props: { onPress: () => void; label: string; outward?: boolean }) {
-  return (
-    <Pressable onPress={props.onPress} role="link" accessibilityLabel={props.label} class="h-6 flex-row items-center gap-1 rounded-md px-1 active:opacity-70">
-      <Text class={ROLE.meta} style={{ color: token("foreground"), textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
-        {props.label}
-      </Text>
-      {props.outward ? <Icon name="out" color={token("muted-foreground")} size={12} /> : null}
-    </Pressable>
-  );
-}
-
-function Dot() {
-  return <Text class={`mx-1.5 ${ROLE.meta}`}>·</Text>;
 }

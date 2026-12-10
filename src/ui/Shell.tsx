@@ -16,12 +16,14 @@ import { Icon, Status, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
 import { UpdateCard } from "./Update";
+import { About } from "./About";
 
 /** The pages, and what stands for each in the navigation. */
-const NAV: readonly (readonly [Page, "home" | "devices" | "settings", IconName])[] = [
+const NAV: readonly (readonly [Page, "home" | "devices" | "settings" | "about", IconName])[] = [
   ["home", "home", "home"],
   ["devices", "devices", "bluetooth"],
   ["settings", "settings", "settings"],
+  ["about", "about", "info"],
 ];
 
 /** The corner of anything the size of a row of the sidebar: enough to soften it, not a pill. */
@@ -121,7 +123,7 @@ function Caption(props: { control: WindowControl; label: string; glyph: IconName
 const LIT_MS = 120;
 
 /**
- * The sidebar: the three pages as a tab list, each with a light of its own
+ * The sidebar: the four pages as a tab list, each with a light of its own
  * under it while it is the page shown, and at its foot what the tray follows
  * now, under a word of the update when there is one.
  *
@@ -359,6 +361,9 @@ function Body(props: { of: Page }) {
       </If>
       <If when={built() && props.of === "settings"}>
         <SettingsPage />
+      </If>
+      <If when={built() && props.of === "about"}>
+        <About />
       </If>
     </View>
   );

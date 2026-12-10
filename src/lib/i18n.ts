@@ -41,8 +41,11 @@ export const strings = {
   home: w("首页", "Home", "ホーム", "홈"),
   devices: w("设备", "Devices", "デバイス", "기기"),
   settings: w("设置", "Settings", "設定", "설정"),
-  // The sidebar's three pages, as one list for screen readers.
+  // The sidebar's pages, as one list for screen readers.
   nav: w("页面", "Pages", "ページ", "페이지"),
+  // The about page: its name in the sidebar, and the one line said of the app, as each README says it too.
+  about: w("关于", "About", "アプリについて", "정보"),
+  tagline: w("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance.", "イヤホンのバッテリー残量を、ひと目で。", "이어폰 배터리를 한눈에."),
   // The search over the settings, at the top of the settings page.
   searchSettings: w("搜索设置", "Search settings", "設定を検색", "설정 검색"),
   searchPlaceholder: w("搜索…", "Search…", "検索…", "검색…"),
@@ -215,11 +218,11 @@ export const strings = {
   themeOrange: w("橙", "Orange", "オレンジ", "주황"),
   themePurple: w("紫", "Purple", "紫", "보라"),
   themeRed: w("红", "Red", "赤", "빨강"),
-  // The licences the settings page ends in.
+  // The licences, as the about page's link names them.
   licences: w("开源许可", "Open-source licences", "オープンソース ライセンス", "오픈소스 라이선스"),
   licencesCode: w("本项目的代码", "This app's code", "このアプリのコード", "이 앱의 코드"),
   licencesIcons: w("界面图标", "Interface icons", "インターフェースのアイコン", "인터페이스 아이콘"),
-  // Updates: the settings page's rows, and the sidebar's block above what the tray follows.
+  // Updates: the about page's button and what came of a look, the settings page's row, and the sidebar's block above what the tray follows.
   updateSection: w("更新", "Updates", "更新", "업데이트"),
   checkUpdates: w("启动时检查更新", "Check for updates at startup", "起動時に更新を確認", "시작 시 업데이트 확인"),
   updateVersion: w("当前版本 {version}", "Version {version}", "現在のバージョン {version}", "현재 버전 {version}"),
