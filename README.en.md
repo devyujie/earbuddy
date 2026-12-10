@@ -57,18 +57,30 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 ## Settings
 
 - **Can't find a setting? Search.** Press the field at the top, or `Ctrl+K`, type, and Return goes to the row and lights it up.
+- **One card for each group.** Tray icon, Reading, Low battery warning, Language and appearance… each group is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
 - **The heatmap as you like it.** Five colors (the default green, blue, orange, purple and red), picked from how they look; the week labels, the month labels and the color indicator each switch off.
-- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, how times are written, what the close button does, starting at login (on from the start), and the update. A change takes effect at once and is kept on this computer; resetting asks first.
+- **Everything else is here too.** The tray's style, how often the charge is read, the warning line, how times are written, what the close button does, starting at login (on from the start), and checking for updates at startup. A change takes effect at once and is kept on this computer; resetting asks first.
 - **When a reading looks wrong, copy the diagnostics.** A dialog says first what would be copied: the app's version, its settings, the Windows version, the Bluetooth adapter and what was read of each device. Device addresses turn into placeholders, and no computer name, user name or file is taken. Only once agreed is it copied, to paste into an issue.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">
-  <img alt="EarBuddy's Settings page: the search field at the top, the tray icon at each charge, and the segmented controls for the style and the reading's pace" src="assets/promo/settings-en.png">
+  <img alt="EarBuddy's Settings page: the search field at the top, and under it a rounded card for each group: the tray icon at each charge, and the segmented controls for the style and the reading's pace" src="assets/promo/settings-en.png">
+</picture>
+
+## About
+
+- **What it is, at a glance.** In the middle of the page stand the app's picture, its name and “Your earbuds' battery, at a glance.”, in the language shown; the version is under them.
+- **To look for an update yourself, press here.** “Check now” says what it found under the button: this is the newest version, a newer one (downloaded at once, and the app restarts into it), or GitHub not reached (try again).
+- **The code is on GitHub.** “GitHub repository” opens the project; “Open-source licences” lists the open-source works the app ships and their licences.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/about-en-dark.png">
+  <img alt="EarBuddy's About page: the app's picture, its name, its one line and its version in the middle of the page, with the button to look for an update and the links to the repository and the licences under them" src="assets/promo/about-en.png">
 </picture>
 
 ## It updates itself
 
-- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open.
+- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. To look yourself, press “Check now” on the About page.
 - **A version that changes the interface alone comes as an OTA update.** The new code is a signed package of a few hundred kilobytes that the next start runs, with nothing installed; should the new code fail as it starts, the app goes back to what it ran before.
 - **A proxy first, straight out where it does not answer.** Where Windows names a proxy, the update is fetched through it; where it does not answer, straight out.
 

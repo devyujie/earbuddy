@@ -1,6 +1,6 @@
 # nsh 的坑
 
-在 EarBuddy 里踩过、对着 nsh 的源码、类型声明和文档站确认过的行为。2026-12-10 从 0.8.1 升到 0.9.0。带着出处的四条是升级这一天新记的（「渲染」的末尾三条，「无头测试」里关于视口的一条）；其余的早先在 0.8.1 上确认，没有逐条在新版本上重测，升级 nsh 时把它们再对一遍。查 API 看文档站（每页网址后加 `.md` 就是 Markdown）和仓库里生成的 `.nsh/types/nsh/*.d.ts`，不凭记忆。
+在 EarBuddy 里踩过、对着 nsh 的源码、类型声明和文档站确认过的行为。2026-12-10 从 0.8.1 升到 0.9.0。每条后面括号里写了出处和是在哪个版本上确认的；没写的早先在 0.8.1 上确认，没有逐条在新版本上重测，升级 nsh 时把它们再对一遍。查 API 看文档站（每页网址后加 `.md` 就是 Markdown）和仓库里生成的 `.nsh/types/nsh/*.d.ts`，不凭记忆。
 
 [CONTRIBUTING 的“写 nsh”一节](../../CONTRIBUTING.md#写-nsh-时)已经写了五条，这里不重复：`transitionProperty` 认哪些属性、`maskImage` 和 `clipPath` 在 Windows 上的限制、圆角写在哪里、`currentWindow()` 的调用时机、`platform.version` 在 Windows 上的值。下面是其余的。
 
@@ -22,6 +22,7 @@
 - `nsh run` 的热更新按文件触发。改一个文件、出一个运行时错误，重载就停掉，之后要重启 `nsh run`。
 - 同一批改动里先引用、后补导入的那一小段时间，窗口会停在报错页，之后也不再热更新。先改导入，再改用法。
 - 热更新报错时，可能把本应隐藏的根 `NshWindow` 显示出来，成一个多余的空白窗口。重启 dev 进程即可，正常使用不会出现它。
+- nsh 0.9 的 `nsh run`：改了 `nsh.json` 之后，新的宿主程序编好了不直接换上，窗口顶上出现一个 “Update ready · Reload”，点了才换；换的过程中窗口会关掉，要从托盘再点开。切分支让 `nsh.json` 来回变，也会触发它。配图是用 `nsh test --target windows` 拍的，不会有这个提示；给人看的检查截图不要带着它。
 
 ## 托盘图标
 
@@ -64,6 +65,9 @@
 - `nsh/base/plot` 的带状刻度（`Scale { type: "band" }`）：`paddingInner` 是相邻两格的间距占**每格步长**的比例，取值 0 到 1，和 d3 的 `scaleBand` 一样。格子宽 = 步长 ×（1 − `paddingInner`），比例过了 1 格子宽就是负的，整片什么都不画。按「间距 ÷ 格子尺寸」传是错的，窗口一宽就空白；传「间距 ÷（格子 + 间距）」。热力图的排布算在 `src/ui/heatmap.ts` 的 `shape()`。（出处：nsh 仓库 `website/elements/plot.md` 的 Band scale 一节，`crates/nsh-base/src/plot/scale.rs` 的 `Band`；现象在 0.8.1 上遇到。）
 - 拖动：视图只要有拖动回调（`onPanStart`、`onPanEnd`）或者拖动值（`pan`）就能被拖。按状态开关时条件写在属性表达式里，回调本身也要加条件；只把 `pan` 设成 `undefined`，拖动照样开始。（出处：nsh 仓库 `website/docs/touch-and-gestures.md` 的 Native gestures 一节；现象在 0.8.1 上遇到。）
 - 滚动区的内容至少一屏高：`Scroll` 的 `contentClass` 加 `grow`，内容比视口矮时有东西可以贴到底（`mt-auto`）。（出处：nsh 仓库 `website/elements/scroll.md`；`App.test.tsx` 有一条读使用记录在页面上的位置。）
+- 弹出层不受裁切：`nsh/base` 的 `Select` 这类弹出列表和 `Dialog` 都画在核心的覆盖层（`nsh_core::element::overlay`）里，铺在整个窗口的最上层。放在带 `overflow: hidden` 的视图里（设置页的卡片）也不会被裁掉。（出处：nsh 仓库 `crates/nsh-base/src/popup.rs` 的模块说明，v0.9.0；卡片里的弹窗在 0.9.0 的真实窗口里确认。）
+- 在 `Page` 的滚动区里居中一栏：内容是纵向排的，给子视图写 `self-center` 加 `width: "100%"`、`maxWidth`，宽度没有按预期来（卡片缩成了内容那么宽，它里面写了 `w-full` 的子视图反而比它宽）。要固定宽度的一栏就把宽度写成点数，里面的东西也写同样宽；内容不多时什么都不写，让每一项按自己的宽度居中。（0.9.0 上：「关于」页。）
+- 搜索高亮要和底色比：行原来用的 `accent` 只比卡片的底色深两级，等于看不见。叠在卡片上另行给了一层（主题里的 `lit`）。
 
 ## 无头测试
 
@@ -78,6 +82,7 @@
 - `effect(fn)` 的 fn 可以返回清理函数。`computed(fn)` 是派生的 accessor。依赖整个设置对象会在任何设置变化时重跑，只关心一个开关时写 `computed(() => settings().x)`。
 - 每个测试文件一个引擎，文件里的模块状态跨测试保留。要自己复位，或者让上一条流程走完。每次 `open` 是一个新应用。
 - 无头测试的视口固定是应用窗口的默认大小（`App.tsx` 里 `<Window defaultSize>`），`open` 里给的 `width`、`height` 对它不起作用，命令行也没有开关能改。量不到很宽或很高的窗口里的布局：把算术抽成纯函数单测，或者到真实窗口里截图（`--target windows`）。（0.8.1 上测到：视口 1600 × 1000 打开后，页面宽 808 点，正是默认窗口 1040 点减去侧栏。）
+- `--target windows` 下 `open()` 给的 `width`、`height` 这一版同样不起作用（0.9.0 上测到：给 1600 × 1000，窗口和截图仍是默认的 1040 × 720）。要看很宽的窗口，把正在运行的窗口拉大再抓图。
 - 无头测试不改真实的 `%APPDATA%` 存储，`nsh run` 会改。区别见 [verify-on-device.md](verify-on-device.md#独立的数据目录)。
 - 命令行：`nsh test <文件>`，`--filter` 选用例，`-v` 看 `console.log` 和 warn。
 - `async () => throw` 不是合法的 JS。
