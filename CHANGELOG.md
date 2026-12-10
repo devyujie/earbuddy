@@ -8,6 +8,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 <!-- zh -->
 
+### 新增功能
+
+- 新增「关于」页，侧栏多了这一项。页面中间是应用的图标、名字、一句话介绍和版本号，下面是「检查更新」按钮，以及「GitHub 仓库」和「开源许可」两个链接。这些原来在设置页的末尾，设置页现在只剩设置。
+
 ### 体验优化
 
 - 窗口比首页的内容高时，使用记录贴在页面底部。
@@ -27,13 +31,17 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 <!-- en -->
 
+### New Features
+
+- An About page, and a fourth row in the sidebar for it. In the middle of the page stand the app's picture, its name, the one line said of it and its version; under them a button to look for an update, and the links to the GitHub repository and to the licences. They stood at the foot of the Settings page, which is settings alone now.
+
 ### Improvements
 
 - Where the window is taller than what the home page shows, the record of use stands at the foot of the page.
 - On the settings page every group of settings is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
 - On a change of page in the sidebar the light fades in under the row chosen, where it is, instead of sliding there from the row left: over two rows it no longer passes under the one between, and the light, the mark and the words change together.
 
-### Bug fixes
+### Bug Fixes
 
 - In a maximized window the record of use on the home page was blank. The gap between its squares went to the plot as a share it does not take, and in a wide window that share passed one, which laid the squares out narrower than nothing. The grid draws at any width now.
 - With the earbuds away, their mark inside a ring on the home page could still be dragged with the mouse. It can be dragged only while they are connected.

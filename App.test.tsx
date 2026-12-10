@@ -1,10 +1,11 @@
 // `nsh test` runs this file in a headless runner it builds with the crate:
 // the app opens on its home page, its settings page names the tray's looks
-// and the appearance, what is chosen is kept, and an update shows where it
-// stands.
+// and the appearance, its about page says what it is and holds the update,
+// what is chosen is kept, and an update shows where it stands.
 import { expect, open, test } from "nsh/test";
 import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
+import { REPO } from "./src/lib/repo";
 import type { Device, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
@@ -75,11 +76,12 @@ test("opens, and its settings name what the tray can show", async () => {
   await app.press(word("电量条", "Bar"));
   await until(() => kept().trayMode === "bar");
 
-  // …as is the appearance, and the page's last line says where the project lives.
+  // …as is the appearance, and the page's last row copies the diagnostics. The settings page is settings alone: where the project lives is said on the about page.
   await app.scroll(word("信号塔", "Signal"), 800);
   await app.press(word("深色", "Dark"));
   await until(() => kept().appearance === "dark");
-  expect(app.texts()).toContain(word("GitHub 仓库", "GitHub repository"));
+  expect(app.texts()).toContain(word("复制诊断信息", "Copy diagnostics"));
+  expect(app.texts()).not.toContain(word("GitHub 仓库", "GitHub repository"));
 
   // …as is the language: the page and the sidebar with it read in what was chosen, and back again.
   await app.press(chinese ? "English" : "简体中文");
@@ -113,18 +115,28 @@ test("opens, and its settings name what the tray can show", async () => {
   expect(kept().source).toBe("average");
 });
 
-test("the settings page ends in a link that shows the licences, and their close button puts them away", async () => {
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
-  const chinese = app.texts().includes("首页");
-  const word = (zh: string, en: string) => (chinese ? zh : en);
-  await app.press(word("设置", "Settings"));
-  await app.scroll(word("信号塔", "Signal"), 1600);
-  // The foot names the project and its licences, and nothing more.
-  expect(app.texts()).toContain(word("GitHub 仓库", "GitHub repository"));
-  expect(app.texts()).not.toContain("Lucide");
+test("the about page says what the app is, in the middle of the page, and holds the way to its code and its licences; the licences' close button puts them away", async () => {
+  // Where the way to the code would open is stood in for: the browser is not the test's to open.
+  const opened: string[] = [];
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}), modules: { nsh: { openUrl: async (url: string) => void opened.push(url) } } });
+  const word = (zh: string, en: string) => (app.texts().includes("Home") ? en : zh);
+  await app.press(word("关于", "About"));
+  await app.waitUntil(() => app.layout("id:about-version") !== null, { timeout: 3000 });
+  // The app's name, the one line said of it (in the language shown), and its version; and all of it in the middle of the page.
+  expect(app.texts()).toContain("EarBuddy");
+  expect(app.texts()).toContain(word("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance."));
+  expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
+  const pill = app.layout("id:about-version")!;
+  const pageShown = app.layout("id:page-about")!;
+  expect(Math.abs(pill.x + pill.width / 2 - (pageShown.x + pageShown.width / 2))).toBeLessThan(1);
 
-  await app.press(word("开源许可", "Open-source licences"));
+  // The way to the code opens the repository.
+  await app.press(word("GitHub 仓库", "GitHub repository"));
+  await until(() => opened.length === 1);
+  expect(opened).toEqual([REPO]);
+
   // What the app carries: its code, the interface's icons, Noun Project's earbud with who made it, and the tray's digits.
+  await app.press(word("开源许可", "Open-source licences"));
   expect(app.texts()).toContain("EarBuddy");
   expect(app.texts()).toContain("Lucide");
   expect(app.texts()).toContain("Jerry Cannary");
@@ -136,6 +148,16 @@ test("the settings page ends in a link that shows the licences, and their close 
 
   await app.press("id:licences-close");
   expect(app.texts()).not.toContain("Lucide");
+
+  // None of it is on the settings page any more, where it all stood at the foot until 2026-12-10. A page gone away from is kept, out of sight, with all its words: so it is in the settings page alone that they are looked for.
+  await app.press(word("设置", "Settings"));
+  await app.waitUntil(() => app.shows("id:settings-search"), { timeout: 3000 });
+  const onSettings = (what: string): boolean => app.shows(`id:page-settings >> ${what}`);
+  expect(onSettings("text:" + word("GitHub 仓库", "GitHub repository"))).toBe(false);
+  expect(onSettings("text:" + word("开源许可", "Open-source licences"))).toBe(false);
+  expect(onSettings("text:" + word(`当前版本 ${VERSION}`, `Version ${VERSION}`))).toBe(false);
+  expect(onSettings("id:update-action")).toBe(false);
+  expect(app.shows("id:page-about >> id:update-action")).toBe(true);
 });
 
 test("the search at the top of the settings finds a setting and takes the page to its row", async () => {
@@ -188,12 +210,10 @@ test("the window's three show the pointer: the close one red, the others washed"
   // With the window open the app is not restarted on its own.
   expect(asked).toEqual(["waits for the end"]);
 
-  // The settings page says the same, and its button is the restart.
-  await app.press(word("设置", "Settings"));
-  await app.scroll("id:update-action", 2000);
+  // The about page says the same, and its button is the restart.
+  await app.press(word("关于", "About"));
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
   expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
-  expect(app.texts()).toContain(word("启动时检查更新", "Check for updates at startup"));
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart."));
   await app.press("id:update-action");
   // What was unpacked when it was found is put in place by the end of the run, so nothing is asked of the updater again; the restart leaves the window as it stood for the run that follows (the restart itself is the runtime's, which a headless run does not take).
@@ -215,7 +235,7 @@ test("the window's three show the pointer: the close one red, the others washed"
   expect(app.texts()).toContain(shows("启动时检查更新", "Check for updates at startup"));
 });
 
-(UPDATES ? test : test.skip)("a check from the settings page says what it found, and the one that failed can be made again", async () => {
+(UPDATES ? test : test.skip)("a check from the about page says what it found, and the one that failed can be made again", async () => {
   let finds: () => unknown = async () => null;
   const app = await open("./App.tsx", {
     ...DESKTOP,
@@ -224,11 +244,10 @@ test("the window's three show the pointer: the close one red, the others washed"
   });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   const onScreen = (zh: string, en: string) => until(() => app.texts().includes(word(zh, en)));
-  await app.press(word("设置", "Settings"));
-  await app.scroll("id:update-action", 2000);
+  await app.press(word("关于", "About"));
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
 
-  // Nothing is said until asked for; then the good news stays on the row, and out of the sidebar.
+  // Nothing is said until asked for; then the good news stays under the button, and out of the sidebar.
   expect(app.texts()).not.toContain(word("已是最新版本。", "This is the newest version."));
   await app.press("id:update-action");
   await onScreen("已是最新版本。", "This is the newest version.");
@@ -256,8 +275,8 @@ test("the window's three show the pointer: the close one red, the others washed"
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.waitUntil(() => app.texts().includes(word("重新启动", "Restart")), { timeout: 9000 });
   expect(app.texts()).toContain(word("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded"));
-  // From the settings page, as the person reaches its row: a page is built the first time it is the one shown, so until then its row is nowhere to be pressed.
-  await app.press(word("设置", "Settings"));
+  // From the about page, as the person reaches its button: a page is built the first time it is the one shown, so until then its button is nowhere to be pressed.
+  await app.press(word("关于", "About"));
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
   await app.press("id:update-action");
   // Waited for with the driver, not a loop of the test's own: a stand-in is answered while a step of the driver runs, and the app asks for the restart a moment after the press (three asks of what is held come first).
