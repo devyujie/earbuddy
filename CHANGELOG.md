@@ -11,6 +11,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 体验优化
 
 - 窗口比首页的内容高时，使用记录贴在页面底部。
+- 设置页的每一类设置是一张圆角卡片：标题在卡片上面，卡片里一行是一项，行与行之间是一条两端不顶到卡片边缘的细线。哪一项属于哪一类，一眼看得清。
 
 ### 问题修复
 
@@ -27,6 +28,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### Improvements
 
 - Where the window is taller than what the home page shows, the record of use stands at the foot of the page.
+- On the settings page every group of settings is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
 
 ### Bug fixes
 
