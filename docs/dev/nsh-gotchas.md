@@ -1,6 +1,6 @@
-# nsh 0.8.1 的坑
+# nsh 的坑
 
-在 EarBuddy 里踩过、对着 nsh 的源码和类型声明确认过的行为。版本是 0.8.1，升级 nsh 时这些要重新对一遍。查 API 看文档站（每页网址后加 `.md` 就是 Markdown）和仓库里生成的 `.nsh/types/nsh/*.d.ts`，不凭记忆。
+在 EarBuddy 里踩过、对着 nsh 的源码、类型声明和文档站确认过的行为。2026-12-10 从 0.8.1 升到 0.9.0。带着出处的四条是升级这一天新记的（「渲染」的末尾三条，「无头测试」里关于视口的一条）；其余的早先在 0.8.1 上确认，没有逐条在新版本上重测，升级 nsh 时把它们再对一遍。查 API 看文档站（每页网址后加 `.md` 就是 Markdown）和仓库里生成的 `.nsh/types/nsh/*.d.ts`，不凭记忆。
 
 [CONTRIBUTING 的“写 nsh”一节](../../CONTRIBUTING.md#写-nsh-时)已经写了五条，这里不重复：`transitionProperty` 认哪些属性、`maskImage` 和 `clipPath` 在 Windows 上的限制、圆角写在哪里、`currentWindow()` 的调用时机、`platform.version` 在 Windows 上的值。下面是其余的。
 
@@ -47,7 +47,6 @@
 
 ## 渲染
 
-- 组件体在页面挂载时会跑几十次（测到约 64 次），第一个提交的实例留下。组件体里别做重活。
 - 组件函数体只跑一次：在函数体里直接读的信号只读到那一刻的值，之后变了也不会重来。电量环的图（`const strip = sheet()`）和热力图的格子（`const record = usage()`）都这样停住过，应用开着就一直是最初的样子。信号要在 JSX 的属性和子节点、`computed`、`effect` 里读。
 - 宿主视图的子节点里用 `.map()` 生成的一串视图，跟着外面那段表达式一起重新求值。表达式里读了信号，哪怕只为取一句 `s(...)`，信号一变这串视图就全部拆掉重建：`nsh test --trace` 里一次点击有上千个 mount items、成对的 `Remove` 和 `Create`，就是这里。要留着的行用 `<Each of={…} key={(item) => item.value}>`，键取不随时间变的原始值（按位置保留是 `key="index"`）；行函数里用 `item()` 读条目，才跟得上变化。组件的属性是惰性的 getter，在属性表达式里读信号没有这个问题。
 - 依赖面小一步，重的活少一片：`settings()` 是一条信号，`s()` 经它读语言，于是改任何一项设置，全应用的文字都会重算。界面上读单项设置一律经 `src/state/settings.ts` 的 `chosen.x()`（每项一个 `computed`，只有这一项变了才通知）。
@@ -62,6 +61,9 @@
 - `nsh/base` 的 `Select`：`itemClass` 里用 `focus:`、`selected:`。`spanStyle` 读到的颜色是 `#rrggbbaa`。
 - nsh 的 SVG 渲染器支持 `fill-rule="evenodd"`（镂空）和起点为负的 `viewBox`（例如 `-4 0 15 15`）。镂空要写在同一条路径里：一个 `d` 里带两个闭合的轮廓。拆成两个 `<path>` 就各自填满，没有镂空。
 - TSX 里写成 `readonly ({ a: number } | { b: number })[]` 的类型会让解析报一连串语法错误。先声明一个 `interface`。
+- `nsh/base/plot` 的带状刻度（`Scale { type: "band" }`）：`paddingInner` 是相邻两格的间距占**每格步长**的比例，取值 0 到 1，和 d3 的 `scaleBand` 一样。格子宽 = 步长 ×（1 − `paddingInner`），比例过了 1 格子宽就是负的，整片什么都不画。按「间距 ÷ 格子尺寸」传是错的，窗口一宽就空白；传「间距 ÷（格子 + 间距）」。热力图的排布算在 `src/ui/heatmap.ts` 的 `shape()`。（出处：nsh 仓库 `website/elements/plot.md` 的 Band scale 一节，`crates/nsh-base/src/plot/scale.rs` 的 `Band`；现象在 0.8.1 上遇到。）
+- 拖动：视图只要有拖动回调（`onPanStart`、`onPanEnd`）或者拖动值（`pan`）就能被拖。按状态开关时条件写在属性表达式里，回调本身也要加条件；只把 `pan` 设成 `undefined`，拖动照样开始。（出处：nsh 仓库 `website/docs/touch-and-gestures.md` 的 Native gestures 一节；现象在 0.8.1 上遇到。）
+- 滚动区的内容至少一屏高：`Scroll` 的 `contentClass` 加 `grow`，内容比视口矮时有东西可以贴到底（`mt-auto`）。（出处：nsh 仓库 `website/elements/scroll.md`；`App.test.tsx` 有一条读使用记录在页面上的位置。）
 
 ## 无头测试
 
@@ -75,6 +77,7 @@
 - 选择器有 `id:`、`label:`、`text:`，可以复合（`id:x >> text:y`）。一段文字匹配到两个视图会报错。`app.layout("id:x")` 给位置，可以用来断言上下关系。
 - `effect(fn)` 的 fn 可以返回清理函数。`computed(fn)` 是派生的 accessor。依赖整个设置对象会在任何设置变化时重跑，只关心一个开关时写 `computed(() => settings().x)`。
 - 每个测试文件一个引擎，文件里的模块状态跨测试保留。要自己复位，或者让上一条流程走完。每次 `open` 是一个新应用。
+- 无头测试的视口固定是应用窗口的默认大小（`App.tsx` 里 `<Window defaultSize>`），`open` 里给的 `width`、`height` 对它不起作用，命令行也没有开关能改。量不到很宽或很高的窗口里的布局：把算术抽成纯函数单测，或者到真实窗口里截图（`--target windows`）。（0.8.1 上测到：视口 1600 × 1000 打开后，页面宽 808 点，正是默认窗口 1040 点减去侧栏。）
 - 无头测试不改真实的 `%APPDATA%` 存储，`nsh run` 会改。区别见 [verify-on-device.md](verify-on-device.md#独立的数据目录)。
 - 命令行：`nsh test <文件>`，`--filter` 选用例，`-v` 看 `console.log` 和 warn。
 - `async () => throw` 不是合法的 JS。

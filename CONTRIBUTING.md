@@ -35,7 +35,7 @@ git checkout -b feat/<名字> upstream/main
 
 ## 搭环境
 
-- [nsh](https://nsh.dev) 0.8.1：PowerShell 里执行 `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。
+- [nsh](https://nsh.dev) 0.9.0：PowerShell 里执行 `$env:NSH_VERSION = 'v0.9.0'; irm https://nsh.dev/install.ps1 | iex`，装完开一个新终端。
 - Rust 稳定版，MSVC 工具链：<https://rustup.rs>。
 - Visual Studio 2022 生成工具，勾选“使用 C++ 的桌面开发”：<https://visualstudio.microsoft.com/visual-cpp-build-tools/>。
 - Git：<https://git-scm.com/download/win>。
