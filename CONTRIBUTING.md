@@ -75,7 +75,7 @@ nsh build      # 把界面打包成字节码
 - 时间一律按系统时区显示。Windows 按本机时钟登记的时刻（上次连接）在 Rust 读取处由 `local_filetime` 换算成真正的时刻；界面上把时刻写成文字只用 `src/lib/moment.ts` 的 `momentText`（系统的时区、系统的 12 或 24 小时制，或设置里固定的一种；应用的语言），别处不要再拼时间。
 - 界面上哪里慢，用 `nsh test <文件> --trace` 看每次提交的操作数和耗时。
 - 应用级测试里要换读数、拨时间，照[开发笔记](docs/dev/nsh-gotchas.md#无头测试)的做法：`"Bluetooth.refresh"` 的替身加侧栏的刷新按钮，`clock` 的手动时钟。
-- 设置页加一项时，在 `src/ui/settingsIndex.ts` 登记它的名字和关键字，并给那一行 `Row` 传 `setting`，顶部的搜索才找得到它。
+- 设置页的每一类是 `src/ui/kit.tsx` 的 `Group`（一张卡片），里面一行放一个 `Row`；一类的第一行给 `first`，上面不画线。加一项时在 `src/ui/settingsIndex.ts` 登记它的名字和关键字，并给那一行 `Row` 传 `setting`，顶部的搜索才找得到它。版本号、检查更新和开源许可不是设置，在「关于」页（`src/ui/About.tsx`）。
 - 电量只读耳机上报的：界面直接遍历 `device.batteries`；“最低”取各只里最低的，“平均”取平均（`levelOf`、`sourcesOf`，在 `src/state/monitor.ts`）。
 - 更新和 OTA 的流程在 `src/state/updater.ts`，走一个可替换的 `runtime` 端口，单元测试换掉它。
 - 第三方内容只在 `THIRD_PARTY_NOTICES.json` 登记；`src/lib/credits.ts` 是由它生成的，不手改。
