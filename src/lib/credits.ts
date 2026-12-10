@@ -25,4 +25,5 @@ export const LICENCES: readonly Licence[] = [
   { name: { text: "Lucide", url: "https://lucide.dev" }, licence: { text: "ISC", url: "https://github.com/lucide-icons/lucide/blob/main/LICENSE" } },
   { name: { text: "“airpods pro”", url: "https://thenounproject.com/icon/airpods-pro-6389827" }, by: { text: "Jerry Cannary", url: "https://thenounproject.com/creator/clashingparadox" }, publisher: { text: "Noun Project", url: "https://thenounproject.com" }, licence: { text: "CC BY 3.0", url: "https://creativecommons.org/licenses/by/3.0/" } },
   { name: { text: "Tabler Icons", url: "https://tabler.io/icons" }, licence: { text: "MIT", url: "https://github.com/tabler/tabler-icons/blob/main/LICENSE" } },
+  { name: { text: "cuelume", url: "https://github.com/danielwh2/cuelume" }, by: { text: "Daniel Belyi", url: "https://github.com/danielwh2" }, licence: { text: "MIT", url: "https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE" } },
 ];

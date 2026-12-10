@@ -11,6 +11,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 新增功能
 
 - 新增「关于」页，侧栏多了这一项。页面中间是应用的图标、名字、一句话介绍和版本号，下面是「检查更新」按钮，以及「GitHub 仓库」和「开源许可」两个链接。这些原来在设置页的末尾，设置页现在只剩设置。
+- 窗口里有了提示（toast）。手动点「检查更新」而结果已是最新版本时，在窗口右下角弹一条，带一声轻响，一会儿自己消失，不再写在按钮下面。后台的自动检查不弹提示，窗口开着也一样。
 
 ### 体验优化
 
@@ -18,6 +19,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 设置页的每一类设置是一张圆角卡片：标题在卡片上面，卡片里一行是一项，行与行之间是一条两端不顶到卡片边缘的细线。哪一项属于哪一类，一眼看得清。
 - 侧栏切换页面时，底色在选中的那一项原地淡入，不再从上一项滑过去：隔一项切换时不再掠过中间那一项，底色、图标和文字同时变。
 - 切换到哪个页面，哪个页面都立刻回到最顶部。设置页原来会停在上次看到的位置。
+- 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
 
 ### 问题修复
 
@@ -35,6 +37,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### New Features
 
 - An About page, and a fourth row in the sidebar for it. In the middle of the page stand the app's picture, its name, the one line said of it and its version; under them a button to look for an update, and the links to the GitHub repository and to the licences. They stood at the foot of the Settings page, which is settings alone now.
+- Toasts in the window. A check the person asks for that finds nothing newer is said in a toast in the window's bottom corner, with a sound, and the toast goes by itself: no longer written under the button. A look the app makes on its own sends none, window shown or away.
 
 ### Improvements
 
@@ -42,6 +45,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - On the settings page every group of settings is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
 - On a change of page in the sidebar the light fades in under the row chosen, where it is, instead of sliding there from the row left: over two rows it no longer passes under the one between, and the light, the mark and the words change together.
 - A page come back to stands at its top again, at once. The Settings page used to stay where it was left.
+- The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.
 
 ### Bug Fixes
 

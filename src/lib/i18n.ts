@@ -236,11 +236,13 @@ export const strings = {
   updateReadyShort: w("新版本 {version} 已下载", "Version {version} is downloaded", "新しいバージョン {version} をダウンロード済み", "새 버전 {version} 내려받음"),
   updateManual: w("有新版本 {version}，请到 GitHub 下载。", "Version {version} is out; get it on GitHub.", "新しいバージョン {version} があります。GitHub からダウンロードしてください。", "새 버전 {version}이 있습니다. GitHub에서 내려받아 주세요."),
   updateManualShort: w("有新版本 {version}", "Version {version} is out", "新しいバージョン {version}", "새 버전 {version}"),
+  // One word for a look that did not go through, whether the source was not reached or refused: it is the look that failed, and one thing is to be done about it.
   updateCheckFailed: w("检查更新失败，稍后再试。", "The check failed. Try again later.", "確認できませんでした。あとでもう一度お試しください。", "확인하지 못했습니다. 나중에 다시 시도하세요."),
-  updateUnreached: w("连不上 GitHub，请检查网络或代理后重试。", "GitHub could not be reached. Check the network or proxy and try again.", "GitHub に接続できません。ネットワークやプロキシを確認して、もう一度お試しください。", "GitHub에 연결할 수 없습니다. 네트워크나 프록시를 확인한 뒤 다시 시도하세요."),
   updateDownloadFailed: w("新版本没能下载完。", "The update did not finish downloading.", "ダウンロードが最後まで完了しませんでした。", "내려받기를 끝내지 못했습니다."),
   updateInstallFailed: w("新版本没能装上，请到 GitHub 下载安装包。", "The update could not be put in place; get the installer on GitHub.", "新しいバージョンに切り替えられませんでした。GitHub からインストーラーをダウンロードしてください。", "새 버전으로 바꾸지 못했습니다. GitHub에서 설치 파일을 내려받으세요."),
   updateRestart: w("重新启动", "Restart", "再起動", "다시 시작"),
+  // While the restart that was asked for is waited for: something may still hold the files for a moment.
+  updateRestarting: w("正在重新启动…", "Restarting…", "再起動しています…", "다시 시작하는 중…"),
   updateRestartVersion: w("重启并更新到 {version}", "Restart to update to {version}", "再起動して {version} に更新", "다시 시작해 {version}(으)로 업데이트"),
   updateGet: w("去 GitHub 下载", "Get it on GitHub", "GitHub でダウンロード", "GitHub에서 내려받기"),
   retry: w("重试", "Retry", "再試行", "다시 시도"),

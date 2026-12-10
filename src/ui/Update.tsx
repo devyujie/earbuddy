@@ -1,18 +1,20 @@
-import { createMotion, Text, View } from "nsh";
+import { createMotion, effect, Text, untracked, View } from "nsh";
 import { s } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { GLASS } from "./material";
 import { lensStyle } from "./glass";
-import { busy, checkForUpdates, getUpdate, restartToUpdate, updateState, type UpdateState } from "../state/updater";
+import { busy, checkForUpdates, getUpdate, restartAsked, restartToUpdate, updateState, type UpdateState } from "../state/updater";
 import { Bar, Button } from "./kit";
+import { toast } from "./toast";
 
 /**
  * What the interface says of the update, in a sentence and with what can be
  * done about it: the block above what the tray follows in the sidebar, and
- * the about page. Both read the same state, so they agree.
+ * the about page's button. All read the same state, so they agree. One result
+ * is said in a toast instead, the one they do not change for (`followUpdateNotices`).
  */
 
-/** What there is to say of the update; nothing when there is nothing. `short` is for the sidebar's narrow block. */
+/** What there is to say of the update; nothing when there is nothing. `short` is for the sidebar's narrow block. Whether the source could not be reached or answered with a failure is not told apart: one fell on the same side, the look, and one thing is to be done about it, to try again. */
 export function updateLine(state: UpdateState = updateState(), short = false): string {
   const version = state.version ?? "";
   switch (state.phase) {
@@ -27,8 +29,7 @@ export function updateLine(state: UpdateState = updateState(), short = false): s
     case "manual":
       return short ? s("updateManualShort", { version }) : s("updateManual", { version });
     case "failed":
-      if (state.failed === "unreached") return s("updateUnreached");
-      if (state.failed === "check") return s("updateCheckFailed");
+      if (state.failed === "check" || state.failed === "unreached") return s("updateCheckFailed");
       if (state.failed === "install") return s("updateInstallFailed");
       return s("updateDownloadFailed");
     default:
@@ -67,15 +68,28 @@ function action(state: UpdateState): Action {
   }
 }
 
-/** The about page's button on the update: what can be done now, busy while a look or a download is going on. `main` makes it the page's one main action, filled whatever can be done; `tall`, a larger one. */
+/**
+ * The about page's button on the update: what can be done now (`action`), and
+ * what is going on while nothing can. It is busy, and takes no press, while a
+ * look or a download is going on, and while the restart it asked for is
+ * waited for: from the moment of the press, so that presses in a row are one
+ * ask and not several (the flow refuses a second look itself, in
+ * `checkForUpdates`; this is that seen). Each sets it free again as it ends:
+ * a look that found nothing, a failed one (as Retry), a download that is in
+ * (as Restart), a restart that was not made after its wait.
+ * `main` makes it the page's one main action, filled whatever can be done; `tall`, a larger one.
+ */
 export function UpdateButton(props: { main?: boolean; tall?: boolean } = {}) {
   const state = updateState;
+  const doing = () => busy() || restartAsked();
+  // While nothing can be done, its words say what is going on instead.
   const label = () => {
+    if (restartAsked()) return s("updateRestarting");
     if (!busy()) return action(state()).label;
     return state().phase === "checking" ? s("updateChecking") : s("updateDownloadingShort");
   };
   const now = () => action(state());
-  return <Button label={label()} onPress={now().onPress} filled={props.main || now().filled} icon={now().icon} busy={busy()} tall={props.tall} testID="update-action" />;
+  return <Button label={label()} onPress={now().onPress} filled={props.main || now().filled} icon={now().icon} busy={doing()} tall={props.tall} testID="update-action" />;
 }
 
 /**
@@ -101,6 +115,7 @@ function Block() {
     const total = whole();
     return downloading() && total ? updateState().received / total : 0;
   };
+  // No button while the download goes on: the look's line says it. A restart asked for stays to be seen, busy while it is waited for, and is asked for but once.
   const done = () => (downloading() ? null : action(updateState()));
   // It is made at this moment, and it drops in now; the motion is made with it, and only then.
   const appear = createMotion({ enter: "fadeInDown" });
@@ -122,7 +137,31 @@ function Block() {
           </If>
         </View>
       </If>
-      <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} onPress={() => done()?.onPress()} /></View>}</If>
+      <If when={done() !== null}>{() => <View class="mt-2.5"><Button small filled={done()?.filled} icon={done()?.icon} label={done()?.label ?? ""} busy={restartAsked()} onPress={() => done()?.onPress()} /></View>}</If>
     </View>
   );
+}
+
+/** The one toast on which a look that found nothing newer is said. */
+const SAID = "nothing-newer";
+const SAID_MS = 4000;
+
+/**
+ * Says, in a toast over the window, the one result of a look that the rest of
+ * the interface does not change for: nothing newer, when the person asked for
+ * the look. The sidebar's block is not made for it (there is nothing to be
+ * done), the about page's button stays as it was, and no words stand under
+ * it. Every other result is said there, and not here, each once.
+ *
+ * A look of the app's own says nothing of the kind, window shown or away:
+ * nobody asked, and nobody is to be disturbed. Call once, in the app root.
+ * (The toast is shown untracked: `toast` reads what every toast shows, and
+ * this effect writes to it; tracked, it read what it had just changed, ran
+ * again, and the runtime stopped it as a loop.)
+ */
+export function followUpdateNotices(): void {
+  if (!UPDATES) return;
+  effect(() => {
+    if (updateState().phase === "current") untracked(() => toast({ id: SAID, kind: "success", title: s("updateCurrent"), duration: SAID_MS }));
+  });
 }

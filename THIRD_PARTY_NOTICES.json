@@ -33,6 +33,15 @@
       "inApp": true
     },
     {
+      "name": "cuelume",
+      "url": "https://github.com/danielwh2/cuelume",
+      "by": "Daniel Belyi",
+      "byUrl": "https://github.com/danielwh2",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE",
+      "inApp": true
+    },
+    {
       "name": "emilkowalski/skills",
       "url": "https://github.com/emilkowalski/skills",
       "licence": "MIT",
