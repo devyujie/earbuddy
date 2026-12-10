@@ -6,6 +6,7 @@ import { checkNotifyPermission, startMonitor, watchLowBattery } from "./src/stat
 import { firstRun, loadSettings, settings } from "./src/state/settings";
 import { loadUsage, saveUsage, startUsage } from "./src/state/usage";
 import { followUpdateChecks, windowBeforeUpdate } from "./src/state/updater";
+import { followUpdateNotices } from "./src/ui/Update";
 import { Shell } from "./src/ui/Shell";
 import { GLASS } from "./src/ui/material";
 import { checkLaunchAtLogin, setLaunchAtLogin, startTray } from "./src/ui/TrayLayer";
@@ -24,6 +25,7 @@ function App() {
   watchLowBattery();
   followAppearance();
   followUpdateChecks();
+  followUpdateNotices();
   void checkNotifyPermission();
   void checkLaunchAtLogin();
   // The window waits for the settings, which say whether it opens at all.

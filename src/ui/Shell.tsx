@@ -15,6 +15,7 @@ import { frost, paneEdge } from "./glass";
 import { Icon, Status, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
+import { Toaster } from "./toast";
 import { UpdateCard } from "./Update";
 import { About } from "./About";
 
@@ -43,6 +44,8 @@ export function Shell() {
         <Sidebar />
         <Paper />
       </View>
+      {/* Over everything in the window, whichever page is shown: where a toast says itself for a moment, untouched by a change of page. */}
+      <Toaster />
       <LicenceDialog />
     </View>
   );

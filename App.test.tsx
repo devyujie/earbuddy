@@ -144,7 +144,8 @@ test("the about page says what the app is, in the middle of the page, and holds 
   expect(app.texts()).toContain("Tabler Icons");
   expect(app.texts().filter((text) => text === "Noun Project").length).toBe(1);
   expect(app.texts().filter((text) => text === "CC BY 3.0").length).toBe(1);
-  expect(app.texts().filter((text) => text === "MIT").length).toBe(2);
+  // The app's own code, Tabler's digits and the toast's sound.
+  expect(app.texts().filter((text) => text === "MIT").length).toBe(3);
 
   await app.press("id:licences-close");
   expect(app.texts()).not.toContain("Lucide");
@@ -218,11 +219,10 @@ test("the window's three show the pointer: the close one red, the others washed"
   // With the window open the app is not restarted on its own.
   expect(asked).toEqual(["waits for the end"]);
 
-  // The about page says the same, and its button is the restart.
+  // The about page holds the version and the restart; what came of the look is in the sidebar, not under the button.
   await app.press(word("关于", "About"));
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
   expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
-  expect(app.texts()).toContain(word("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart."));
   await app.press("id:update-action");
   // What was unpacked when it was found is put in place by the end of the run, so nothing is asked of the updater again; the restart leaves the window as it stood for the run that follows (the restart itself is the runtime's, which a headless run does not take).
   await until(() => app.storage()["earbuddy.updateWindow.v1"] === "shown");
@@ -255,24 +255,25 @@ test("the window's three show the pointer: the close one red, the others washed"
   await app.press(word("关于", "About"));
   await app.waitUntil(() => app.shows("id:update-action"), { timeout: 3000 });
 
-  // Nothing is said until asked for; then the good news stays under the button, and out of the sidebar.
+  // Nothing is said until asked for; then the good news comes as a toast, and stays out of the sidebar.
   expect(app.texts()).not.toContain(word("已是最新版本。", "This is the newest version."));
   await app.press("id:update-action");
   await onScreen("已是最新版本。", "This is the newest version.");
   expect(app.shows("id:update-card")).toBe(false);
 
-  // A check that does not go through can be made again…
+  // A check that does not go through can be made again: said in the sidebar, and the button is the retry.
   finds = () => {
     throw new Error("offline");
   };
   await app.press("id:update-action");
   await onScreen("检查更新失败，稍后再试。", "The check failed. Try again later.");
   expect(app.texts()).toContain(word("重试", "Retry"));
+  expect(app.shows("id:update-card")).toBe(true);
 
   // …and the sidebar then shows what is found, as it does at the start.
   finds = () => NEWER;
   await app.press("id:update-action");
-  await onScreen("新版本 1.2.0 已下载，重启后生效。", "Version 1.2.0 is downloaded and takes effect after a restart.");
+  await onScreen("新版本 1.2.0 已下载", "Version 1.2.0 is downloaded");
   expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   expect(app.shows("id:update-card")).toBe(true);
 });
@@ -310,6 +311,36 @@ test("the window's three show the pointer: the close one red, the others washed"
   await second.wait(600);
   expect(second.texts()).toEqual([]);
   expect(second.storage()["earbuddy.updateWindow.v1"]).toBeUndefined();
+});
+
+(UPDATES ? test : test.skip)("a look the person asked for that finds nothing newer is said in a toast over the window, which goes by itself and leaves nothing under the check button; a look of the app's own says nothing, window shown or away", async () => {
+  const word = (app: Awaited<ReturnType<typeof open>>, zh: string, en: string): string => (app.texts().includes("Home") ? en : zh);
+  const askedFor = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: feed(() => null) });
+  const said = word(askedFor, "已是最新版本。", "This is the newest version.");
+  await askedFor.press(word(askedFor, "关于", "About"));
+  await askedFor.waitUntil(() => askedFor.shows("id:update-action"), { timeout: 3000 });
+  expect(askedFor.texts()).not.toContain(said);
+  await askedFor.press("id:update-action");
+  await until(() => askedFor.texts().includes(said));
+  // Of the window, not of the page: the page is left and it is still up. Then it goes by itself, and nothing has stayed under the button.
+  await askedFor.press(word(askedFor, "首页", "Home"));
+  expect(askedFor.texts()).toContain(said);
+  await askedFor.wait(5500);
+  expect(askedFor.texts()).not.toContain(said);
+  expect(askedFor.shows("id:update-action")).toBe(true);
+  // Nothing in the sidebar for it either: there is nothing to be done.
+  expect(askedFor.shows("id:update-card")).toBe(false);
+
+  // The next app does not take up the toast of the one before.
+  const next = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: feed(() => null) });
+  expect(next.texts()).not.toContain(word(next, "已是最新版本。", "This is the newest version."));
+
+  // The app's own look, with the window shown, two seconds after the start: it says nothing of the kind, before or after it.
+  const own = await open("./App.tsx", { ...DESKTOP, storage: saved({}), modules: feed(() => null) });
+  expect(own.texts()).not.toContain(word(own, "已是最新版本。", "This is the newest version."));
+  await own.wait(4500);
+  expect(own.texts()).not.toContain(word(own, "已是最新版本。", "This is the newest version."));
+  expect(own.shows("id:update-card")).toBe(false);
 });
 
 /** What Windows reported of the devices, as a test sets it: it stands in for the reading the crate shares, which the app asks for again each time the devices are read now. */

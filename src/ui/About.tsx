@@ -6,22 +6,22 @@ import { UPDATES } from "../lib/features";
 import { REPO } from "../lib/repo";
 import { licencesShown, page } from "../state/app";
 import { Icon, Page, ROLE } from "./kit";
-import { UpdateButton, updateLine } from "./Update";
+import { UpdateButton } from "./Update";
 
 /**
  * The about page: what the app is, in the middle of the page and on the
  * paper itself, in no card (the settings page is one card after another;
  * here the marks are few and the page is left clear). Its picture, its name,
  * the one line said of it (in the language shown) and its version; then a
- * look for an update, with what came of the last one; then, as links, where
- * its code is (the repository) and what it ships (the licences, in a
- * dialog). All of this stood at the foot of the settings page until
- * 2026-12-10: that page is settings alone now.
+ * look for an update, with nothing said under it; then, as links, where its
+ * code is (the repository) and what it ships (the licences, in a dialog).
+ * All of this stood at the foot of the settings page until 2026-12-10: that
+ * page is settings alone now.
  *
  * The page's scroll lays its content out in a column. In a column that
  * centres its children a width in percent comes to nothing, so nothing here
- * is said to be a share of the page: what may run long (a line on the
- * update) is given the most it may be, and is centred inside that.
+ * is said to be a share of the page: each thing stands in the middle at its
+ * own width.
  */
 export function About() {
   const version = appInfo().version ?? "";
@@ -36,14 +36,9 @@ export function About() {
           <Text class="text-[13px] font-medium leading-[18px]">{s("updateVersion", { version })}</Text>
         </View>
         <If when={UPDATES}>
-          <View class="mt-6 flex-col items-center" style={{ maxWidth: 480 }}>
-            <View class="flex-row">
-              <UpdateButton main tall />
-            </View>
-            {/* What came of the last look, once there was one: nothing is said until the person asks. */}
-            <If when={updateLine() !== ""}>
-              <Text class={`mt-3 text-center ${ROLE.meta}`}>{updateLine()}</Text>
-            </If>
+          {/* Nothing stands under it: what comes of a look is said in the sidebar's block (and the button becomes what can be done), or, for nothing newer, in a toast (`followUpdateNotices` in Update.tsx). */}
+          <View class="mt-6 flex-row">
+            <UpdateButton main tall />
           </View>
         </If>
         <View class="mt-6 flex-row items-center">
