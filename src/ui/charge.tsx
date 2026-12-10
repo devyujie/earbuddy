@@ -173,11 +173,12 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
           }}
         />
         {/* The mark as the sweep brings it up, or dim where nothing is read: both off the same two nodes, always. */}
+        {/* While the earbuds are away the mark takes no drag: a view can be dragged while it has a pan handler, so the handlers come off with the `pan`, here where the expression reads them again. */}
         <View class="absolute items-center justify-center" style={{ top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "box-none", opacity: clear, scale: size }}>
           <View
             pan={props.away() ? undefined : { x, y }}
-            onPanStart={begin}
-            onPanEnd={release}
+            onPanStart={props.away() ? undefined : begin}
+            onPanEnd={props.away() ? undefined : release}
             hitSlop={REACH}
             testID={`ring-mark-${props.ring().glyph}`}
             accessibilityLabel={props.ring().label}
@@ -192,7 +193,8 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
       <Text class="text-xl font-medium leading-7 tabular-nums" style={{ height: 28 }}>
         {none() ? "" : `${level()}%`}
       </Text>
-      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} />}</If>
+      {/* A drag out of the ring, once it is known where in the window the ring is: until then the mark is the ring's own, where the hand has it. */}
+      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} name={props.ring().glyph} />}</If>
     </View>
   );
 }
@@ -205,11 +207,11 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
  * mark in the ring, which shows nothing meanwhile. The mark shows where the
  * ring's centre is in the root view, moved by the drag's own values.
  */
-function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string> }) {
+function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string>; name: GlyphName }) {
   const at = () => props.centre() ?? { x: 0, y: 0 };
   return (
     <Overlay class="inset-0" style={{ pointerEvents: "none" }}>
-      <View style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
+      <View testID={`ring-lifted-${props.name}`} style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
         <Image src={props.src()} style={{ width: MARK, height: MARK }} />
       </View>
     </Overlay>
