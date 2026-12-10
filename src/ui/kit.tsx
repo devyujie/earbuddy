@@ -342,12 +342,17 @@ export function Bar(props: { value?: number; unknown?: boolean; label: string; t
 
 // ============ Layout ============
 
+/** Where a page's title line stands in its first row: the room above it, and its own height. */
+const TITLE_ROOM = 24;
+const TITLE_LINE = 26;
+
 /**
  * A page whose first line stays: its title at the top of the paper, and what
  * else the page has under it, scrolling on its own when the window is short.
  * Each time `shown` turns true, the page being come to, its content stands
- * at the top again, unless the page keeps its place (`keep`). `top` is what
- * stands at the title's right.
+ * at the top again, unless the page keeps its place (`keep`). `state` is a
+ * word of the title's own kind, on its line at the right; `top` is what is
+ * taller than a line there.
  */
 export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; keep?: boolean; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
   let scroll: ScrollRef | null = null;
@@ -362,10 +367,11 @@ export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>;
   return (
     <View class="min-h-0 flex-1 flex-col">
       {/* Room under the title, so that what scrolls under it is never read as the title's own lines. */}
-      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
+      <View class="relative shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
         <Text class={ROLE.title}>{props.title()}</Text>
-        <View class="shrink-0 flex-row items-center gap-3">
-          {props.state}
+        <View class="shrink-0 flex-row items-center gap-3">{props.state}</View>
+        {/* What is taller than a line, centred on the title's line and in no part of the row's layout. In the row it was set baseline to baseline with the title, by the words inside it, and the title stood four points lower than on a page without it. */}
+        <View class="absolute flex-row items-center justify-end" style={{ right: 32, top: TITLE_ROOM, height: TITLE_LINE }}>
           {props.top}
         </View>
       </View>
