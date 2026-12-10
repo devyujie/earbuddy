@@ -50,6 +50,8 @@ export const ROLE = {
   section: "text-[18px] font-medium leading-6 tracking-[-0.02em]",
   /** A section's title in a dialog or aside. */
   heading: "text-base font-medium leading-6 tracking-[-0.02em]",
+  /** The title of the rows on a card (`Group`), over the card: the card says which rows are its, so it need not stand as far apart from theirs as a section's does. */
+  group: "text-base font-semibold leading-6 tracking-[-0.02em]",
   /** The one sentence under a title that says what the page shows. */
   lede: "text-[16px] leading-6 text-muted-foreground",
   body: "text-sm leading-5",
@@ -415,22 +417,58 @@ export function Section(props: { title: string; first?: boolean; children?: JSX.
   );
 }
 
+/** A card's corner, and the room a row on it keeps from its edges: its words stand there, and the lines between the rows reach no further. */
+export const CARD = { radius: 12, inset: 16 } as const;
+
 /**
- * A setting's row: what it is and what it does on the left, its control on
- * the right. A row the search knows (`setting`) is kept where it is, and
- * lights up for a moment when it is the one found.
+ * The sheet a card is: rounded, a hairline all round, and a shade off the
+ * paper (a little darker in the light, lighter in the dark). The hairline is
+ * a border and not an outline in a shadow: the fill of a row the search
+ * lights reaches the card's edge, and must not cover it.
+ */
+export function cardStyle(): ViewStyle {
+  return { borderWidth: 1, borderColor: token("border"), borderRadius: CARD.radius, backgroundColor: token("group") };
+}
+
+/**
+ * A part of a page whose rows stand on a card: the part's title, then what it
+ * holds on a rounded sheet with a hairline round it. The sheet is what says
+ * which rows are the title's; the rows are `Row`s, a line of their own from
+ * one to the next. The sheet cuts off what a row draws beyond it, which is
+ * only the fill of a row the search lights (it ends in the card's own
+ * corners): a dialog or a list a row opens is drawn in the window's overlay,
+ * over everything, and is not touched by it.
+ * The first part of a page stands nearer, under the title's own room.
+ */
+export function Group(props: { title: string; first?: boolean; children?: JSX.Element }) {
+  return (
+    <View class={`${props.first ? "mt-3" : "mt-8"} flex-col`}>
+      <Text class={ROLE.group}>{props.title}</Text>
+      <View class="mt-2.5 flex-col overflow-hidden" style={cardStyle()}>
+        {props.children}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A setting's row, on its group's card: what it is and what it does on the
+ * left, its control on the right. A line over it from the row before, unless
+ * `first`; it reaches neither edge of the card. A row the search knows
+ * (`setting`) is kept where it is, and lights up for a moment when it is the
+ * one found.
  */
 export function Row(props: { title: string; hint?: string; children?: JSX.Element; stacked?: boolean; first?: boolean; setting?: string }) {
   const lit = () => isSought(props.setting);
   return (
     <View
       ref={props.setting === undefined ? undefined : rowOf(props.setting)}
-      class={`relative ${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} -mx-2 min-h-[56px] px-2 py-2`}
-      style={{ borderRadius: 8, backgroundColor: lit() ? token("accent") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
+      class={`relative ${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} min-h-[56px] py-2`}
+      style={{ paddingLeft: CARD.inset, paddingRight: CARD.inset, backgroundColor: lit() ? token("lit") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
     >
-      {/* The line from one row to the next, drawn on its own: as the row's own border it took the row's corners, which are rounded for the moment the search lights it. */}
+      {/* The line from one row to the next, drawn on its own and not as the row's border: the row's fill covers the card to its edges when the search lights it, and would take the border with it. */}
       <If when={!props.first}>
-        <View class="absolute left-0 right-0 top-0" style={{ height: 1, backgroundColor: token("border") }} />
+        <View class="absolute top-0" style={{ left: CARD.inset, right: CARD.inset, height: 1, backgroundColor: token("border") }} />
       </If>
       <View class="min-w-0 flex-1 flex-col">
         {/* No title where none is given: a row that only carries what stands under the row before. */}
