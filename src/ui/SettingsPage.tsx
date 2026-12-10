@@ -49,7 +49,7 @@ export function SettingsPage() {
   const sources = (): readonly Segment<LevelSource>[] => sourcesOf(monitor.tray().device).map((value) => ({ value, label: SOURCE_NAME()[value] }));
   const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
-    <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
+    <Page title={() => s("settings")} shown={() => page() === "settings"} top={<SearchField />}>
       {/* Each part is a card: its title over it, its rows on it, a line from one row to the next that keeps the rows' own room from the card's edges. No line over a card's first row. */}
       <Group title={s("trayIconSection")} first>
         <Row title={s("style")} setting="style" hint={s("trayPreviewTitle")} first>

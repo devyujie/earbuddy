@@ -350,17 +350,21 @@ const TITLE_LINE = 26;
  * A page whose first line stays: its title at the top of the paper, and what
  * else the page has under it, scrolling on its own when the window is short.
  * Each time `shown` turns true, the page being come to, its content stands
- * at the top again, unless the page keeps its place (`keep`). `state` is a
- * word of the title's own kind, on its line at the right; `top` is what is
- * taller than a line there.
+ * at the top again, at once. The settings page used to keep its place
+ * between two visits (until 2026-12-10); it does no longer, and does as
+ * every page does. `state` is a word of the title's own kind, on its line at
+ * the right; `top` is what is taller than a line there.
+ *
+ * The scroll is not animated: the page is out of sight until the one before
+ * it has gone, and it comes in from its top, not seen moving there.
  */
-export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; keep?: boolean; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
+export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
     const shown = props.shown();
     untracked(() => {
-      if (seen && shown && !props.keep) scroll?.scrollTo({ y: 0 });
+      if (seen && shown) scroll?.scrollTo({ y: 0, animated: false });
     });
     seen = true;
   });
@@ -382,14 +386,14 @@ export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>;
   );
 }
 
-/** The top of a page that scrolls whole, as the home page does: gone back to whenever `shown` turns true. */
+/** The top of a page that scrolls whole, as the home page does: gone back to at once whenever `shown` turns true (the page is out of sight until then, as `Page`'s is). */
 export function useTopmost(shown: Accessor<boolean>): (node: ScrollRef | null) => void {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
     const here = shown();
     untracked(() => {
-      if (seen && here) scroll?.scrollTo({ y: 0 });
+      if (seen && here) scroll?.scrollTo({ y: 0, animated: false });
     });
     seen = true;
   });
