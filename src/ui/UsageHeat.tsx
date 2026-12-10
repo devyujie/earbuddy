@@ -3,7 +3,7 @@ import { Cell, Plot, type ColorScale, type Scale } from "nsh/base/plot";
 import { s } from "../lib/i18n";
 import { chosen } from "../state/settings";
 import { dayOf, durationText, today, usage } from "../state/usage";
-import { dayName, fullest, levelOf, monthMarks, monthName, palette, weekdayName, yearWeeks } from "./heatmap";
+import { dayName, fullest, LEAST_GAP, levelOf, monthMarks, monthName, palette, shape, weekdayName, WEEK_LABEL, yearWeeks } from "./heatmap";
 import { ROLE } from "./kit";
 
 /**
@@ -21,17 +21,17 @@ import { ROLE } from "./kit";
  * record grows by a step every minute of use, and a color far more rarely.
  * What a square says is read from the record as it is, so the tooltip
  * follows the pointer and the record alike.
+ *
+ * The record stands at the foot of the page when the page is taller than
+ * its content: its room above takes what is left. Where the content is
+ * taller than the window it follows the rings as it always did, with a
+ * room of its own above.
  */
 
-/** The weeks shown at the least and the most. */
-const LEAST_WEEKS = 9;
-const MOST_WEEKS = 53;
-/** A square at its smallest and its largest. */
-const LEAST_CELL = 8;
-const MOST_CELL = 13;
-/** The room between two squares, and the column the weekday is named in. */
-const GAP = 3;
-const WEEK_LABEL = 28;
+/** The room between the weekday column and the grid, and under the month names. */
+const GAP = LEAST_GAP;
+/** The record's room above, under the rings: the least it has when it stands at the foot of the page. */
+const ROOM_ABOVE = 56;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,7 +64,8 @@ export function UsageHeat() {
   // The scale's colors, in the theme and the appearance of the moment (each read on its own: no other setting has them read again).
   const colors = computed(() => [...palette(chosen.heatmapTheme(), colorScheme() === "dark")]);
   return (
-    <View testID="usage-heat" class="mt-14 flex-col" onLayout={(event) => width.set(Math.floor(event.bounds.size.width))}>
+    // Its room above is a margin that takes what the page leaves (the record stands at its foot), from the least room there is.
+    <View testID="usage-heat" class="mt-auto flex-col" style={{ paddingTop: ROOM_ABOVE }} onLayout={(event) => width.set(Math.floor(event.bounds.size.width))}>
       <View class="flex-row items-center gap-6">
         <Text class={ROLE.heading}>{s("usageTitle")}</Text>
       </View>
@@ -111,10 +112,8 @@ function shaped(room: number): Grid {
   // Its own three settings, each read alone: the grid is not drawn again for a setting that is none of theirs.
   const named = chosen.heatmapWeeks();
   const months = chosen.heatmapMonths();
-  const free = room - (named ? WEEK_LABEL + GAP : 0);
-  const weeks = Math.max(LEAST_WEEKS, Math.min(MOST_WEEKS, Math.floor((free + GAP) / (MOST_CELL + GAP))));
-  const cell = Math.max(LEAST_CELL, Math.min(MOST_CELL, Math.floor((free - GAP * (weeks - 1)) / weeks)));
-  const between = Math.max(GAP, (free - weeks * cell) / (weeks - 1));
+  const laid = shape(room, named);
+  const { weeks, cell, between, inner, width, height } = laid;
   // The weeks end with the one of today, whose days still ahead are left out; today is where the record counts.
   const [year, month, day] = today().split("-").map(Number);
   const record = usage();
@@ -129,7 +128,7 @@ function shaped(room: number): Grid {
   );
   return {
     squares,
-    shape: { columns: bands(weeks), rows: bands(7), between: between / cell, width: weeks * cell + between * (weeks - 1), height: 7 * cell + between * 6 },
+    shape: { columns: bands(weeks), rows: bands(7), between: inner, width, height },
     cell,
     gap: between,
     marks: months ? monthMarks(days) : [],
