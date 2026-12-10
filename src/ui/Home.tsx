@@ -18,6 +18,12 @@ import { UsageHeat } from "./UsageHeat";
  * tells of the connection above, and the record of use below. What explains
  * a reading is on the other pages. It is all views and text, so it costs
  * nothing to keep showing.
+ *
+ * The page holds a windowful at the least: where the window is taller than
+ * what the page shows, the record of use stands at its foot. The column of
+ * the page is the one that grows to it, since the rings and the record are
+ * made as the readings come and go (the one of the moment is the one that
+ * grows).
  */
 export function Home() {
   // Until the first reading arrives, there is no saying that nothing is paired.
@@ -30,7 +36,7 @@ export function Home() {
   });
   const topmost = useTopmost(() => page() === "home");
   return (
-    <Scroll ref={topmost} class="min-h-0 flex-1" contentClass="flex-col px-8 py-6">
+    <Scroll ref={topmost} class="min-h-0 flex-1" contentClass="flex-col grow px-8 py-6">
       <If when={!read()}>{() => <Waiting />}</If>
       <If when={read() && device() === null}>{() => <NoEarbuds />}</If>
       <If when={read() && device() !== null}>{() => <Charge device={device} shown={shown} />}</If>
@@ -53,7 +59,7 @@ function Waiting() {
 /** Nothing paired, or nothing Windows tells of: where to pair, what shows once something is, and the record of what use there was. */
 function NoEarbuds() {
   return (
-    <View class="flex-col">
+    <View class="flex-col flex-1">
       <PageHead title={() => s("noEarbuds")} />
       <Lede>
         <Text class={ROLE.lede}>{s("noEarbudsLede", { n: settings().intervalSeconds })}</Text>
@@ -129,7 +135,7 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
   };
   // What the page says of the connection changes as it does: the word with the title then. How often Windows is read stands beside it, without the clock of a reading, which told of the last change and not of now.
   return (
-    <View class="flex-col">
+    <View class="flex-col flex-1">
       <PageHead
         title={() => device()?.name ?? ""}
         state={

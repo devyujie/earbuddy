@@ -53,6 +53,55 @@ export function fullest(record: Usage): number {
   return Math.max(0, ...Object.values(record));
 }
 
+/** How wide the grid can be: the weeks it shows at the least and the most. */
+const LEAST_WEEKS = 9;
+const MOST_WEEKS = 53;
+/** A square at its smallest and its largest, in points. */
+const LEAST_CELL = 8;
+const MOST_CELL = 13;
+/** The least room between two squares, in points. */
+export const LEAST_GAP = 3;
+/** The column the weekday is named in, in points. */
+export const WEEK_LABEL = 28;
+const WEEK_ROOM = WEEK_LABEL + LEAST_GAP;
+
+/** How the year's grid is laid out in the width it has. */
+export interface GridShape {
+  /** The weeks it shows. */
+  weeks: number;
+  /** A square, in points. */
+  cell: number;
+  /** The room between two squares, in points: the squares at their largest leave the rest of the width to it, so that the grid is as wide as the page. */
+  between: number;
+  /** `between` the way a band scale takes a gap: a share of a square's step, the square and the room after it, so from 0 up to under 1. A share of the square alone would pass 1 on a wide window, and a band scale would then make every square narrower than nothing, which draws none (the grid was blank in a maximized window until 2026-12-10). */
+  inner: number;
+  /** The squares with the room between them, across and down, in points. */
+  width: number;
+  height: number;
+}
+
+/**
+ * The year's grid for `room` points: as many weeks as fit, nine at the least
+ * and fifty-three at the most, with squares from eight to thirteen points;
+ * what they leave goes between them. `named` says whether the weekday column
+ * stands before the grid.
+ */
+export function shape(room: number, named: boolean): GridShape {
+  const free = Math.max(0, room - (named ? WEEK_ROOM : 0));
+  const weeks = Math.max(LEAST_WEEKS, Math.min(MOST_WEEKS, Math.floor((free + LEAST_GAP) / (MOST_CELL + LEAST_GAP))));
+  const cell = Math.max(LEAST_CELL, Math.min(MOST_CELL, Math.floor((free - LEAST_GAP * (weeks - 1)) / weeks)));
+  const between = Math.max(LEAST_GAP, (free - weeks * cell) / (weeks - 1));
+  const step = cell + between;
+  return {
+    weeks,
+    cell,
+    between,
+    inner: between / step,
+    width: weeks * cell + between * (weeks - 1),
+    height: 7 * cell + between * 6,
+  };
+}
+
 /** A day of a heatmap: when it begins, the use recorded of it (`undefined` without a record), and whether it is still ahead. */
 export interface Day {
   at: number;

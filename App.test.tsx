@@ -392,6 +392,30 @@ test("without an earbud connected the record still changes day at midnight", asy
   expect(app.texts()).not.toContain(word("今天 1 小时", "Today 1 h"));
 });
 
+test("the record of use stands at the foot of its page, its grid as wide as the record", async () => {
+  // With the earbuds paired and away, and with nothing paired: the record is on both pages. How its grid lays out in a window far wider (where its squares drew none until 2026-12-10) is the grid's own arithmetic, which `src/ui/heatmap.test.ts` reads: the headless window is the app's usual one.
+  const readings: Snapshot[] = [
+    { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_793_990_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 },
+    { devices: [], bluetoothAvailable: true, scannedAt: 1_794_000_000 },
+  ];
+  for (const reading of readings) {
+    reported = reading;
+    const app = await open("./App.tsx", { ...DESKTOP, storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) }, modules: devices });
+    await app.waitUntil(() => (app.layout("id:usage-grid")?.width ?? 0) > 0, { timeout: 6000 });
+    const page = app.layout("id:page-home")!;
+    const record = app.layout("id:usage-heat")!;
+    const grid = app.layout("id:usage-grid")!;
+    // At the foot: the page's bottom less its own padding.
+    expect(Math.abs(record.y + record.height - (page.y + page.height - 24))).toBeLessThan(1);
+    // As wide as the record: the weekday names stand in their column (28 points and 3 of room) before the grid, and the grid runs to the record's right edge.
+    expect(grid.x - record.x).toBe(31);
+    expect(Math.abs(grid.x + grid.width - (record.x + record.width))).toBeLessThan(1);
+    // One row a weekday, each of its squares at their largest in a window of this width: seven of thirteen points, and the room between them.
+    expect(grid.height).toBeGreaterThan(7 * 13);
+    expect(grid.height).toBeLessThan(7 * 13 + 6 * 4 + 1);
+  }
+});
+
 /** The sidebar's page, named as the interface names it at the moment (of the names given, the one it shows; else the last): the language may have changed since. */
 const page = (app: Awaited<ReturnType<typeof open>>, names: readonly string[]): string => {
   const texts = app.texts();
