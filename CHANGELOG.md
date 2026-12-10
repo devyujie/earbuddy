@@ -12,6 +12,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - 窗口比首页的内容高时，使用记录贴在页面底部。
 - 设置页的每一类设置是一张圆角卡片：标题在卡片上面，卡片里一行是一项，行与行之间是一条两端不顶到卡片边缘的细线。哪一项属于哪一类，一眼看得清。
+- 侧栏切换页面时，底色在选中的那一项原地淡入，不再从上一项滑过去：隔一项切换时不再掠过中间那一项，底色、图标和文字同时变。
 
 ### 问题修复
 
@@ -29,6 +30,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - Where the window is taller than what the home page shows, the record of use stands at the foot of the page.
 - On the settings page every group of settings is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
+- On a change of page in the sidebar the light fades in under the row chosen, where it is, instead of sliding there from the row left: over two rows it no longer passes under the one between, and the light, the mark and the words change together.
 
 ### Bug fixes
 
