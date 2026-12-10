@@ -50,7 +50,7 @@ jobs:
     timeout-minutes: 30
     env:
       # The nsh the app's releases are built with: a package says which runtime it needs, and a newer nsh may name a newer one.
-      NSH_VERSION: v0.8.1
+      NSH_VERSION: v0.9.0
     steps:
       - uses: actions/checkout@v7
 

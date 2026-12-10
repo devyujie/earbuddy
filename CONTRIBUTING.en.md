@@ -35,7 +35,7 @@ Write commit messages as [Conventional Commits](https://www.conventionalcommits.
 
 ## Setting up
 
-- [nsh](https://nsh.dev) 0.8.1: in PowerShell, `$env:NSH_VERSION = 'v0.8.1'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal.
+- [nsh](https://nsh.dev) 0.9.0: in PowerShell, `$env:NSH_VERSION = 'v0.9.0'; irm https://nsh.dev/install.ps1 | iex`, then open a new terminal.
 - Stable Rust with the MSVC toolchain: <https://rustup.rs>.
 - Visual Studio 2022 Build Tools with "Desktop development with C++": <https://visualstudio.microsoft.com/visual-cpp-build-tools/>.
 - Git: <https://git-scm.com/download/win>.

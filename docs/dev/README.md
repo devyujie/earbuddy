@@ -3,7 +3,7 @@
 开发时踩出来的事实，按主题记。一条一个事实，写清楚为什么。
 
 - [windows-reading.md](windows-reading.md)：Windows 把蓝牙设备的电量和连接状态记在哪里，EarBuddy 据此怎么判断。
-- [nsh-gotchas.md](nsh-gotchas.md)：nsh 0.8.1 里踩过的坑：窗口、托盘、通知、渲染、无头测试。
+- [nsh-gotchas.md](nsh-gotchas.md)：nsh 里踩过的坑（0.8.1 上记的，2026-12-10 升到 0.9.0）：窗口、托盘、通知、渲染、无头测试。
 - [verify-on-device.md](verify-on-device.md)：在真机上验证打包件，包括工作站锁屏的时候。
 - [updater.md](updater.md)：应用内更新和 OTA 怎么做，每个选择的原因，本地端到端怎么跑。
 - [environment.md](environment.md)：开发环境和 CI 里会卡住人的几件事，以及处理办法。

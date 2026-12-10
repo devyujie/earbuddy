@@ -8,15 +8,33 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 <!-- zh -->
 
+### 体验优化
+
+- 窗口比首页的内容高时，使用记录贴在页面底部。
+
+### 问题修复
+
+- 窗口最大化时首页的使用记录是一片空白。格子之间的距离交给了绘图库认错的那个比例，窗口一宽它就过了头，格子被排成了负的宽度。现在任何宽度下都画得出来。
+
 ### 其他变更
 
 - 功能建议的表单里，“截图或草图”改成必填，排在“期望的效果”后面。
+- nsh 从 0.8.1 升到 0.9.0：本机开发、CI、发版都用这个版本。
 
 <!-- en -->
+
+### Improvements
+
+- Where the window is taller than what the home page shows, the record of use stands at the foot of the page.
+
+### Bug fixes
+
+- In a maximized window the record of use on the home page was blank. The gap between its squares went to the plot as a share it does not take, and in a wide window that share passed one, which laid the squares out narrower than nothing. The grid draws at any width now.
 
 ### Chores
 
 - In the feature proposal form, the screenshot is required and comes right after what you expect it to do.
+- nsh is upgraded from 0.8.1 to 0.9.0, for development, CI and releases alike.
 
 ## [1.2.1] - 2026-12-09
 

@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 90
     env:
       # The nsh the app is developed with, the one the README names.
-      NSH_VERSION: v0.8.1
+      NSH_VERSION: v0.9.0
     steps:
       - uses: actions/checkout@v7
 
