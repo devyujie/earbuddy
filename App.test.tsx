@@ -160,7 +160,7 @@ test("the about page says what the app is, in the middle of the page, and holds 
   expect(app.shows("id:page-about >> id:update-action")).toBe(true);
 });
 
-test("the search at the top of the settings finds a setting and takes the page to its row", async () => {
+test("the search at the top of the settings finds a setting and takes the page to its row; a page come back to is at its top again", async () => {
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({}) });
   const word = (zh: string, en: string) => (app.texts().includes("设置") ? zh : en);
   await app.press(word("设置", "Settings"));
@@ -178,6 +178,14 @@ test("the search at the top of the settings finds a setting and takes the page t
   await app.waitUntil(() => {
     const after = app.layout("id:reset");
     return after !== null && !after.clipped && after.y >= 0 && after.y < 720;
+  }, { timeout: 4000 });
+
+  // Gone away from and come back to, the page stands at its top again: where the row was when the page was first shown. (The page kept the place it was left at until 2026-12-10.)
+  await app.press(word("首页", "Home"));
+  await app.press(word("设置", "Settings"));
+  await app.waitUntil(() => {
+    const again = app.layout("id:reset");
+    return again !== null && before !== null && again.y === before.y;
   }, { timeout: 4000 });
 });
 
