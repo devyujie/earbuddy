@@ -54,7 +54,7 @@
 - 写时刻用 nsh 的 `Intl`（`new Intl.DateTimeFormat(语言, { timeZone, hourCycle })`，时区和小时制取自 `localeSettings()`）：`timeZone` 只认设备自己的时区、`UTC`、`+08:00` 这种偏移，以及 `nsh.json` 的 `timeZones` 列出的名字，写别的会抛 `RangeError`；它不翻译月份（`zh-CN` 也给出 `Dec 5`），也没有“上午/下午”。所以 EarBuddy 只用它的 `formatToParts` 取数字，文字自己拼（`src/lib/moment.ts`）。无头测试里设备时区是 `UTC`。按 12 小时制它也不给“上午/午前/오후”：`dayPeriod` 只有 `AM`、`PM`，所以半天的名字和它在时间前还是后也自己写（`timeText`）。`hourCycle` 取自 `localeSettings()`；设置里固定 12 或 24 小时制，就是把这个值换掉，别处不用管。
 - 进度条用 `nsh/base` 的 `Progress`（`src/ui/kit.tsx` 的 `Bar`）：比重用 `value`；大小未知时 `indeterminate`，指示条的宽度由 `indicatorClass` 的 `w-1/3` 给，位移用一个无限往复的动画值。动效关着时（`motion()` 为假）它停在正中。比重、颜色这些要写在传给它的属性表达式里：在组件体里先算好再传，传的只是创建时的那一个值，之后不再变。
 - 要逐帧动的图形用 `Canvas`，把动画值直接交给 `draw(cx)`：`cx.arc` 的起止角可以是动画值，之后不用再调 `draw`，运行时在 UI 线程跟着它画，应用再忙它也按着时钟走（电量环的弧，`src/ui/charge.tsx`）。同一个值派生成别的一律用 `.mul()`、`.add()`：没有 `.multiply`（`Animated.multiply` 是静态的另一个）。派生的节点在组件体里做一次后绑进 `style`；卸载时 `cleanup(() => value.stop())`。
-- `nsh/base` 的 `Tabs` 自带的指示条走多远就花多长时间，隔两页时落在页面内容后面。不传 `indicatorClass`、`indicatorStyle` 就没有指示条；EarBuddy 在 `Tabs` 里自己放一个 `absolute` 的视图当高亮块，`translate` 加固定 110 ms 的过渡，是 `Tabs` 的第一个子节点，宽度跟列表一样（`src/ui/Shell.tsx` 的 `nav-lens`）。
+- `nsh/base` 的 `Tabs` 自带的指示条走多远就花多长时间，隔两页时落在页面内容后面。不传 `indicatorClass`、`indicatorStyle` 就没有指示条。EarBuddy 的侧栏不用指示条，也不让任何东西滑动（`src/ui/Shell.tsx` 的 `Item`）：每一行自己画底色，按选没选中淡入淡出（120 ms，`opacity` 过渡），图标画两层、亮的那层淡入，文字的颜色也做过渡，三样同一时刻变。字重没法过渡，只能立刻换。2026-12-10 之前是一块高亮块靠 `translate` 滑过去：隔一项切换时掠过中间那一行，看着像闪，而且总比立刻变亮的文字晚到；更早那条带回弹的曲线还让它在 38 点的行程上过头约一个像素再滑回来，用户看着像在抖。
 - 一个视图只认它最初绑定的那组动画节点，在 `computed` 里重建的节点到不了它。颜色不要放进动画图，运行时切外观后文字颜色不会跟着变。
 - 弹簧只在离目标 0.001 以内才算静止。要干脆的结束，用定时器收尾。
 - 平铺的 `<View>` 上的 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel` 对整次按压都上报。拖动 10 pt 之后，按压会被取消。
