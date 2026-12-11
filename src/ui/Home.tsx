@@ -36,8 +36,9 @@ export function Home() {
     if (page() === "home" && mainShown() === true) shown.update((count) => count + 1);
   });
   const topmost = useTopmost(() => page() === "home");
+  // No scroll bar (2026-12-11): the page is a windowful wherever the window is tall enough for it, so there is nothing for one to tell; a shorter window still scrolls it, by the wheel or a finger.
   return (
-    <Scroll ref={topmost} class="min-h-0 flex-1" contentClass="flex-col grow px-8 py-6">
+    <Scroll ref={topmost} scrollbar={false} class="min-h-0 flex-1" contentClass="flex-col grow px-8 py-6">
       <If when={!read()}>{() => <Waiting />}</If>
       <If when={read() && device() === null}>{() => <NoEarbuds />}</If>
       <If when={read() && device() !== null}>{() => <Charge device={device} shown={shown} />}</If>

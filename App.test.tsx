@@ -699,6 +699,40 @@ test("with nothing paired the devices page shows one line that says so, in the m
   expect(app.texts()).toContain(word("配对过 1 台", "1 paired"));
 });
 
+test("the home page is held whole by a window as large as a maximized one, with nothing to scroll, and the least window still scrolls it", async () => {
+  // A headless run draws nothing, so what is read is what the page lays out: the home page draws no scroll bar since 2026-12-11 (nsh's is drawn along the right edge of its view, and only while a view with more than a windowful scrolls), so where nothing can scroll there is nothing that a bar could be mistaken for.
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const opened = (width: number, height: number) => open("./App.tsx", { ...DESKTOP, width, height, storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) }, modules: devices });
+  const drawn = (app: Awaited<ReturnType<typeof open>>) => app.waitUntil(() => (app.layout("id:usage-grid")?.width ?? 0) > 0, { timeout: 6000 });
+  // Windows as large as a maximized one: about the one the owner's screen gives, and a larger.
+  for (const [width, height] of [
+    [1600, 866],
+    [1920, 1080],
+  ]) {
+    const app = await opened(width, height);
+    await drawn(app);
+    const page = app.layout("id:page-home")!;
+    const record = app.layout("id:usage-heat")!;
+    const grid = app.layout("id:usage-grid")!;
+    // Nothing of the page passes the page's edges: the record's bottom is the page's own less its padding, and the grid ends where the record does, inside the page's right edge.
+    expect(Math.abs(record.y + record.height - (page.y + page.height - 24))).toBeLessThan(1);
+    expect(grid.y + grid.height).toBeLessThanOrEqual(record.y + record.height);
+    expect(Math.abs(grid.x + grid.width - (record.x + record.width))).toBeLessThan(1);
+    expect(record.x + record.width).toBeLessThan(page.x + page.width);
+    // So there is nothing to scroll, and nothing for a bar to tell.
+    await expect(app.scroll("id:page-home", 1)).rejects.toThrow("cannot scroll by 1: it is at 0 of 0");
+  }
+  // The least window there can be shows less of the page than there is: without a bar it still scrolls, and at its end the record stands at the foot.
+  const least = await opened(900, 620);
+  await drawn(least);
+  const before = least.layout("id:usage-heat")!;
+  await least.scroll("id:page-home", 400);
+  const page = least.layout("id:page-home")!;
+  const after = least.layout("id:usage-heat")!;
+  expect(before.y - after.y).toBeGreaterThan(0);
+  expect(Math.abs(after.y + after.height - (page.y + page.height - 24))).toBeLessThan(1);
+});
+
 test("the mark in a ring can be dragged from its ring while the earbuds are connected, and not once they are away", async () => {
   // Connected and saying its charge: the two charges as one ring, so there is one mark.
   reported = { devices: [earbuds({ batteries: [{ role: "left", level: 40 }, { role: "right", level: 35 }], lowest: 35 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
