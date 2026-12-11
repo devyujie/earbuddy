@@ -8,7 +8,7 @@ import { settings } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRing } from "./charge";
-import { ActionRow, Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
+import { Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
 import { UsageHeat } from "./UsageHeat";
 
 /**
@@ -56,24 +56,21 @@ function Waiting() {
 }
 
 /**
- * Nothing paired, or nothing Windows tells of: where to pair, a way to read
- * again, and the record of what use there was. The explanations of what is
- * read (where to pair, what is read, how often, what is supported) stood
- * here until 2026-12-11: on a first install the page is to say one thing,
- * how to get earbuds onto it. The "Devices" page says what was read of a
- * device, one at a time, under its "Details".
+ * Nothing paired, or nothing Windows tells of: one sentence that says how to
+ * get earbuds onto the page, and under it the way to read again, both in
+ * the middle of the page. The page's title, a note by the button and the
+ * record of use stood here too until 2026-12-11, and the sentence said as
+ * well how often the charge is read: on a first install the page is to say
+ * one thing and no more. What is read of a device is on the "Devices" page,
+ * one at a time, under its "Details".
  */
 function NoEarbuds() {
   return (
-    <View class="flex-col flex-1">
-      <PageHead title={() => s("noEarbuds")} />
-      <Lede>
-        <Text class={ROLE.lede}>{s("noEarbudsLede", { n: settings().intervalSeconds })}</Text>
-      </Lede>
-      <ActionRow note={s("pairedNote")}>
+    <View testID="home-empty" class="flex flex-1 flex-col items-center justify-center">
+      <Text class={`${ROLE.lede} max-w-[672px] text-center`}>{s("noEarbudsLede")}</Text>
+      <View testID="home-rescan" class="mt-5 flex-row">
         <ReadButton label={s("rescan")} done={s("readDone")} filled />
-      </ActionRow>
-      <UsageHeat />
+      </View>
     </View>
   );
 }

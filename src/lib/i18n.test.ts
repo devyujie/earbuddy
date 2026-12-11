@@ -63,3 +63,19 @@ test("every string has a line in each language, and a placeholder in one is in t
   expect(MONTHS).toHaveLength(12);
   for (const language of ["zh", "en", "ja", "ko"] as const) expect(WEEKDAYS[language]).toHaveLength(7);
 });
+
+test("with nothing paired the devices page says one line and the home page one sentence, in the words of each language", async () => {
+  // The line is as the owner wrote it in Chinese. The sentence says how to get earbuds onto the page, and since 2026-12-11 no longer how often the charge is read.
+  const said = [
+    ["zh", "暂无连接设备", "在 Windows 里配对耳机并连上，它就会出现在这里。"],
+    ["en", "No devices connected yet", "Pair earbuds in Windows and connect them, and they show up here."],
+    ["ja", "接続中のデバイスはまだありません", "Windows でイヤホンをペアリングして接続すると、ここに表示されます。"],
+    ["ko", "아직 연결된 기기가 없습니다", "Windows에서 이어폰을 페어링해 연결하면 여기에 표시됩니다."],
+  ] as const;
+  for (const [language, line, sentence] of said) {
+    await update({ language });
+    expect(s("noConnectedDevices")).toBe(line);
+    expect(s("noEarbudsLede")).toBe(sentence);
+  }
+  await update({ language: "system" });
+});

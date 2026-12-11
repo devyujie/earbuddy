@@ -58,7 +58,6 @@ export const strings = {
   disconnected: w("未连接", "Not connected", "未接続", "연결 안 됨"),
   noBattery: w("未上报电量", "No battery reported", "残量の報告なし", "잔량이 보고되지 않음"),
   noDevices: w("没有已配对的蓝牙耳机", "No paired Bluetooth devices", "ペアリング済みの Bluetooth デバイスはありません", "페어링된 Bluetooth 기기가 없습니다"),
-  noDevicesHint: w("在 Windows 设置里配对耳机后，它会出现在这里。", "Pair a device in Windows settings and it shows up here.", "Windows の設定でイヤホンをペアリングすると、ここに表示されます。", "Windows 설정에서 기기를 페어링하면 여기에 표시됩니다."),
   noBluetooth: w("此电脑的蓝牙不可用或已关闭", "Bluetooth is off or not available on this computer", "この PC では Bluetooth がオフか、利用できません", "이 PC에서 Bluetooth가 꺼져 있거나 사용할 수 없습니다"),
   reading: w("正在读取设备…", "Reading devices…", "デバイスを読み込み中…", "기기를 읽는 중…"),
   left: w("左耳", "Left", "左", "왼쪽"),
@@ -130,10 +129,8 @@ export const strings = {
   waitingShort: w("等待电量", "Waiting for charge", "残量を待っています", "잔량 대기"),
   sideEmpty: w("在 Windows 里配对耳机后，它会出现在这里。", "Pair earbuds in Windows and they show up here.", "Windows でイヤホンをペアリングすると、ここに表示されます。", "Windows 설정에서 이어폰을 페어링하면 여기에 표시됩니다."),
   noReadingShort: w("还没有读到电量。把耳机放回充电盒再取出，通常会读到。", "No charge read yet. Putting the earbuds back in the case and out again usually does it.", "まだ残量を読み取っていません。ケースに戻してから取り出すと、たいてい読み取れます。", "아직 잔량을 읽지 못했습니다. 충전 케이스에 넣었다가 다시 꺼내면 대개 읽힙니다."),
-  // Home.
-  noEarbuds: w("还没有耳机", "No earbuds yet", "イヤホンがまだありません", "아직 이어폰이 없음"),
-  noEarbudsLede: w("在 Windows 里配对耳机并连上，它就会出现在这里，电量每 {n} 秒读一次。", "Pair earbuds in Windows and connect them, and they show up here; the charge is read every {n} s.", "Windows でイヤホンをペアリングして接続すると、ここに表示されます。残量は {n} 秒ごとに読み込みます。", "Windows에서 이어폰을 페어링해 연결하면 여기에 표시됩니다. 잔량은 {n}초마다 읽습니다."),
-  pairedNote: w("配对过但暂时没连着的耳机，会列在“设备”里。", "Earbuds that are paired and away for now are listed under Devices.", "ペアリング済みで今は接続していないイヤホンは、「デバイス」に表示されます。", "페어링되었지만 지금 연결되지 않은 이어폰은 '기기'에 표시됩니다."),
+  // Home. With nothing paired, the one sentence on the page; it said too how often the charge is read until 2026-12-11.
+  noEarbudsLede: w("在 Windows 里配对耳机并连上，它就会出现在这里。", "Pair earbuds in Windows and connect them, and they show up here.", "Windows でイヤホンをペアリングして接続すると、ここに表示されます。", "Windows에서 이어폰을 페어링해 연결하면 여기에 표시됩니다."),
   rescan: w("重新扫描", "Rescan", "再スキャン", "다시 검색"),
   readDone: w("已读取", "Read", "読み込み済み", "읽음"),
   batteryHint: w("只有耳机已连接并且向 Windows 上报电量时才会显示百分比。", "A percentage shows only while a device is connected and reports its battery to Windows.", "接続中で、Windows に残量を報告しているときだけパーセントが表示されます。", "연결되어 있고 Windows에 잔량을 보고할 때만 백분율이 표시됩니다."),
@@ -147,8 +144,9 @@ export const strings = {
   ledeLow: w("{charge}，电量偏低，可以充电了。", "{charge}: the charge is low; time to charge.", "{charge}。残量が少なくなっています。そろそろ充電してください。", "{charge}. 잔량이 부족합니다. 충전하시는 게 좋습니다."),
   ledeBelow: w("{charge}，已经低于 {threshold}%，该充电了。", "{charge}: under the line of {threshold}%; charge now.", "{charge}。{threshold}% を下回りました。充電してください。", "{charge}. {threshold}% 미만입니다. 충전해 주세요."),
   ledeAway: w("耳机现在没有连着。上次连接 {time}。", "The earbuds are not connected now. Last connected: {time}.", "イヤホンは今接続されていません。最終接続は {time} です。", "이어폰이 지금 연결되어 있지 않습니다. 마지막 연결: {time}."),
-  // Devices.
+  // Devices. With nothing paired, the one line on the page.
   pairedCount: w("配对过 {n} 台", "{n} paired", "{n} 台とペアリング済み", "{n}대 페어링됨"),
+  noConnectedDevices: w("暂无连接设备", "No devices connected yet", "接続中のデバイスはまだありません", "아직 연결된 기기가 없습니다"),
   pairedEarbuds: w("这台电脑配对过的耳机", "Earbuds paired with this computer", "この PC とペアリングしたイヤホン", "이 PC와 페어링한 이어폰"),
   details: w("查看详情", "Details", "詳細", "자세히"),
   deviceDetails: w("设备详情", "Device details", "デバイスの詳細", "기기 상세"),

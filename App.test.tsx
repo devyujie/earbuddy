@@ -444,9 +444,9 @@ test("a device's details open in a dialog from its row, and the dialog's close b
 });
 
 test("without an earbud connected the record still changes day at midnight", async () => {
-  // Ten seconds to midnight by the clock of the system.
+  // Ten seconds to midnight by the clock of the system. The earbuds are paired and away, so none is connected: with nothing paired the home page shows no record since 2026-12-11, only its one sentence and the way to read again.
   const start = new Date(2026, 11, 7, 23, 59, 50).getTime();
-  reported = { devices: [], bluetoothAvailable: true, scannedAt: start / 1000 };
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: start / 1000 })], bluetoothAvailable: true, scannedAt: start / 1000 };
   const app = await open("./App.tsx", {
     ...DESKTOP,
     clock: { time: start },
@@ -455,6 +455,7 @@ test("without an earbud connected the record still changes day at midnight", asy
   });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
   await until(() => app.texts().includes(word("今天 1 小时", "Today 1 h")));
+  expect(app.texts().some((text) => text === word("未连接", "Not connected"))).toBe(true);
   // Midnight passes: the day the page speaks of is the new one, which has no use yet.
   await app.clock!.fastForward(20_000);
   await until(() => app.texts().includes(word("今天 不到 1 分钟", "Today under a minute")));
@@ -462,27 +463,115 @@ test("without an earbud connected the record still changes day at midnight", asy
 });
 
 test("the record of use stands at the foot of its page, its grid as wide as the record", async () => {
-  // With the earbuds paired and away, and with nothing paired: the record is on both pages. How its grid lays out in a window far wider (where its squares drew none until 2026-12-10) is the grid's own arithmetic, which `src/ui/heatmap.test.ts` reads: the headless window is the app's usual one.
-  const readings: Snapshot[] = [
-    { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_793_990_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 },
-    { devices: [], bluetoothAvailable: true, scannedAt: 1_794_000_000 },
-  ];
-  for (const reading of readings) {
-    reported = reading;
-    const app = await open("./App.tsx", { ...DESKTOP, storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) }, modules: devices });
-    await app.waitUntil(() => (app.layout("id:usage-grid")?.width ?? 0) > 0, { timeout: 6000 });
-    const page = app.layout("id:page-home")!;
-    const record = app.layout("id:usage-heat")!;
-    const grid = app.layout("id:usage-grid")!;
-    // At the foot: the page's bottom less its own padding.
-    expect(Math.abs(record.y + record.height - (page.y + page.height - 24))).toBeLessThan(1);
-    // As wide as the record: the weekday names stand in their column (28 points and 3 of room) before the grid, and the grid runs to the record's right edge.
-    expect(grid.x - record.x).toBe(31);
-    expect(Math.abs(grid.x + grid.width - (record.x + record.width))).toBeLessThan(1);
-    // One row a weekday, each of its squares at their largest in a window of this width: seven of thirteen points, and the room between them.
-    expect(grid.height).toBeGreaterThan(7 * 13);
-    expect(grid.height).toBeLessThan(7 * 13 + 6 * 4 + 1);
+  // With the earbuds paired and away: the record is on the page of the earbuds the tray follows (with nothing paired the home page shows none, since 2026-12-11). How its grid lays out in a window far wider (where its squares drew none until 2026-12-10) is the grid's own arithmetic, which `src/ui/heatmap.test.ts` reads: the headless window is the app's usual one.
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_793_990_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const app = await open("./App.tsx", { ...DESKTOP, storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) }, modules: devices });
+  await app.waitUntil(() => (app.layout("id:usage-grid")?.width ?? 0) > 0, { timeout: 6000 });
+  const page = app.layout("id:page-home")!;
+  const record = app.layout("id:usage-heat")!;
+  const grid = app.layout("id:usage-grid")!;
+  // At the foot: the page's bottom less its own padding.
+  expect(Math.abs(record.y + record.height - (page.y + page.height - 24))).toBeLessThan(1);
+  // As wide as the record: the weekday names stand in their column (28 points and 3 of room) before the grid, and the grid runs to the record's right edge.
+  expect(grid.x - record.x).toBe(31);
+  expect(Math.abs(grid.x + grid.width - (record.x + record.width))).toBeLessThan(1);
+  // One row a weekday, each of its squares at their largest in a window of this width: seven of thirteen points, and the room between them.
+  expect(grid.height).toBeGreaterThan(7 * 13);
+  expect(grid.height).toBeLessThan(7 * 13 + 6 * 4 + 1);
+});
+
+/** The texts that came to the window between two readings of it: those `after` has that `before` holds no copy of, in order. A page left stays with all its words, so what a page come to says is read this way. */
+function cameWith(before: readonly string[], after: readonly string[]): string[] {
+  const left = [...before];
+  return after.filter((text) => {
+    const at = left.indexOf(text);
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+}
+
+test("with nothing paired the home page shows one sentence and under it a filled way to read again, both in the middle of the page, and no record of use, no title and no note", async () => {
+  reported = { devices: [], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  // The readings a press asks for (the sidebar's mark asks the same way): the button is to ask for one.
+  let readings = 0;
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: { "earbuddy-native": { ...devices["earbuddy-native"], "Bluetooth.refresh": () => (readings++, reported) } } });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  const said = word("在 Windows 里配对耳机并连上，它就会出现在这里。", "Pair earbuds in Windows and connect them, and they show up here.");
+  const again = word("重新扫描", "Rescan");
+  // Until the first reading arrives there is no saying that nothing is paired; once it has, the page is the sentence and the button.
+  await until(() => app.layout("id:home-rescan") !== null);
+  expect(readings).toBe(0);
+  expect(app.layout(`id:page-home >> text:${said}`)).not.toBeNull();
+  expect(app.layout(`id:page-home >> text:${again}`)).not.toBeNull();
+  // Nothing else: no title over the sentence, no note by the button, no record of use, and nothing of how often the charge is read. All stood here until 2026-12-11.
+  expect(app.layout("id:usage-heat")).toBeNull();
+  for (const gone of [word("还没有耳机", "No earbuds yet"), word("使用记录", "Usage"), word("配对过但暂时没连着的耳机", "paired and away for now"), word("秒读一次", "read every")]) {
+    expect(app.texts().some((text) => text.includes(gone))).toBe(false);
   }
+  // In the middle of the page: each centred across it, and the two of them together midway between its top and its bottom, the sentence over the button a step apart.
+  const page = app.layout("id:page-home")!;
+  const line = app.layout(`id:page-home >> text:${said}`)!;
+  const button = app.layout("id:home-rescan")!;
+  const across = (laid: { x: number; width: number }) => Math.abs(laid.x + laid.width / 2 - (page.x + page.width / 2));
+  expect(across(line)).toBeLessThan(1);
+  expect(across(button)).toBeLessThan(1);
+  expect(Math.abs((line.y + button.y + button.height) / 2 - (page.y + page.height / 2))).toBeLessThan(1);
+  const step = button.y - (line.y + line.height);
+  expect(step).toBeGreaterThan(0);
+  expect(step).toBeLessThan(32);
+  // The button is filled: its words take the fill's ink, white where the runner's light appearance has an outline button's take the foreground.
+  expect(app.spanStyle(`id:home-rescan >> text:${again}`).color.slice(0, 7).toLowerCase()).toBe("#ffffff");
+  // A press reads the devices again, and goes on doing so.
+  await app.press(`id:page-home >> text:${again}`);
+  expect(readings).toBe(1);
+  expect(app.layout(`id:page-home >> text:${again}`)).not.toBeNull();
+
+  // Earbuds get paired and the next reading finds them: the page is the one of their charge, as it always was, with its record of use, and none of what said nothing was paired.
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  await app.press("id:device-refresh");
+  await until(() => app.texts().some((text) => text === word("已连接", "Connected")));
+  expect(app.layout(`id:page-home >> text:${said}`)).toBeNull();
+  expect(app.layout("id:page-home >> id:usage-heat")).not.toBeNull();
+  expect(app.texts()).toContain(word("使用记录", "Usage"));
+});
+
+test("with nothing paired the devices page shows one line that says so, in the middle of the page, and counts nothing beside its title; with no Bluetooth the line says that instead, and once a device is paired the list and its count are back", async () => {
+  reported = { devices: [], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  const title = word("设备", "Devices");
+  const line = word("暂无连接设备", "No devices connected yet");
+  const off = word("此电脑的蓝牙不可用或已关闭", "Bluetooth is off or not available on this computer");
+  // Until the first reading arrives nothing is paired for all the page knows; the home page's button stands once it has.
+  await until(() => app.layout("id:home-rescan") !== null);
+  const before = app.texts();
+  await app.press(title);
+  await until(() => app.layout(`id:page-devices >> text:${line}`) !== null);
+  // The page says one thing, its title aside: not the two lines it said until 2026-12-11, and beside the title no count of "0".
+  expect(cameWith(before, app.texts())).toEqual([title, line]);
+  // The line stands in the middle of the page, across it and down it.
+  const page = app.layout("id:page-devices")!;
+  const shown = app.layout(`id:page-devices >> text:${line}`)!;
+  expect(Math.abs(shown.x + shown.width / 2 - (page.x + page.width / 2))).toBeLessThan(1);
+  expect(Math.abs(shown.y + shown.height / 2 - (page.y + page.height / 2))).toBeLessThan(1);
+
+  // A computer without Bluetooth is told so by the one line, in the same place.
+  reported = { devices: [], bluetoothAvailable: false, scannedAt: 1_794_000_000 };
+  await app.press("id:device-refresh");
+  await until(() => app.layout(`id:page-devices >> text:${off}`) !== null);
+  expect(app.layout(`id:page-devices >> text:${line}`)).toBeNull();
+  const told = app.layout(`id:page-devices >> text:${off}`)!;
+  expect(Math.abs(told.x + told.width / 2 - (page.x + page.width / 2))).toBeLessThan(1);
+  expect(Math.abs(told.y + told.height / 2 - (page.y + page.height / 2))).toBeLessThan(1);
+
+  // A device gets paired: the line goes, and the list is back with its count beside the title. (The sidebar's mark turns for a moment after a reading, and takes no press meanwhile.)
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_793_990_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  await app.wait(1000);
+  await app.press("id:device-refresh");
+  await until(() => app.texts().includes(word("查看详情", "Details")));
+  expect(app.layout("id:devices-empty")).toBeNull();
+  expect(app.texts()).toContain(word("配对过 1 台", "1 paired"));
 });
 
 test("the mark in a ring can be dragged from its ring while the earbuds are connected, and not once they are away", async () => {
