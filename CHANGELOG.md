@@ -19,6 +19,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 设置页的每一类设置是一张圆角卡片：标题在卡片上面，卡片里一行是一项，行与行之间是一条两端不顶到卡片边缘的细线。哪一项属于哪一类，一眼看得清。
 - 侧栏切换页面时，底色在选中的那一项原地淡入，不再从上一项滑过去：隔一项切换时不再掠过中间那一项，底色、图标和文字同时变。
 - 切换到哪个页面，哪个页面都立刻回到最顶部。设置页原来会停在上次看到的位置。
+- 托盘图标的右键菜单多了「关于」，和侧栏一样能直接打开关于页。
 - 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
 
 ### 问题修复
@@ -45,6 +46,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - On the settings page every group of settings is a rounded card: its title stands above it, each setting is a row on it, and the line from one row to the next keeps clear of the card's edges. Which setting belongs to which group reads at a glance.
 - On a change of page in the sidebar the light fades in under the row chosen, where it is, instead of sliding there from the row left: over two rows it no longer passes under the one between, and the light, the mark and the words change together.
 - A page come back to stands at its top again, at once. The Settings page used to stay where it was left.
+- The tray icon's menu has About too, and opens its page, as the sidebar does.
 - The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.
 
 ### Bug Fixes
