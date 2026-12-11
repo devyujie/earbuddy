@@ -1,5 +1,5 @@
 import { Text, View, effect, lifecycle, token, untracked, type Accessor } from "nsh";
-import { Bar, Grid, Plot, PlotLabel } from "nsh/base/plot";
+import { Bar, Grid, Plot } from "nsh/base/plot";
 import { s } from "../lib/i18n";
 import { page } from "../state/app";
 import { followOutput, monitor, output } from "../state/monitor";
@@ -40,6 +40,10 @@ interface Moment {
   over: boolean;
 }
 
+/** How tall the columns' plot is, in points, and the room its number takes beside it: the number's line is set down from the plot's top as far as the line is. */
+const PLOT = 112;
+const LABEL_ROOM = 16;
+
 /** One row per column of the meter, the oldest first. */
 const moments = (): Moment[] => output().moments.map((moment) => ({ moment, over: moment !== null && moment >= LINE }));
 
@@ -73,7 +77,6 @@ export function SoundMeter(props: { away: Accessor<boolean> }) {
     return now === "away" ? "—" : now === "quiet" ? `<${FLOOR}` : `${Math.round(level())}`;
   };
   const muted = (): Record<string, string> => ({ color: token(standing() === "away" || standing() === "quiet" ? "muted-foreground" : "foreground") });
-  const line = () => ({ x: output().moments.length - 1, y: LINE, align: "right" as const, text: `${LINE}` });
 
   return (
     <View testID="sound" class="flex-1 flex-col rounded-xl p-5" style={cardStyle()}>
@@ -85,18 +88,25 @@ export function SoundMeter(props: { away: Accessor<boolean> }) {
             {word()}
           </Text>
         </View>
-        <View class="flex-row items-baseline gap-1">
+        <View class="flex-row items-center gap-1">
           <Text testID="sound-level" class="text-[24px] font-semibold leading-8 tabular-nums" style={muted()}>
             {number()}
           </Text>
           <Text class="text-sm leading-5 text-muted-foreground">{s("decibel")}</Text>
         </View>
       </View>
-      <Plot data={moments()} xScale={{ type: "band", paddingInner: 0.4 }} yScale={{ type: "linear", domain: [FLOOR, FULLEST] }} colorScale={colours()} interactive={false} accessibilityLabel={s("sound")} class="mt-3 h-28">
-        <Bar value="moment" base={FLOOR} cornerRadii={{ topLeft: 2, topRight: 2 }} color={(row: Moment) => (row.over ? "loud" : "ok")} />
-        <Grid y={[LINE]} style={{ stroke: token("bad-mark"), strokeDasharray: "4 4" }} />
-        <PlotLabel class="-translate-y-full pr-0.5 text-[12px] leading-4 text-bad-text" texts={output().moments.length > 0 ? [line()] : undefined} />
-      </Plot>
+      {/* The columns, and the line's number at the line's end beside them. The number is the app's own text, not the plot's: it stands where it does whether anything was read or not, so the scale is said while the earbuds are away too. */}
+      <View class="mt-3 flex-row" style={{ height: PLOT }}>
+        <Plot data={moments()} xScale={{ type: "band", paddingInner: 0.4 }} yScale={{ type: "linear", domain: [FLOOR, FULLEST] }} colorScale={colours()} interactive={false} accessibilityLabel={s("sound")} class="min-w-0 flex-1" style={{ height: PLOT }}>
+          <Bar value="moment" base={FLOOR} cornerRadii={{ topLeft: 2, topRight: 2 }} color={(row: Moment) => (row.over ? "loud" : "ok")} />
+          <Grid y={[LINE]} style={{ stroke: token("bad-mark"), strokeDasharray: "4 4" }} />
+        </Plot>
+        <View class="ml-2 w-5 shrink-0" style={{ paddingTop: (PLOT * (FULLEST - LINE)) / (FULLEST - FLOOR) - LABEL_ROOM / 2 }}>
+          <Text testID="sound-line" class="text-[12px] leading-4 tabular-nums text-bad-text">
+            {LINE}
+          </Text>
+        </View>
+      </View>
     </View>
   );
 }
