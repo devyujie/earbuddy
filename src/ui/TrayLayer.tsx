@@ -44,8 +44,8 @@ export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
  * the menu of the right click is here: each page of the window, then the
  * state of what the tray follows, a fresh reading, and how the app runs.
  * Call it once, in the app root
- * (outside the window, which may stay closed): its effect lives as long as
- * the app.
+ * (outside the window, which mostly stays out of sight): its effect lives
+ * as long as the app.
  *
  * The taskbar is told again only as what it shows changes: a reading that
  * moved no charge leaves the icon as it is, and a setting that changed

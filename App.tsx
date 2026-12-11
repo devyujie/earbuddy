@@ -1,6 +1,6 @@
 import { cleanup, mount, Notifications } from "nsh";
 import { Application, Window } from "nsh/desktop";
-import { bindMainWindow, focusMain, hideMain, mainShown, showMain } from "./src/state/app";
+import { bindMainWindow, dropMainWindow, hideMain, mainShown, showMain } from "./src/state/app";
 import { followAppearance } from "./src/state/appearance";
 import { checkNotifyPermission, startMonitor, watchLowBattery } from "./src/state/monitor";
 import { firstRun, loadSettings, settings } from "./src/state/settings";
@@ -18,7 +18,8 @@ import { checkLaunchAtLogin, setLaunchAtLogin, startTray } from "./src/ui/TrayLa
  */
 function App() {
   Application.setQuitMode("explicit");
-  const shown = () => mainShown() === true;
+  // The window exists from the moment the settings say how the app starts: shown, or kept out of sight until something asks for it.
+  const made = () => mainShown() !== null;
 
   startTray();
   startMonitor();
@@ -28,11 +29,11 @@ function App() {
   followUpdateNotices();
   void checkNotifyPermission();
   void checkLaunchAtLogin();
-  // The window waits for the settings, which say whether it opens at all.
+  // The window waits for the settings, which say whether it is shown at the start.
   void loadSettings().then(async () => {
     // A first run is as the defaults have it all, and one of them is kept by Windows: the app starts at sign-in.
     if (firstRun()) void setLaunchAtLogin(true);
-    // After a restart into an update the app comes back as it stood, the window shown or away; any other start follows the setting.
+    // After a restart into an update the app comes back as it stood, the window shown or away; any other start follows the setting. Either way the window is made now: kept out of sight, or shown once its first frame is drawn.
     const kept = await windowBeforeUpdate();
     if (mainShown() === null) mainShown.set(kept === null ? settings().showOnStart : kept === "shown");
   });
@@ -58,12 +59,13 @@ function App() {
       defaultSize={{ width: 1040, height: 720 }}
       minSize={{ width: 900, height: 620 }}
       defaultPosition="center"
-      open={shown()}
+      // Kept for as long as the app runs, out of sight while the app sits in the tray. Until 2026-12-11 the window closed whenever it went away, and each opening made another and laid it out again, which came up grey for a moment before the page did.
+      open={made()}
       closeOnPress={false}
       onClosePress={closeMain}
+      // A close is reported here only when the platform itself closed the window, which nothing in the app asks for (the close button hides it): there is none until the next showing makes another.
       onOpenChange={(event) => {
-        if (event.open) focusMain();
-        else hideMain();
+        if (!event.open) dropMainWindow();
       }}
       resizable
       // Where Windows can frost a window, the app draws on that; elsewhere the window is opaque and flat.
