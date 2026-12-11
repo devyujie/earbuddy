@@ -4,9 +4,9 @@ import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
 import { page } from "../state/app";
-import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
+import type { Appearance, CloseAction, HeatmapTheme, Hours, Language } from "../state/settings";
 import { INTERVALS, THRESHOLDS, settings, update } from "../state/settings";
-import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
+import { monitor, notifyPermission, requestNotifyPermission, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
 import { DiagnoseButton, ResetButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
@@ -16,7 +16,7 @@ import { SearchField, SettingsSearch } from "./SettingsSearch";
 /**
  * The settings page: what the tray shows and follows, how often it reads,
  * what it warns at, which language and look the app has, how the usage
- * heatmap looks, what the window's close button does, how it starts and
+ * heatmap looks, what the window's close button does, how it starts and)
  * whether it looks for an update, and at the end the device's address with
  * the report to copy. Each change takes effect at once and is saved. What
  * the app is and the update itself are on the about page.
@@ -34,9 +34,6 @@ const styles = (): readonly Segment<TrayMode>[] => [
   { value: "signal", label: s("signal"), tray: "signal" },
 ];
 
-/** How the two ways of reading a charge are named. */
-const SOURCE_NAME = (): Record<LevelSource, string> => ({ each: s("eachEar"), average: s("average") });
-
 /** How a pace reads: seconds under a minute, minutes from one. */
 function pace(seconds: number): string {
   return seconds < 60 ? t(`${seconds} 秒`, `${seconds} s`, `${seconds} 秒`, `${seconds}초`) : t(`${seconds / 60} 分钟`, `${seconds / 60} min`, `${seconds / 60} 分`, `${seconds / 60}분`);
@@ -45,9 +42,6 @@ function pace(seconds: number): string {
 /** The settings, each as it is now and as the person changes it. */
 export function SettingsPage() {
   const config = settings;
-  // The ways of reading a charge that make a difference for the device the tray shows.
-  const sources = (): readonly Segment<LevelSource>[] => sourcesOf(monitor.tray().device).map((value) => ({ value, label: SOURCE_NAME()[value] }));
-  const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
     <Page title={() => s("settings")} shown={() => page() === "settings"} top={<SearchField />}>
       {/* Each part is a card: its title over it, its rows on it, a line from one row to the next that keeps the rows' own room from the card's edges. No line over a card's first row. */}
@@ -61,9 +55,6 @@ export function SettingsPage() {
         </Row>
         <Row title={s("followDevice")} setting="device">
           <DropDown label={s("followDevice")} items={devices()} value={() => config().pinnedDevice ?? ""} onChange={(id) => void update({ pinnedDevice: id === "" ? null : id })} />
-        </Row>
-        <Row title={s("whichBattery")} setting="charge">
-          <Segmented<LevelSource> label={s("whichBattery")} options={sources()} value={source} onChange={(next) => void update({ source: next })} />
         </Row>
       </Group>
 

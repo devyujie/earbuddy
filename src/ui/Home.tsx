@@ -1,22 +1,21 @@
 import { Scroll, effect, signal, Text, type Accessor, View } from "nsh";
-import type { Battery, Device } from "earbuddy-native";
+import type { Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { momentText } from "../lib/moment";
 import { page } from "../state/app";
-import { levelOf, linkOf, lowestOf, monitor, roleLabel, stateOf } from "../state/monitor";
+import { levelOf, linkOf, monitor, roleLabel, stateOf } from "../state/monitor";
 import { settings } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
-import { ChargeRings, type ChargeRing } from "./charge";
-import type { GlyphName } from "./glyphs";
+import { ChargeRing } from "./charge";
 import { ActionRow, Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
 import { UsageHeat } from "./UsageHeat";
 
 /**
- * The home page: the earbuds the tray follows, each earbud's charge as a
- * large ring in the middle of the page with the earbud's mark in it, what
- * tells of the connection above, and the record of use below. What explains
- * a reading is on the other pages. It is all views and text, so it costs
+ * The home page: the earbuds the tray follows, their charge as one large
+ * ring at the left of the page with the pair for its mark, what tells of
+ * the connection above, and the record of use below. What explains a
+ * reading is on the other pages. It is all views and text, so it costs
  * nothing to keep showing.
  *
  * The page holds a windowful at the least: where the window is taller than
@@ -29,7 +28,7 @@ export function Home() {
   // Until the first reading arrives, there is no saying that nothing is paired.
   const read = () => monitor.snapshot().scannedAt !== null;
   const device = () => monitor.tray().device;
-  // Each time this becomes the page shown (the first time too), the rings tell their charge again, and the page is read from its top.
+  // Each time this becomes the page shown (the first time too), the ring tells its charge again, and the page is read from its top.
   const shown = signal(0);
   effect(() => {
     if (page() === "home") shown.update((count) => count + 1);
@@ -79,43 +78,21 @@ function NoEarbuds() {
   );
 }
 
-/** What stands for an earbud in its ring: the earbud of its side, or the pair for a device named without a side. */
-function glyphOf(role: string): GlyphName {
-  return role === "left" ? "bud-left" : role === "right" ? "bud-right" : "buds";
-}
-
-/** A battery as its ring shows it: named after its part, with its mark; `level` is what the ring says for it now. */
-function asRing(battery: Battery, level: number | null): ChargeRing {
-  return { label: roleLabel(battery.role, battery.name), level, glyph: glyphOf(battery.role) };
-}
-
-/** What each device last reported, by its id: away from the computer it keeps its marks and their names, so that they do not change from one reading to the next and seem to flicker. */
-const reported = new Map<string, Battery[]>();
-
-/** A device and its charge as rings, what tells of the connection, and the record of its use. The other devices are on the page of their own. */
+/** A device and its charge as the one ring that shows it, what tells of the connection, and the record of its use. The other devices are on the page of their own. */
 function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number> }) {
   const device = props.device;
   const config = settings;
   const link = () => linkOf(device(), config().lowThreshold);
-  const rings = (): ChargeRing[] => {
-    const last = device();
-    if (last === null) return [];
-    if (last.batteries.length > 0) reported.set(last.id, last.batteries);
-    // What was last reported stands while nothing is: the same rings, with nothing to say.
-    const known = reported.get(last.id) ?? [];
-    // Only a connected device's charge is a reading. A node keeps the last charge it heard after the connection is gone, so away from the computer every ring is empty, as before the earbuds ever connected.
-    const read: Battery[] = last.connected === true ? last.batteries : [];
-    // The earbuds' average as one ring, or each earbud's own as its own.
-    if (config().source === "average" && known.length > 1) return [{ label: s("average"), level: levelOf({ ...last, batteries: read }, "average"), glyph: "buds" }];
-    if (known.length > 0) return known.map((battery) => asRing(battery, read.find((one) => one.role === battery.role)?.level ?? null));
-    // Nothing was ever read of it: the two earbuds as they will read, each empty.
-    return [{ label: s("left"), level: null, glyph: "bud-left" }, { label: s("right"), level: null, glyph: "bud-right" }];
+  // What the ring draws: the average of the earbuds' charges. Only a connected device's charge is a reading (a node keeps the last charge it heard after the connection is gone), so away from the computer the ring is empty, as before the earbuds ever connected.
+  const level = (): number | null => {
+    const now = device();
+    return now !== null && now.connected === true ? levelOf(now) : null;
   };
-  // The charges as the page names them in a line: each earbud's own (left 62%, right 58%), or one charge where there is one to name (the average as one ring; a device with a single charge).
+  // The charges as the page names them in a line: the average where the device has more than one, else its one charge (a speaker's, by the name the device gives it).
   const charge = (): string => {
     const now = device();
     if (now === null) return "";
-    if (config().source === "average" && now.batteries.length > 1) return s("chargeAverage", { level: levelOf(now, "average") ?? 0 });
+    if (now.batteries.length > 1) return s("chargeAverage", { level: levelOf(now) ?? 0 });
     return now.batteries.map((battery) => (battery.role === "unnamed" ? s("chargeWhole", { level: battery.level }) : `${roleLabel(battery.role, battery.name)} ${battery.level}%`)).join(listJoin());
   };
   // How the lowest of the charges stands: under the line, low, or enough (and whether it warns at all).
@@ -145,7 +122,9 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      <ChargeRings rings={rings} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
+      <View class="mt-10 flex-row items-start">
+        <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
+      </View>
       <UsageHeat />
     </View>
   );

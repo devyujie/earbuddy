@@ -1,13 +1,6 @@
 import { computed, signal, Storage, type Accessor } from "nsh";
 import type { TrayMode } from "../lib/trayIcons";
 
-/**
- * How a device's charge is read: each earbud's own (the tray shows the
- * lower of them), or the earbuds' average. Only a device that reports two
- * tells the two apart: for one that reports a single charge they are the same.
- */
-export type LevelSource = "each" | "average";
-
 /** The colors of the usage heatmap: as it comes (the look of the component it follows), or one of that component's other themes. */
 export type HeatmapTheme = "default" | "blue" | "orange" | "purple" | "red";
 
@@ -32,8 +25,6 @@ export interface Settings {
   hours: Hours;
   /** How the tray's icon shows the charge. */
   trayMode: TrayMode;
-  /** Which of a device's charges stands for it. */
-  source: LevelSource;
   /** The device the tray follows, by its address; `null` for whichever device is connected. Only devices that are audio are shown at all (the app reads earbuds; a mouse or a keyboard has no charge to show). */
   pinnedDevice: string | null;
   /** Seconds between two readings. */
@@ -63,7 +54,6 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: "system",
   hours: "system",
   trayMode: "percent",
-  source: "average",
   pinnedDevice: null,
   intervalSeconds: 5,
   lowThreshold: 20,
@@ -101,9 +91,6 @@ export function withSaved(saved: unknown, base: Settings = DEFAULT_SETTINGS): Se
   if (TRAY_MODES.includes(record.trayMode as TrayMode)) next.trayMode = record.trayMode as TrayMode;
   if (HOURS.includes(record.hours as Hours)) next.hours = record.hours as Hours;
   if (APPEARANCES.includes(record.appearance as Appearance)) next.appearance = record.appearance as Appearance;
-  // An earlier version had the lowest, one side's and the charging case's: each is an earbud's own now, and the average stays what it was.
-  if (record.source === "average") next.source = "average";
-  else if (typeof record.source === "string") next.source = "each";
   if (HEATMAP_THEMES.includes(record.heatmapTheme as HeatmapTheme)) next.heatmapTheme = record.heatmapTheme as HeatmapTheme;
   if (CLOSE_ACTIONS.includes(record.closeAction as CloseAction)) next.closeAction = record.closeAction as CloseAction;
   if ("pinnedDevice" in record) next.pinnedDevice = typeof record.pinnedDevice === "string" ? record.pinnedDevice : null;
