@@ -14,7 +14,9 @@ import { Card, Facts, NameCell, Page, ROLE, Section, Status, TableHead, Tr } fro
  * The devices page: every device paired with this computer, as Windows
  * reports it, for when a reading needs explaining (a device that is away,
  * one that never reports a battery, a machine without Bluetooth). A row's
- * "Details" opens a dialog with all that was read of the device.
+ * "Details" opens a dialog with all that was read of the device. With
+ * nothing paired, the page is one line in its middle that says so (until
+ * 2026-12-11 a second line stood under it, and the title counted "0").
  */
 
 /** The device whose details are shown, by its id; `null` with no dialog. */
@@ -26,30 +28,40 @@ export function Devices() {
   const read = () => snapshot().scannedAt !== null;
   const total = () => snapshot().devices.length;
   const detail = () => monitor.devices().find((device) => device.id === opened()) ?? null;
+  // Beside the title: how many are paired. Until the first reading arrives, that they are being read. With nothing paired there is no count: there is no list to count for.
+  const count = (
+    <If when={!read() || total() > 0}>
+      <Text class={ROLE.meta}>{read() ? s("pairedCount", { n: total() }) : s("reading")}</Text>
+    </If>
+  );
+  // Nothing paired: one line in the middle of the page, and nothing else on the page to explain it. A computer without Bluetooth is told so in the same place. The line stands over the page rather than in its scroll: the scroll is as tall as what it is given, so in it the line would stand just under the title.
+  const empty = (
+    <If when={read() && total() === 0}>
+      <View testID="devices-empty" class="pointer-events-none absolute bottom-0 left-0 right-0 top-0 flex-col items-center justify-center px-8">
+        <If when={!snapshot().bluetoothAvailable}>
+          <Text class={`${ROLE.lede} text-center`}>{s("noBluetooth")}</Text>
+        </If>
+        <If when={snapshot().bluetoothAvailable}>
+          <Text class={`${ROLE.lede} text-center`}>{s("noConnectedDevices")}</Text>
+        </If>
+      </View>
+    </If>
+  );
   return (
-    <Page title={() => s("devices")} shown={() => page() === "devices"} state={<Text class={ROLE.meta}>{read() ? s("pairedCount", { n: total() }) : s("reading")}</Text>}>
-      {/* Nothing paired: the word that says so stands alone, with no title of a list over it (there is no list). */}
-      <If when={read() && total() === 0}>
-        <View class="mt-3 flex-col">
-          <If when={!snapshot().bluetoothAvailable}>
-            <Text class={ROLE.lede}>{s("noBluetooth")}</Text>
-          </If>
-          <If when={snapshot().bluetoothAvailable}>
-            <Text class="text-sm font-medium leading-5">{s("noDevices")}</Text>
-            <Text class={`mt-1 ${ROLE.meta}`}>{s("noDevicesHint")}</Text>
-          </If>
-        </View>
-      </If>
-      <If when={total() > 0}>
-        <Section title={s("pairedEarbuds")} first>
-          <TableHead head={[s("colDevice"), s("colState"), s("colCharge"), s("lastConnected")]} />
-          <Each of={monitor.devices()} key={(device: Device) => device.id}>
-            {(device) => <One device={device} />}
-          </Each>
-        </Section>
-      </If>
-      <Details device={detail} />
-    </Page>
+    <View class="min-h-0 flex-1 flex-col">
+      <Page title={() => s("devices")} shown={() => page() === "devices"} state={count}>
+        <If when={total() > 0}>
+          <Section title={s("pairedEarbuds")} first>
+            <TableHead head={[s("colDevice"), s("colState"), s("colCharge"), s("lastConnected")]} />
+            <Each of={monitor.devices()} key={(device: Device) => device.id}>
+              {(device) => <One device={device} />}
+            </Each>
+          </Section>
+        </If>
+        <Details device={detail} />
+      </Page>
+      {empty}
+    </View>
   );
 }
 
