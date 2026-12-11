@@ -5,6 +5,7 @@
 import { expect, open, test } from "nsh/test";
 import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
+import { LICENCES } from "./src/lib/credits";
 import { REPO } from "./src/lib/repo";
 import type { Device, Snapshot } from "earbuddy-native";
 
@@ -146,6 +147,16 @@ test("the about page says what the app is, in the middle of the page, and holds 
   expect(app.texts().filter((text) => text === "CC BY 3.0").length).toBe(1);
   // The app's own code, Tabler's digits and the toast's sound.
   expect(app.texts().filter((text) => text === "MIT").length).toBe(3);
+  // What the app is made with: the framework, the language and the installer's maker, as the about page's thanks name them since 2026-12-11.
+  expect(app.texts()).toContain("Native Shell");
+  expect(app.texts().filter((text) => text === "Apache-2.0").length).toBe(1);
+  expect(app.texts()).toContain("Rust");
+  expect(app.texts()).toContain("MIT or Apache-2.0");
+  expect(app.texts()).toContain("Inno Setup");
+  expect(app.texts().filter((text) => text === "Inno Setup License").length).toBe(1);
+  // Under every name, one sentence of what it is used for, in the language of the interface: eight entries, eight sentences.
+  const uses = app.texts().filter((text) => /[.。]$/.test(text) && text.length < 80 && LICENCES.some((item) => Object.values(item.use).includes(text)));
+  expect(uses.length).toBe(LICENCES.length);
 
   await app.press("id:licences-close");
   expect(app.texts()).not.toContain("Lucide");

@@ -7,15 +7,36 @@ EarBuddy's own code is released under the MIT license; the full text is in [LICE
 <!-- overview:start -->
 ## Overview
 
-| Name | By | Licence | In the app |
-| --- | --- | --- | --- |
-| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | yes |
-| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | yes |
-| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | yes |
-| [cuelume](https://github.com/danielwh2/cuelume) | [Daniel Belyi](https://github.com/danielwh2) | [MIT](https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE) | yes |
-| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | no |
-| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc., Vercel's own terms | no |
+| Name | By | Licence | Used for | In the app |
+| --- | --- | --- | --- | --- |
+| [Native Shell](https://nsh.dev/) |  | [Apache-2.0](https://github.com/longbridge/nsh/blob/main/LICENSE-APACHE) | The framework this interface is drawn and run with. | yes |
+| [Rust](https://www.rust-lang.org/) |  | [MIT or Apache-2.0](https://github.com/rust-lang/rust/blob/master/LICENSE-APACHE) | The language the part that reads the earbuds' charge is written in. | yes |
+| [Inno Setup](https://jrsoftware.org/) |  | [Inno Setup License](https://jrsoftware.org/files/is/license.txt) | The tool that made the Windows installer. | yes |
+| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | The icons of the interface. | yes |
+| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | The earbuds in the tray icon. | yes |
+| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | The digits of the tray icon. | yes |
+| [cuelume](https://github.com/danielwh2/cuelume) | [Daniel Belyi](https://github.com/danielwh2) | [MIT](https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE) | The sound of a notice that all went well. | yes |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | What the interface's polish and motion were made after. | no |
+| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc., Vercel's own terms | What the interface's colors and spacing follow. | no |
 <!-- overview:end -->
+
+## Native Shell (nsh)
+
+- Source: [longbridge/nsh](https://github.com/longbridge/nsh), at [nsh.dev](https://nsh.dev/). The app's interface is written with it, and the installer carries its runtime (what draws the interface, reaches the system's resources and applies the OTA updates); `ext/earbuddy-native` depends on its `nsh-core`.
+- Changes: none, in the source or the binaries.
+- License: Apache-2.0, Copyright 2026 Longbridge. The upstream license is kept in full in [docs/licenses/Apache-2.0.txt](docs/licenses/Apache-2.0.txt).
+
+## Rust
+
+- Source: [rust-lang/rust](https://github.com/rust-lang/rust). `ext/earbuddy-native` (the part that reads the devices and their charge, the tray and the update) is written in Rust, and its standard library is linked into the library that is compiled.
+- Changes: none.
+- License: MIT or Apache-2.0, Copyright (c) The Rust Project Contributors. A few components of the standard library are under other licenses, listed in the upstream repository's `COPYRIGHT`. Both licenses are kept in full in [docs/licenses/Rust-LICENSE-MIT](docs/licenses/Rust-LICENSE-MIT) and [docs/licenses/Apache-2.0.txt](docs/licenses/Apache-2.0.txt).
+
+## Inno Setup
+
+- Source: [jrsoftware.org](https://jrsoftware.org/). Each release is compiled into a Windows installer with it: the installer carries its code, and after installing it leaves its uninstaller in the app's folder.
+- Changes: none.
+- License: the [Inno Setup License](https://jrsoftware.org/files/is/license.txt), Copyright (C) 1997-2026 Jordan Russell, Portions Copyright (C) 2000-2026 Martijn Laan. It asks for no acknowledgment; it is given here all the same. The full text is kept in [docs/licenses/InnoSetup-LICENSE](docs/licenses/InnoSetup-LICENSE).
 
 ## The ten skills under `.agents/skills/`
 

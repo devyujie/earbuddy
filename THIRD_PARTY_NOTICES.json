@@ -1,17 +1,68 @@
 {
-  "readme": "The third-party content the repository carries, one entry each. scripts/notices.cjs makes the app's licences dialog (src/lib/credits.ts) and the overview table of THIRD_PARTY_NOTICES.md and .en.md from it; CI fails when those are out of step with this file. inApp says whether the app ships it (only those are in the dialog). To add one: add the entry, run `node scripts/notices.cjs`, and say more under its own heading in the two notices where its licence asks for it.",
+  "readme": "The third-party content the repository carries, one entry each. scripts/notices.cjs makes the app's licences dialog (src/lib/credits.ts) and the overview table of THIRD_PARTY_NOTICES.md and .en.md from it; CI fails when those are out of step with this file. inApp says whether the app ships it (only those are in the dialog). use says in one sentence, in each of the app's languages, what it is used for: the dialog writes it under the work's name. To add one: add the entry, run `node scripts/notices.cjs`, and say more under its own heading in the two notices where its licence asks for it.",
   "own": {
     "name": "EarBuddy",
     "url": "https://github.com/devyujie/earbuddy",
     "licence": "MIT",
-    "licenceUrl": "https://github.com/devyujie/earbuddy/blob/main/LICENSE"
+    "licenceUrl": "https://github.com/devyujie/earbuddy/blob/main/LICENSE",
+    "use": {
+      "zh": "本项目的代码。",
+      "en": "This app's code.",
+      "ja": "このアプリのコード。",
+      "ko": "이 앱의 코드."
+    }
   },
   "items": [
+    {
+      "name": "Native Shell",
+      "url": "https://nsh.dev/",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/longbridge/nsh/blob/main/LICENSE-APACHE",
+      "use": {
+        "zh": "这个界面的开发和运行框架。",
+        "en": "The framework this interface is drawn and run with.",
+        "ja": "このインターフェースを描き、動かすフレームワーク。",
+        "ko": "이 인터페이스를 그리고 움직이는 프레임워크."
+      },
+      "inApp": true
+    },
+    {
+      "name": "Rust",
+      "url": "https://www.rust-lang.org/",
+      "licence": "MIT or Apache-2.0",
+      "licenceUrl": "https://github.com/rust-lang/rust/blob/master/LICENSE-APACHE",
+      "use": {
+        "zh": "读取耳机电量那部分程序用的语言。",
+        "en": "The language the part that reads the earbuds' charge is written in.",
+        "ja": "イヤホンの残量を読み取る部分を書いた言語。",
+        "ko": "이어폰 잔량을 읽는 부분을 작성한 언어."
+      },
+      "inApp": true
+    },
+    {
+      "name": "Inno Setup",
+      "url": "https://jrsoftware.org/",
+      "licence": "Inno Setup License",
+      "licenceUrl": "https://jrsoftware.org/files/is/license.txt",
+      "use": {
+        "zh": "制作 Windows 安装程序的工具。",
+        "en": "The tool that made the Windows installer.",
+        "ja": "Windows インストーラーを作ったツール。",
+        "ko": "Windows 설치 파일을 만든 도구."
+      },
+      "inApp": true
+    },
     {
       "name": "Lucide",
       "url": "https://lucide.dev",
       "licence": "ISC",
       "licenceUrl": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      "use": {
+        "zh": "界面里的图标。",
+        "en": "The icons of the interface.",
+        "ja": "インターフェースのアイコン。",
+        "ko": "인터페이스의 아이콘."
+      },
       "inApp": true
     },
     {
@@ -23,6 +74,12 @@
       "publisherUrl": "https://thenounproject.com",
       "licence": "CC BY 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "use": {
+        "zh": "托盘图标里的那副耳机。",
+        "en": "The earbuds in the tray icon.",
+        "ja": "トレイ アイコンのイヤホン。",
+        "ko": "트레이 아이콘의 이어폰."
+      },
       "inApp": true
     },
     {
@@ -30,6 +87,12 @@
       "url": "https://tabler.io/icons",
       "licence": "MIT",
       "licenceUrl": "https://github.com/tabler/tabler-icons/blob/main/LICENSE",
+      "use": {
+        "zh": "托盘图标里的数字。",
+        "en": "The digits of the tray icon.",
+        "ja": "トレイ アイコンの数字。",
+        "ko": "트레이 아이콘의 숫자."
+      },
       "inApp": true
     },
     {
@@ -39,12 +102,24 @@
       "byUrl": "https://github.com/danielwh2",
       "licence": "MIT",
       "licenceUrl": "https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE",
+      "use": {
+        "zh": "提示成功时的那一声。",
+        "en": "The sound of a notice that all went well.",
+        "ja": "成功を知らせる音。",
+        "ko": "성공을 알리는 소리."
+      },
       "inApp": true
     },
     {
       "name": "emilkowalski/skills",
       "url": "https://github.com/emilkowalski/skills",
       "licence": "MIT",
+      "use": {
+        "zh": "打磨界面和动效时参照的做法。",
+        "en": "What the interface's polish and motion were made after.",
+        "ja": "インターフェースと動きを磨くときの指針。",
+        "ko": "인터페이스와 모션을 다듬을 때의 지침."
+      },
       "inApp": false
     },
     {
@@ -52,7 +127,13 @@
       "url": "https://vercel.com/design.md",
       "licence": "© Vercel Inc., Vercel's own terms",
       "inApp": false,
-      "licenceZh": "© Vercel Inc.，适用 Vercel 自己的条款"
+      "licenceZh": "© Vercel Inc.，适用 Vercel 自己的条款",
+      "use": {
+        "zh": "界面的配色和间距照它来定。",
+        "en": "What the interface's colors and spacing follow.",
+        "ja": "インターフェースの色と余白の基準。",
+        "ko": "인터페이스의 색과 간격의 기준."
+      }
     }
   ]
 }

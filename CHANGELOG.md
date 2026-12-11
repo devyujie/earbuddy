@@ -33,6 +33,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - 功能建议的表单里，“截图或草图”改成必填，排在“期望的效果”后面。
 - nsh 从 0.8.1 升到 0.9.0：本机开发、CI、发版都用这个版本。
+- 「开源许可」弹窗多了 Native Shell、Rust 和 Inno Setup 三项，每一项的名字下面用一句话写明它是做什么用的，随界面语言切换。仓库的第三方声明里补了这三样的许可全文。
 
 <!-- en -->
 
@@ -61,6 +62,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - In the feature proposal form, the screenshot is required and comes right after what you expect it to do.
 - nsh is upgraded from 0.8.1 to 0.9.0, for development, CI and releases alike.
+- The licences dialog lists Native Shell, Rust and Inno Setup too, and under every name says in one sentence, in the interface's language, what it is used for. The repository's notices hold the full texts of their licences now.
 
 ## [1.2.1] - 2026-12-09
 

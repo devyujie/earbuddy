@@ -56,7 +56,7 @@ Whatever a change touches, change what is written about it in the same pull requ
 - `README.md`, `README.en.md`, `README.ja.md` and `README.ko.md`: four editions with the same structure, changed together.
 - `CHANGELOG.md`: one file, each version in Chinese first and in English after; what is not released yet goes under `Unreleased`.
 - `CONTRIBUTING.md`: when the way of contributing changes.
-- `THIRD_PARTY_NOTICES.json`: every piece of third-party content the repository carries. When another icon, font, piece of code or tool is used, add an entry and run `node scripts/notices.cjs`: it makes the list of the app's "Open-source licences" dialog (`src/lib/credits.ts`) and the overview table at the top of both `THIRD_PARTY_NOTICES` files. Where a licence asks for words of attribution, say them in a section of both notices as well. CI checks that what is made is as the source makes it.
+- `THIRD_PARTY_NOTICES.json`: every piece of third-party content the repository carries. When another icon, font, piece of code or tool is used, add an entry, say in its `use` in one sentence, in each of the interface's four languages, what it is used for, and run `node scripts/notices.cjs`: it makes the list of the app's "Open-source licences" dialog (`src/lib/credits.ts`, which writes that sentence under the name) and the overview table at the top of both `THIRD_PARTY_NOTICES` files. Where a licence asks for words of attribution, say them in a section of both notices as well. CI checks that what is made is as the source makes it.
 - The pictures under `assets/promo/`, which the README shows: taken again when the interface changes.
 - The development notes under `docs/dev/`: changed when a way of doing things changes.
 
