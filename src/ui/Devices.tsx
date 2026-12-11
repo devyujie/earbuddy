@@ -28,21 +28,26 @@ export function Devices() {
   const detail = () => monitor.devices().find((device) => device.id === opened()) ?? null;
   return (
     <Page title={() => s("devices")} shown={() => page() === "devices"} state={<Text class={ROLE.meta}>{read() ? s("pairedCount", { n: total() }) : s("reading")}</Text>}>
-      <Section title={s("pairedEarbuds")} first>
-        <If when={read() && !snapshot().bluetoothAvailable}>
-          <Text class={ROLE.lede}>{s("noBluetooth")}</Text>
-        </If>
-        <If when={read() && snapshot().bluetoothAvailable && total() === 0}>
-          <Text class="text-sm font-medium leading-5">{s("noDevices")}</Text>
-          <Text class={`mt-1 ${ROLE.meta}`}>{s("noDevicesHint")}</Text>
-        </If>
-        <If when={total() > 0}>
+      {/* Nothing paired: the word that says so stands alone, with no title of a list over it (there is no list). */}
+      <If when={read() && total() === 0}>
+        <View class="mt-3 flex-col">
+          <If when={!snapshot().bluetoothAvailable}>
+            <Text class={ROLE.lede}>{s("noBluetooth")}</Text>
+          </If>
+          <If when={snapshot().bluetoothAvailable}>
+            <Text class="text-sm font-medium leading-5">{s("noDevices")}</Text>
+            <Text class={`mt-1 ${ROLE.meta}`}>{s("noDevicesHint")}</Text>
+          </If>
+        </View>
+      </If>
+      <If when={total() > 0}>
+        <Section title={s("pairedEarbuds")} first>
           <TableHead head={[s("colDevice"), s("colState"), s("colCharge"), s("lastConnected")]} />
           <Each of={monitor.devices()} key={(device: Device) => device.id}>
             {(device) => <One device={device} />}
           </Each>
-        </If>
-      </Section>
+        </Section>
+      </If>
       <Details device={detail} />
     </Page>
   );
