@@ -18,17 +18,23 @@ import { UpdateButton } from "./Update";
  * All of this stood at the foot of the settings page until 2026-12-10: that
  * page is settings alone now.
  *
- * The page's scroll lays its content out in a column. In a column that
- * centres its children a width in percent comes to nothing, so nothing here
- * is said to be a share of the page: each thing stands in the middle at its
- * own width.
+ * It is in the middle across and down: the page's scroll lays its content
+ * out in a column that is the windowful tall, and this column grows to fill
+ * it and centres what it holds (2026-12-11; it stood forty points under the
+ * title before, with the page empty under it). In a window shorter than all
+ * of it, the column is as tall as what it holds and the page scrolls, as
+ * every page does.
+ *
+ * In a column that centres its children a width in percent comes to
+ * nothing, so nothing here is said to be a share of the page: each thing
+ * stands in the middle at its own width.
  */
 export function About() {
   const version = appInfo().version ?? "";
   const repo = () => openUrl(REPO).catch((error: unknown) => console.warn("link:", error));
   return (
-    <Page title={() => s("about")} shown={() => page() === "about"}>
-      <View testID="about" class="mt-10 flex-col items-center pb-6">
+    <Page title={() => s("about")} shown={() => page() === "about"} grow>
+      <View testID="about" class="flex-col items-center justify-center" style={{ flexGrow: 1, flexShrink: 0 }}>
         <Image src={appIcon} style={{ width: 96, height: 96 }} />
         <Text class="mt-5 text-[22px] font-semibold leading-7 tracking-[-0.02em]">{s("appName")}</Text>
         <Text class="mt-2 text-[15px] leading-6 text-muted-foreground">{s("tagline")}</Text>

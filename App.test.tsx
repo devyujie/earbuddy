@@ -130,7 +130,13 @@ test("the about page says what the app is, in the middle of the page, and holds 
   const pill = app.layout("id:about-version")!;
   const pageShown = app.layout("id:page-about")!;
   expect(Math.abs(pill.x + pill.width / 2 - (pageShown.x + pageShown.width / 2))).toBeLessThan(1);
-
+  // In the middle up and down too (since 2026-12-11): the middle of what the page holds is the middle of the room under its title, down to the scroll's own padding (24) at the foot.
+  const held = app.layout("id:about")!;
+  const title = app.layout("id:page-about >> text:" + word("关于", "About"))!;
+  const under = title.y + title.height + 16;
+  expect(Math.abs(held.y + held.height / 2 - (under + pageShown.y + pageShown.height - 24) / 2)).toBeLessThan(1);
+  // And there is room under it: the page is taller than what it holds.
+  expect(held.y + held.height).toBeLessThan(pageShown.y + pageShown.height - 23);
   // The way to the code opens the repository.
   await app.press(word("GitHub 仓库", "GitHub repository"));
   await until(() => opened.length === 1);
