@@ -355,10 +355,15 @@ const TITLE_LINE = 26;
  * every page does. `state` is a word of the title's own kind, on its line at
  * the right; `top` is what is taller than a line there.
  *
+ * `grow` makes the content a windowful tall at the least, where a page's
+ * content is to stand in the middle of the room around it (the about
+ * page's): what it holds may then grow into it. Without it the content is
+ * as tall as what it holds.
+ *
  * The scroll is not animated: the page is out of sight until the one before
  * it has gone, and it comes in from its top, not seen moving there.
  */
-export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
+export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; grow?: boolean; children?: JSX.Element }) {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
@@ -379,7 +384,7 @@ export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>;
           {props.top}
         </View>
       </View>
-      <Scroll ref={(node) => (scroll = node)} class="min-h-0 flex-1" contentClass="flex-col px-8 pb-6">
+      <Scroll ref={(node) => (scroll = node)} class="min-h-0 flex-1" contentClass={`flex-col px-8 pb-6${props.grow ? " grow" : ""}`}>
         {props.children}
       </Scroll>
     </View>
