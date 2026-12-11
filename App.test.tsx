@@ -7,6 +7,7 @@ import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
 import { LICENCES } from "./src/lib/credits";
 import { REPO } from "./src/lib/repo";
+import { HOME_SCROLLBAR } from "./src/ui/Home";
 import type { Device, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
@@ -483,6 +484,41 @@ test("the record of use stands at the foot of its page, its grid as wide as the 
     expect(grid.height).toBeGreaterThan(7 * 13);
     expect(grid.height).toBeLessThan(7 * 13 + 6 * 4 + 1);
   }
+});
+
+test("the home page's scroll view is told to draw no bar: a window as large as a maximized one holds the page whole, and the least window still scrolls it", async () => {
+  // A headless run draws nothing, so the bar is read where the page tells its scroll view of it. (Until 2026-12-11 the view drew nsh's indicator as any other does: along the right edge of the page, while the page scrolled.)
+  expect(HOME_SCROLLBAR).toBe(false);
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  const opened = (width: number, height: number) => open("./App.tsx", { ...DESKTOP, width, height, storage: { ...saved({ checkUpdates: false }), "earbuddy.usage.v1": JSON.stringify({ "2026-12-07": 3600 }) }, modules: devices });
+  const drawn = (app: Awaited<ReturnType<typeof open>>) => app.waitUntil(() => (app.layout("id:usage-grid")?.width ?? 0) > 0, { timeout: 6000 });
+  // Windows as large as a maximized one: about the one the owner's screen gives, and a larger.
+  for (const [width, height] of [
+    [1600, 866],
+    [1920, 1080],
+  ]) {
+    const app = await opened(width, height);
+    await drawn(app);
+    const page = app.layout("id:page-home")!;
+    const record = app.layout("id:usage-heat")!;
+    const grid = app.layout("id:usage-grid")!;
+    // Nothing of the page passes the page's edges: the record's bottom is the page's own less its padding, and the grid ends where the record does, inside the page's right edge.
+    expect(Math.abs(record.y + record.height - (page.y + page.height - 24))).toBeLessThan(1);
+    expect(grid.y + grid.height).toBeLessThanOrEqual(record.y + record.height);
+    expect(Math.abs(grid.x + grid.width - (record.x + record.width))).toBeLessThan(1);
+    expect(record.x + record.width).toBeLessThan(page.x + page.width);
+    // So there is nothing to scroll, and nothing for a bar to tell.
+    await expect(app.scroll("id:page-home", 1)).rejects.toThrow("cannot scroll by 1: it is at 0 of 0");
+  }
+  // The least window there can be shows less of the page than there is: without a bar it still scrolls, and at its end the record stands at the foot.
+  const least = await opened(900, 620);
+  await drawn(least);
+  const before = least.layout("id:usage-heat")!;
+  await least.scroll("id:page-home", 400);
+  const page = least.layout("id:page-home")!;
+  const after = least.layout("id:usage-heat")!;
+  expect(before.y - after.y).toBeGreaterThan(0);
+  expect(Math.abs(after.y + after.height - (page.y + page.height - 24))).toBeLessThan(1);
 });
 
 test("the mark in a ring can be dragged from its ring while the earbuds are connected, and not once they are away", async () => {

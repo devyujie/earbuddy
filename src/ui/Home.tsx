@@ -35,13 +35,24 @@ export function Home() {
   });
   const topmost = useTopmost(() => page() === "home");
   return (
-    <Scroll ref={topmost} class="min-h-0 flex-1" contentClass="flex-col grow px-8 py-6">
+    <Scroll ref={topmost} scrollbar={HOME_SCROLLBAR} class="min-h-0 flex-1" contentClass="flex-col grow px-8 py-6">
       <If when={!read()}>{() => <Waiting />}</If>
       <If when={read() && device() === null}>{() => <NoEarbuds />}</If>
       <If when={read() && device() !== null}>{() => <Charge device={device} shown={shown} />}</If>
     </Scroll>
   );
 }
+
+/**
+ * Whether the home page's scroll view draws its indicator. It does not,
+ * since 2026-12-11, when the owner asked that no bar show at the foot of
+ * the page in a maximized window. nsh's indicator is drawn along the right
+ * edge of its view, and only while a view with more than a windowful
+ * scrolls: this page is a windowful wherever the window is tall enough for
+ * it, so there is nothing for one to tell. A window shorter than the page
+ * still scrolls it, by the wheel or a finger.
+ */
+export const HOME_SCROLLBAR = false;
 
 /** The moment before the first reading: what is about to show, and what it needs. */
 function Waiting() {
