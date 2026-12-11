@@ -9,7 +9,7 @@ import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRings, type ChargeRing } from "./charge";
 import type { GlyphName } from "./glyphs";
-import { ActionRow, Facts, Lede, PageHead, ROLE, Section, Status, useTopmost } from "./kit";
+import { ActionRow, Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
 import { UsageHeat } from "./UsageHeat";
 
 /**
@@ -56,7 +56,14 @@ function Waiting() {
   );
 }
 
-/** Nothing paired, or nothing Windows tells of: where to pair, what shows once something is, and the record of what use there was. */
+/**
+ * Nothing paired, or nothing Windows tells of: where to pair, a way to read
+ * again, and the record of what use there was. The explanations of what is
+ * read (where to pair, what is read, how often, what is supported) stood
+ * here until 2026-12-11: on a first install the page is to say one thing,
+ * how to get earbuds onto it. The "Devices" page says what was read of a
+ * device, one at a time, under its "Details".
+ */
 function NoEarbuds() {
   return (
     <View class="flex-col flex-1">
@@ -67,16 +74,6 @@ function NoEarbuds() {
       <ActionRow note={s("pairedNote")}>
         <ReadButton label={s("rescan")} done={s("readDone")} filled />
       </ActionRow>
-      <Section title={s("whatItReads")}>
-        <Facts
-          rows={[
-            [s("wherePair"), () => s("wherePairText")],
-            [s("readWhere"), () => s("readWhereText")],
-            [s("readEvery"), () => s("readHowOftenText", { n: settings().intervalSeconds })],
-            [s("supported"), () => s("supportedText")],
-          ]}
-        />
-      </Section>
       <UsageHeat />
     </View>
   );
