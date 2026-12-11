@@ -1,8 +1,8 @@
 //! The Win32 calls the monitor makes, declared here so the crate needs no
 //! Windows bindings: SetupAPI, which lists the devices and the properties
 //! Windows keeps for them, the registry, for the desktop's appearance and
-//! the taskbar's icons, and the opening of a file, to ask whether it could
-//! be renamed.
+//! the taskbar's icons, the opening of a file, to ask whether it could be
+//! renamed, and COM, through which the sound endpoints are read.
 
 #![allow(non_snake_case)]
 
@@ -362,6 +362,68 @@ struct OSVERSIONINFOW {
 #[link(name = "ntdll")]
 unsafe extern "system" {
     fn RtlGetVersion(info: *mut OSVERSIONINFOW) -> i32;
+}
+
+pub type HRESULT = i32;
+pub type BOOL = i32;
+
+/// `COINIT_MULTITHREADED` (`objbase.h`): `COINITBASE_MULTITHREADED`, which is 0 (`combaseapi.h`).
+pub const COINIT_MULTITHREADED: DWORD = 0;
+/// `CLSCTX_ALL` (`combaseapi.h`): `CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER | CLSCTX_LOCAL_SERVER | CLSCTX_REMOTE_SERVER`, as `wtypesbase.idl` values them (1, 2, 4 and 16).
+pub const CLSCTX_ALL: DWORD = 0x1 | 0x2 | 0x4 | 0x10;
+/// `eRender` (`EDataFlow`, `mmdeviceapi.h`): an endpoint that plays; one that records says `eCapture`, 1.
+pub const E_RENDER: u32 = 0;
+/// `DEVICE_STATE_ACTIVE` (`mmdeviceapi.h`): the endpoint is on the machine.
+pub const DEVICE_STATE_ACTIVE: DWORD = 0x0000_0001;
+
+#[link(name = "ole32")]
+unsafe extern "system" {
+    pub unsafe fn CoInitializeEx(reserved: *mut c_void, co_init: DWORD) -> HRESULT;
+    pub unsafe fn CoCreateInstance(class: *const GUID, outer: *mut c_void, context: DWORD, interface: *const GUID, out: *mut *mut c_void) -> HRESULT;
+}
+
+/// The three ways every COM object answers (`unknwn.h`), which are the first three of every interface's table.
+#[repr(C)]
+pub struct IUnknownVtbl {
+    pub QueryInterface: unsafe extern "system" fn(This: *mut c_void, interface: *const GUID, out: *mut *mut c_void) -> HRESULT,
+    pub AddRef: unsafe extern "system" fn(This: *mut c_void) -> u32,
+    pub Release: unsafe extern "system" fn(This: *mut c_void) -> u32,
+}
+
+/// A COM object: the object, and the table of its ways. It is let go, the once, on the thread that made it, when this is.
+pub struct Com {
+    pub(crate) object: *mut c_void,
+    pub(crate) table: *const IUnknownVtbl,
+}
+
+impl Com {
+    /// Takes the object a call made, where the call made one.
+    ///
+    /// # Safety
+    ///
+    /// `object` is a live COM object whose reference the caller hands over here.
+    pub(crate) unsafe fn take(object: *mut c_void) -> Option<Com> {
+        if object.is_null() {
+            return None;
+        }
+        // A COM object is a pointer to the pointer to its table.
+        // SAFETY: as just said, and the table lives as long as the object.
+        let table = unsafe { *(object as *const *const IUnknownVtbl) };
+        Some(Com { object, table })
+    }
+
+    /// Its table as that of another interface: every interface's table starts with IUnknown's three ways.
+    pub(crate) fn table<V>(&self) -> &V {
+        // SAFETY: the table is as long as the interface's that `V` is, and lives as long as the object.
+        unsafe { &*self.table.cast::<V>() }
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        // SAFETY: the object is alive until this releases it, the once.
+        unsafe { ((*self.table).Release)(self.object) };
+    }
 }
 
 /// What `RtlGetVersion` says of this Windows: unlike other calls, the build

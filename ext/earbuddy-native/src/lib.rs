@@ -5,7 +5,9 @@
 mod appearance;
 mod devkeys;
 mod model;
+mod meter;
 mod net;
+mod output;
 mod pnp;
 mod tray;
 mod update;
@@ -18,6 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nsh_core::prelude::*;
 
 use crate::model::{Desktop, Snapshot};
+use crate::output::Output;
 use crate::tray::Taskbar;
 
 /// Seconds between two readings until the app asks for another.
@@ -95,6 +98,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Bluetooth>();
     registry.module::<System>();
     registry.module::<Taskbar>();
+    registry.module::<Output>();
 }
 
 /// What this system is, which says what the window can be drawn with, and how it reaches the web.
@@ -184,6 +188,7 @@ async fn read() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     /// What this computer's paired devices read as: with Bluetooth, one entry
     /// per device, each with its address and charges of 1 to 100. A machine
@@ -239,5 +244,30 @@ mod tests {
             println!("{device:#?}");
         }
         println!("\n{}", pnp::diagnose());
+    }
+    /// Not a check: what the sound endpoints of the first audio device that is connected say of its sound, by the way the home page's meter reads them, for the developer.
+    ///   cargo test reads_the_sound_of_its_devices -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn reads_the_sound_of_its_devices() {
+        let started = Instant::now();
+        let mut followed = meter::Followed::new();
+        let Some(device) = pnp::scan().devices.into_iter().find(|device| device.is_audio && device.connected == Some(true)) else {
+            println!("no audio device is connected now: nothing to read");
+            return;
+        };
+        let ids = meter::endpoints_of(&device.id);
+        println!("the first audio device connected has {} sound endpoints", ids.len());
+        for at in 0..150 {
+            let read = Instant::now();
+            let heard = meter::sound(&ids);
+            let cost = read.elapsed();
+            followed.push(heard);
+            if at % 10 == 0 {
+                println!("{:5.1} dB ({:4} µs)  {}", followed.level(), cost.as_micros(), followed.moments().rev().take(24).map(|moment| moment.map(|moment| format!("{moment:4.0}")).unwrap_or_else(|| "   .".into())).collect::<Vec<_>>().join(" "));
+            }
+            std::thread::sleep(meter::MOMENT.saturating_sub(read.elapsed()));
+        }
+        println!("one moment with its wait: {} µs", started.elapsed().as_micros() / 150);
     }
 }

@@ -1,5 +1,5 @@
 import { effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
-import { Bluetooth, type Desktop, type Device, type Snapshot } from "earbuddy-native";
+import { Bluetooth, Output, type Desktop, type Device, type Loudness, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
 import { chosen, settings, type Settings } from "./settings";
@@ -188,6 +188,7 @@ export function startMonitor(): void {
     try {
       const devicesRead = held<Snapshot>(await Bluetooth.devices());
       const desktop = held<Desktop>(await Bluetooth.desktop());
+      put = held<Loudness>(await Output.shown());
       light = () => desktop().taskbarLight;
       // Every reading of Rust's that finds the devices different is shared there: it is the app's reading from then on.
       effect(() => latest.set(devicesRead()));
@@ -211,6 +212,27 @@ export async function refreshDevices(): Promise<void> {
     if (taken.bluetoothAvailable !== shown.bluetoothAvailable || JSON.stringify(taken.devices) !== JSON.stringify(shown.devices)) latest.set(taken);
   } catch (error) {
     console.warn("refresh:", error);
+  }
+}
+
+/** The loudness of the earbuds' sound as last read: nothing at all, until Rust read it. */
+const NOTHING_PLAYED: Loudness = { moments: [], level: 0 };
+let put: Accessor<Loudness> = () => NOTHING_PLAYED;
+
+/** What the followed earbuds put out, moment by moment, for the home page's meter (`SoundMeter`): empty while no device is followed. */
+export const output: Accessor<Loudness> = () => put();
+
+/**
+ * Has Rust read what the outputs of the device with this address play, until
+ * some other is asked for, or `""`, which asks for none and shows nothing.
+ * A failure is said in the log, and costs nothing: the meter then says only
+ * what it said before.
+ */
+export async function followOutput(address: string): Promise<void> {
+  try {
+    await Output.follow(address);
+  } catch (error) {
+    console.warn("output:", error);
   }
 }
 

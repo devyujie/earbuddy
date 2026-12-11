@@ -8,13 +8,15 @@ import { settings } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRing } from "./charge";
+import { SoundMeter } from "./SoundMeter";
 import { ActionRow, Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
 import { UsageHeat } from "./UsageHeat";
 
 /**
  * The home page: the earbuds the tray follows, their charge as one large
- * ring at the left of the page with the pair for its mark, what tells of
- * the connection above, and the record of use below. What explains a
+ * ring at the left of the page with the pair for its mark, the sound they
+ * play beside it (`SoundMeter`), what tells of the connection above, and
+ * the record of use below. What explains a
  * reading is on the other pages. It is all views and text, so it costs
  * nothing to keep showing.
  *
@@ -122,8 +124,10 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      <View class="mt-10 flex-row items-start">
+      {/* The ring at the left of the page, and beside it what the earbuds are playing: the one then the other, across the page's width. */}
+      <View class="mt-10 flex-row items-center gap-8">
         <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
+        <SoundMeter away={() => device()?.connected !== true} />
       </View>
       <UsageHeat />
     </View>

@@ -7,7 +7,7 @@ import { appInfo } from "nsh";
 import { UPDATES } from "./src/lib/features";
 import { LICENCES } from "./src/lib/credits";
 import { REPO } from "./src/lib/repo";
-import type { Device, Snapshot } from "earbuddy-native";
+import type { Device, Loudness, Snapshot } from "earbuddy-native";
 
 // As the app is: a desktop's, as wide as its window, on Windows.
 const DESKTOP = { width: 1040, height: 720, platform: "windows" } as const;
@@ -358,7 +358,73 @@ test("the window's three show the pointer: the close one red, the others washed"
 let reported: Snapshot = { devices: [], bluetoothAvailable: true, scannedAt: null };
 
 /** The app reads `reported`, at its start and at every refresh. */
-const devices: Record<string, Record<string, () => unknown>> = { "earbuddy-native": { "Bluetooth.devices": () => reported, "Bluetooth.refresh": () => reported } };
+/** What Rust last said of the earbuds' sound, as a test sets it; it stands in for the reading the crate shares. */
+let sound: Loudness = { moments: [], level: 0 };
+/** The addresses the app asked Rust to read the sound of, in order (an empty one: none). */
+let followed: string[] = [];
+
+/** The app reads `reported`, at its start and at every refresh, and `sound`; its meter asks for the sound of a device by the addresses pushed into `followed`. */
+const devices: Record<string, Record<string, (...args: never[]) => unknown>> = {
+  "earbuddy-native": {
+    "Bluetooth.devices": () => reported,
+    "Bluetooth.refresh": () => reported,
+    "Output.shown": () => sound,
+    "Output.follow": (address: string) => {
+      followed.push(address);
+      return undefined;
+    },
+  },
+};
+
+test("the sound the earbuds play is drawn beside their ring, read while the page is seen and they are connected, and not otherwise", async () => {
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  sound = { moments: [null, null, 60, 55, 90, 70], level: 56 };
+  followed = [];
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showAtStart: true, checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  // Rust is asked for the sound of the earbuds the tray follows, by the address they are known by, while the page is shown and they are connected.
+  await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
+  expect(followed.every((address) => address === "AABBCCDDEEFF")).toBe(true);
+  expect(app.layout("id:sound")).not.toBeNull();
+  expect(app.texts()).toContain(word("耳机音量", "Earbud volume"));
+  expect(app.texts()).toContain(word("正常", "Normal"));
+  expect(app.texts()).toContain("56");
+  expect(app.texts()).toContain(word("分贝", "dB"));
+  // The line's number, at the scale's line.
+  expect(app.texts()).toContain("80");
+  // The ring and the meter are side by side: the ring stands at the left, the meter to the right of it, across the page's middle line.
+  const ring = app.layout("id:ring-mark-buds")!;
+  const meter = app.layout("id:sound")!;
+  expect(meter.x).toBeGreaterThan(ring.x + ring.width);
+
+  // Another page: the meter is out of sight, and nothing is read.
+  await app.press(word("设置", "Settings"));
+  await until(() => followed[followed.length - 1] === "");
+
+  // The earbuds go while the page is out of sight. Back on it they are not read (they are not connected), and the meter says they are not connected, with no number.
+  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_001_000 };
+  await app.press("id:device-refresh");
+  await app.press(word("首页", "Home"));
+  await until(() => app.texts().includes(word("未连接", "Not connected")));
+  expect(app.texts()).toContain("—");
+});
+
+test("over the line the sound is said to be loud, and nothing playing is quiet, each under the number", async () => {
+  // (the loudness Rust last said, the word of it in Chinese and English, what stands where the number is)
+  const cases: [Loudness, [string, string], string][] = [
+    [{ moments: [85, 84], level: 91 }, ["偏高", "Loud"], "91"],
+    [{ moments: [0, 0], level: 0 }, ["安静", "Quiet"], "<20"],
+  ];
+  for (const [last, said, number] of cases) {
+    sound = last;
+    followed = [];
+    reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+    const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showAtStart: true, checkUpdates: false }), modules: devices });
+    await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
+    expect(app.texts()).toContain(app.texts().includes("首页") ? said[0] : said[1]);
+    expect(app.texts()).toContain(number);
+  }
+});
 
 /** A pair of earbuds as Windows reports one, connected and saying its charge (under an address that is no device's), as `over` has it otherwise. */
 function earbuds(over: Partial<Device>): Device {

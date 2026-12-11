@@ -279,6 +279,8 @@ pub fn scan() -> Snapshot {
         Some(Sound { instance_id, parent, device, container, arrived })
     });
 
+    // What each device's sound endpoints are, for reading their sound (`meter`): the device by its address, as TSX knows it, and the device nodes of its endpoints.
+    let mut endpoints: Vec<(String, Vec<String>)> = Vec::new();
     let mut bluetooth_available = false;
     let mut devices = with_devices_in(&GUID_DEVCLASS_BLUETOOTH, false, |node| {
         bluetooth_available = true;
@@ -368,6 +370,7 @@ pub fn scan() -> Snapshot {
             }));
         }
 
+        endpoints.push((id.clone(), own_sounds.iter().map(|sound| sound.instance_id.clone()).collect()));
         Some(Device {
             id,
             name,
@@ -388,6 +391,7 @@ pub fn scan() -> Snapshot {
             report,
         })
     });
+    crate::meter::note(endpoints);
     // Audio first, then what is connected, then by name.
     devices.sort_by(|a, b| {
         b.is_audio.cmp(&a.is_audio).then_with(|| (a.connected == Some(true)).cmp(&(b.connected == Some(true))).reverse()).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
