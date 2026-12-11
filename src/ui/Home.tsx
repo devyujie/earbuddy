@@ -2,25 +2,27 @@ import { Scroll, effect, signal, Text, type Accessor, View } from "nsh";
 import type { Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { momentText } from "../lib/moment";
-import { page } from "../state/app";
+import { mainShown, page } from "../state/app";
 import { levelOf, linkOf, monitor, roleLabel, stateOf } from "../state/monitor";
 import { settings } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRing } from "./charge";
+import { SoundMeter } from "./SoundMeter";
 import { Lede, PageHead, ROLE, Status, useTopmost } from "./kit";
 import { UsageHeat } from "./UsageHeat";
 
 /**
  * The home page: the earbuds the tray follows, their charge as one large
- * ring at the left of the page with the pair for its mark, what tells of
- * the connection above, and the record of use below. What explains a
- * reading is on the other pages. It is all views and text, so it costs
- * nothing to keep showing.
+ * ring at the left of the page with the pair for its mark, the sound they
+ * play beside it (`SoundMeter`), what tells of the connection above, and
+ * the record of use below; and, with no earbuds paired, the one sentence
+ * that says how to get them. What explains a reading is on the other pages.
+ * It is all views and text, so it costs nothing to keep showing.
  *
  * The page holds a windowful at the least: where the window is taller than
  * what the page shows, the record of use stands at its foot. The column of
- * the page is the one that grows to it, since the rings and the record are
+ * the page is the one that grows to it, since the ring and the record are
  * made as the readings come and go (the one of the moment is the one that
  * grows).
  */
@@ -28,10 +30,10 @@ export function Home() {
   // Until the first reading arrives, there is no saying that nothing is paired.
   const read = () => monitor.snapshot().scannedAt !== null;
   const device = () => monitor.tray().device;
-  // Each time this becomes the page shown (the first time too), the ring tells its charge again, and the page is read from its top.
+  // Each time this becomes the page shown (the first time too), or the window kept out of sight is shown again on it, the ring tells its charge again; the page is read from its top on the change of page.
   const shown = signal(0);
   effect(() => {
-    if (page() === "home") shown.update((count) => count + 1);
+    if (page() === "home" && mainShown() === true) shown.update((count) => count + 1);
   });
   const topmost = useTopmost(() => page() === "home");
   return (
@@ -119,8 +121,10 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      <View class="mt-10 flex-row items-start">
+      {/* The ring at the left of the page, and beside it what the earbuds are playing: the one then the other, across the page's width. */}
+      <View class="mt-10 flex-row items-center gap-8">
         <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
+        <SoundMeter away={() => device()?.connected !== true} />
       </View>
       <UsageHeat />
     </View>

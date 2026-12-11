@@ -3,7 +3,7 @@ import { Button as Pressable, Tab, Tabs } from "nsh/base";
 import { windowState, type WindowControl } from "nsh/desktop";
 import appIcon from "../../assets/mark@4x.png";
 import { s } from "../lib/i18n";
-import { page, type Page } from "../state/app";
+import { mainShown, page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
 import { chargeText, linkOf, monitor, refreshDevices } from "../state/monitor";
 import { momentText } from "../lib/moment";
@@ -288,10 +288,11 @@ function Paper() {
       if (gone !== undefined) clearTimeout(gone);
       const from = current;
       current = next;
-      // Where nothing moves, the page changes at once.
-      leaving.set(motion() ? from : null);
-      stage.set(motion() ? "going" : "there");
-      if (!motion()) return;
+      // Where nothing moves, the page changes at once: with no motion, or with the window out of sight in the tray (a page asked for from the tray's menu is to stand there whole when the window comes, not to fade in over it).
+      const moves = motion() && mainShown() !== false;
+      leaving.set(moves ? from : null);
+      stage.set(moves ? "going" : "there");
+      if (!moves) return;
       // The page left goes out first; then the page come to, which is waiting unseen, comes in.
       gone = setTimeout(() => {
         leaving.set(null);

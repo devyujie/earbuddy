@@ -207,6 +207,12 @@ export const strings = {
   themeRed: w("红", "Red", "赤", "빨강"),
   // The licences, as the about page's link names them. What each work is used for is said in THIRD_PARTY_NOTICES.json, beside the work.
   licences: w("开源许可", "Open-source licences", "オープンソース ライセンス", "오픈소스 라이선스"),
+  // The earbuds' sound, as the home page's meter shows it.
+  sound: w("耳机音量", "Earbud volume", "イヤホンの音量", "이어폰 음량"),
+  decibel: w("分贝", "dB", "dB", "dB"),
+  soundQuiet: w("安静", "Quiet", "静か", "조용"),
+  soundOk: w("正常", "Normal", "正常", "정상"),
+  soundLoud: w("偏高", "Loud", "大きめ", "약간 큼"),
   // Updates: the about page's button and what came of a look, the settings page's row, and the sidebar's block above what the tray follows.
   updateSection: w("更新", "Updates", "更新", "업데이트"),
   checkUpdates: w("启动时检查更新", "Check for updates at startup", "起動時に更新を確認", "시작 시 업데이트 확인"),
