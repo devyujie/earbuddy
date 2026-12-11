@@ -23,7 +23,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-en-dark.png">
-  <img alt="EarBuddy's home page: a charge ring for each earbud, and the year of use as a heatmap under them" src="assets/promo/home-en.png">
+  <img alt="EarBuddy's home page: the charge ring at the left, the earbuds' volume beside it, and the year of use as a heatmap under them" src="assets/promo/home-en.png">
 </picture>
 
 EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar. It is written with [nsh](https://nsh.dev), with no Electron. It reads the charge Windows keeps itself: no command goes to the earbuds, and a sleeping earbud is left alone.
@@ -33,13 +33,13 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 ## A glance at the tray
 
 - **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color It turns red under the warning line, and can post a Windows notification.
-- **Which charge, your choice.** "Lowest" stands for the lowest of the earbuds' own, "Average" for their mean. A device that reports a single charge has the average alone. Average is what it starts with.
 - **Which device, your choice.** Automatic is what is connected and reports a charge; one can be pinned instead, and the icon goes faint while it is away.
 - **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected.
 
-## Home: the rings and the record
+## Home: the ring, the volume and the record
 
-- **The charge drawn as rings.** One ring for the left earbud and one for the right; each time the page is come back to, every ring sweeps round from nothing to its charge.
+- **The charge drawn as a ring.** One ring for the pair, with both earbuds for its mark, showing the mean of their charges; each time the window is opened or the page is come back to, the ring sweeps round from nothing to it.
+- **The volume, live.** To the right of the ring stand the last two seconds of sound: column by column it rises and falls with what is playing, turns amber across the line at 80 decibels, and the word changes from Normal to Loud. The decibels are an estimate: the computer has no ear, so it works them out from the volume set in Windows and how strong the sound is, and a pair of earbuds plays louder or softer than it says. Only what Windows keeps already is read, no recording is opened, and nothing is read while the window is in the tray or on another page.
 - **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle. While it is away it shows over the whole window: the page's edge, the sidebar and the title bar do not clip it.
 - **How long they were used is kept.** The time the earbuds are connected adds up by the day: while they are connected, today's time and its square change as each minute of use ends; when they go, it is settled at once; and at midnight it moves to the new day. The heatmap at the foot of the page shows it by year, a column of days a week, and its tooltip follows the pointer, saying how long the day under it was used.
 - **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
@@ -53,6 +53,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected (by the clock of the system).
 - **For the detail, press “Details”.** A dialog lists where Windows keeps its charge, how a connection is told, and its device node.
+- **With nothing paired, one line.** “No devices connected yet” stands in the middle of the Devices page; the home page keeps one sentence and Rescan alone.
 
 ## Settings
 
@@ -71,7 +72,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **What it is, at a glance.** In the middle of the page stand the app's picture, its name and “Your earbuds' battery, at a glance.”, in the language shown; the version is under them.
 - **To look for an update yourself, press here.** “Check now”: nothing newer, and a toast in the window's bottom corner says so, with a sound, and goes by itself; a newer version, and a card comes up at the foot of the sidebar with the download's progress, the button turning into Restart once it is in; a check that failed, and the card says so, the button turning into Retry. While it looks the button says so, and takes no press in a row.
-- **The code is on GitHub.** “GitHub repository” opens the project; “Open-source licences” lists the open-source works the app ships and their licences.
+- **The code is on GitHub.** “GitHub repository” opens the project; “Open-source licences” lists the open-source works the app ships and their licences, and under each one sentence of what it is used for, in the language shown.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/promo/about-en-dark.png">

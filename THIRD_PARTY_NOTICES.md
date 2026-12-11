@@ -82,7 +82,7 @@ SOFTWARE.
 
 ## Lucide 图标
 
-- 来源：[lucide-icons/lucide](https://github.com/lucide-icons/lucide)，`src/ui/icons.ts` 里内嵌了十六个图标的路径：`house`、`bluetooth`、`settings-2`、`refresh-cw`、`chevron-down`、`check`、`copy`、`arrow-up-right`、`search`、`info`、`circle-check`、`circle-x`、`loader-circle`、`minus`、`square`、`x`，路径按 Lucide 的原样，只在 24 × 24 的画布里换颜色显示。其中 `chevron-down`、`check`、`arrow-up-right` 出自 Feather 项目，适用 MIT，Copyright (c) 2013-present Cole Bemis。
+- 来源：[lucide-icons/lucide](https://github.com/lucide-icons/lucide)，`src/ui/icons.ts` 里内嵌了十七个图标的路径：`house`、`bluetooth`、`settings-2`、`refresh-cw`、`chevron-down`、`check`、`copy`、`arrow-up-right`、`search`、`info`、`circle-check`、`circle-x`、`loader-circle`、`minus`、`square`、`x`、`triangle-exclamation-point`，路径按 Lucide 的原样，只在 24 × 24 的画布里换颜色显示。其中 `chevron-down`、`check`、`arrow-up-right` 出自 Feather 项目，适用 MIT，Copyright (c) 2013-present Cole Bemis。
 - 许可：ISC，Copyright (c) 2026 Lucide Icons and Contributors。上游许可全文保存在 [docs/licenses/Lucide-LICENSE](docs/licenses/Lucide-LICENSE)。
 
 ISC 许可全文：

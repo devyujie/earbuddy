@@ -82,7 +82,7 @@ SOFTWARE.
 
 ## Lucide icons
 
-- Source: [lucide-icons/lucide](https://github.com/lucide-icons/lucide). `src/ui/icons.ts` embeds the paths of sixteen icons: `house`, `bluetooth`, `settings-2`, `refresh-cw`, `chevron-down`, `check`, `copy`, `arrow-up-right`, `search`, `info`, `circle-check`, `circle-x`, `loader-circle`, `minus`, `square`, `x`, as Lucide writes them, shown in another color inside a 24 by 24 box. `chevron-down`, `check` and `arrow-up-right` come from the Feather project, under MIT, Copyright (c) 2013-present Cole Bemis.
+- Source: [lucide-icons/lucide](https://github.com/lucide-icons/lucide). `src/ui/icons.ts` embeds the paths of seventeen icons: `house`, `bluetooth`, `settings-2`, `refresh-cw`, `chevron-down`, `check`, `copy`, `arrow-up-right`, `search`, `info`, `circle-check`, `circle-x`, `loader-circle`, `minus`, `square`, `x`, `triangle-exclamation-point`, as Lucide writes them, shown in another color inside a 24 by 24 box. `chevron-down`, `check` and `arrow-up-right` come from the Feather project, under MIT, Copyright (c) 2013-present Cole Bemis.
 - License: ISC, Copyright (c) 2026 Lucide Icons and Contributors. The upstream license text is kept in [docs/licenses/Lucide-LICENSE](docs/licenses/Lucide-LICENSE).
 
 The full ISC license text:

@@ -6,8 +6,9 @@
 
 ## 窗口
 
-- 窗口关了再开，得到的是一个新的窗口对象。旧引用上的方法调用不报错，也没有效果。要在 `onOpenChange({ open: true })` 时再 `focus()`。
-- `focus()` 用在隐藏着的窗口上会把它显示出来并聚焦。托盘所在的根窗口是隐藏的，不要对它调 `focus()`。
+- `<Window open={false}>` 是根本没有窗口；窗口留着只藏起来，用 `WindowRef.hide()`，要它出来用 `focus()`（隐藏着的窗口也会被它显示出来）。2026-12-11 起主窗口收进托盘时只隐藏：原来每次都是关掉再新开，整页重排一遍，从托盘打开时先灰一下才出页面（`src/state/app.ts` 的说明）。
+- nsh 做窗口是先做出来、不给人看见，画好第一帧才显示；在它第一次显示之前调 `hide()`，它就一直不显示（托盘启动就用这一点）。已经做出来的窗口再 `show()`/`focus()` 是先显示、紧接着才画，没有“画好再显示”的选项。窗口不在屏幕上时 `lifecycle()` 是 `"background"`，不画帧，也把交换链让出去。托盘所在的根窗口也是隐藏的，不要对它调 `focus()`。
+- `onOpenChange` 在 0.9.0 上只会报 `{ open: false }`（平台自己把窗口关了），不会报 `{ open: true }`。要窗口打开之后的句柄，用 `<Window ref>`，它每次做出窗口时被调一次。
 - 事件处理函数里没有捕获的异常不会让程序退出，症状是“点了没反应”。要自己写日志，否则看不出出过错。
 - 透明或无边框的窗口没有 nsh 自绘的标题栏按钮。只有 `!frameless()` 且 `titleBar.style == "hidden"` 时 nsh 才画最小化、最大化、关闭。`transparent={GLASS}` 属于无边框，要自己画：
   - 给视图加 `desktop={{ windowControl: "minimize" | "maximize" | "close" }}`。平台做点击命中（`HTMINBUTTON`、`HTMAXBUTTON`、`HTCLOSE`，Win11 的最大化按钮有贴靠菜单）并执行按下。视图自己收不到 press。
@@ -83,11 +84,17 @@
 - 选择器有 `id:`、`label:`、`text:`，可以复合（`id:x >> text:y`）。一段文字匹配到两个视图会报错。`app.layout("id:x")` 给位置，可以用来断言上下关系。
 - `effect(fn)` 的 fn 可以返回清理函数。`computed(fn)` 是派生的 accessor。依赖整个设置对象会在任何设置变化时重跑，只关心一个开关时写 `computed(() => settings().x)`。
 - 每个测试文件一个引擎，文件里的模块状态跨测试保留。要自己复位，或者让上一条流程走完。每次 `open` 是一个新应用。
-- 无头测试的视口固定是应用窗口的默认大小（`App.tsx` 里 `<Window defaultSize>`），`open` 里给的 `width`、`height` 对它不起作用，命令行也没有开关能改。量不到很宽或很高的窗口里的布局：把算术抽成纯函数单测，或者到真实窗口里截图（`--target windows`）。（0.8.1 上测到：视口 1600 × 1000 打开后，页面宽 808 点，正是默认窗口 1040 点减去侧栏。）
+- 无头测试的视口是应用窗口的默认大小（`App.tsx` 里 `<Window defaultSize>`），除非 `open` 里给了 `width`、`height`。0.9.0 上给了就起作用（2026-12-11 量了 1600 × 866、1920 × 1080、2200 × 1300 几种，页面的位置和大小都对得上）；0.8.1 上不起作用，量不到很宽或很高的窗口里的布局。
 - `--target windows` 下 `open()` 给的 `width`、`height` 这一版同样不起作用（0.9.0 上测到：给 1600 × 1000，窗口和截图仍是默认的 1040 × 720）。要看很宽的窗口，把正在运行的窗口拉大再抓图。
 - 无头测试不改真实的 `%APPDATA%` 存储，`nsh run` 会改。区别见 [verify-on-device.md](verify-on-device.md#独立的数据目录)。
 - 命令行：`nsh test <文件>`，`--filter` 选用例，`-v` 看 `console.log` 和 warn。
 - `async () => throw` 不是合法的 JS。
+- `nsh test` 一次只收一个文件路径；`--filter` 是用例标题的子串，不是正则。
+- `Text` 没有 `numberOfLines`（传了日志里只有一行 `unsupported prop`）：单行截断用 `truncate`。
+- `Scroll` 默认会画 nsh 自己的滚动条：竖着的一根，贴在滚动区右缘，只在内容比一屏多、并且正在滚动时才画。不想画就传 `scrollbar={false}`（首页传了）。
+- `kit.tsx` 的 `Page` 传 `grow` 时，内容那一列至少有一屏高，里面要上下居中的东西给它 `justify-center` 就行（「关于」页）；不传时内容只有自己的高度。
+- `nsh/base/plot` 的柱子（`Bar`）在数据变化时不做补间，只有出场（`appear`）动画；“波形”这类每 40 ms 换一次行数据就行，每根柱子直接跳到新高度。行里的值是 `null` 就不画这一根（可以用来给还没读到的位置留位）；每根的颜色用 `color={(row) => …}` 配 `colorScale={{ type: "ordinal", domain, range }}`；参考线用 `<Grid y={[值]} style={{ stroke, strokeDasharray }} />`，数字用 `PlotLabel`（带状刻度上 `x` 是行的序号，`-translate-y-full` 把字放到线的上方）。`PlotLabel` 的 `style` 是视图样式，不收 `color`，颜色写在 `class` 里。（首页的「耳机音量」，`src/ui/SoundMeter.tsx`；0.9.0。）
+- 替身表写成 `Record<string, () => unknown>` 时，带参数的替身（如 `(address: string) => undefined`）放不进去，类型写成 `Record<string, (...args: never[]) => unknown>`。替身给出的值一成不变（`held` 把它当不变的读数），要测同一个量的不同状态，多开几个应用实例各给一个值。
 - 替身返回的值不能是函数：`Bluetooth.devices()` 该返回的 accessor 过不了边界，应用里报 `not a function`。所以 `monitor.ts` 也接受一份现成的读数：测试用 `"Bluetooth.devices": () => 快照` 给第一份，用 `"Bluetooth.refresh": () => 快照` 加侧栏的刷新按钮（`id:device-refresh`）换后面的。
 - `open(entry, { clock: { time } })` 给应用一个手动时钟，`Date.now()`、`new Date()` 都跟着它；`app.clock!.fastForward(ms)` 一次拨过去，到期的定时器各跑一次。测计时、跨零点用它。刷新按钮要转 0.7 秒才松开，两次按之间先拨过 1 秒。
 - 一直循环的动画（下载中的转圈按钮、来回扫的进度条）让应用永远不“安静”，这时 `app.wait`、`app.waitUntil`、`press` 这些步骤会等到超时。测试里读界面用测试侧自己的轮询加 `app.texts()`；没有步骤经过时 `app.layout`、`app.shows` 读到的还是上一次布局。
@@ -95,6 +102,11 @@
 - 应用写进剪贴板的东西用 `app.clipboard()` 读，一开始是 `null`；“取消”和“确认复制”两条路就是这样分的（`App.test.tsx` 的诊断一条）。
 - 函数替身的调用一律返回 Promise，原函数是同步的也一样。同步的原生读取（`System.proxy()`、`System.updateRoute()`）没法用函数替身换成别的值：界面上读它们的文字，把读到的值当参数来测（`diagnostics.ts` 的 `routeLine(went)`），应用级测试里换不了。
 - `app.scroll(选择器, 距离)` 的选择器要落在滚动区里面：设置页顶部的搜索框（`id:settings-search`）不在，会报 `no scroll view matches`。用页面里的选项文字（“信号塔” / “Signal” / “電波” / “신호”）。
+
+## 构建
+
+- Rust 模块的 TypeScript 声明（`.nsh/types/<crate>.d.ts`）是 nsh 跑一个小程序“描述”模块后写出来的，`nsh check` 和 `nsh test` 各管自己那一份。改了 Rust 模块的导出之后一直报 `earbuddy-native has no export …`、而 `nsh check` 或者测试并不过不去时，看这两份声明的时间是不是停在改之前。
+- 用会无视 `--target-dir` 的 cargo（比如 huacnlee 的分支，它警告 `this cargo always uses ./target`）时，nsh 去跑的那个描述程序不会被替换，声明就一直是旧的。把 `.nsh/rust-describe/target` 和 `.nsh/rust/target` 做成指向仓库根目录 `target` 的目录链接就好（2026-12-11 在一台这样的机器上确认）。多个工作副本共用一份构建目录时也有同样的现象：共同目录里留着一份旧的描述程序。
 
 ## 给窗口投递消息
 
