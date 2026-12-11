@@ -210,10 +210,8 @@ export const strings = {
   themeOrange: w("橙", "Orange", "オレンジ", "주황"),
   themePurple: w("紫", "Purple", "紫", "보라"),
   themeRed: w("红", "Red", "赤", "빨강"),
-  // The licences, as the about page's link names them.
+  // The licences, as the about page's link names them. What each work is used for is said in THIRD_PARTY_NOTICES.json, beside the work.
   licences: w("开源许可", "Open-source licences", "オープンソース ライセンス", "오픈소스 라이선스"),
-  licencesCode: w("本项目的代码", "This app's code", "このアプリのコード", "이 앱의 코드"),
-  licencesIcons: w("界面图标", "Interface icons", "インターフェースのアイコン", "인터페이스 아이콘"),
   // Updates: the about page's button and what came of a look, the settings page's row, and the sidebar's block above what the tray follows.
   updateSection: w("更新", "Updates", "更新", "업데이트"),
   checkUpdates: w("启动时检查更新", "Check for updates at startup", "起動時に更新を確認", "시작 시 업데이트 확인"),

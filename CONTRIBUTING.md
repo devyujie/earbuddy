@@ -56,7 +56,7 @@ nsh build      # 把界面打包成字节码
 - `README.md`、`README.en.md`、`README.ja.md`、`README.ko.md`：四份结构一致，一起改。
 - `CHANGELOG.md`：一份文件，每个版本先中文、后英文；还没发布的改动记在 `Unreleased`。
 - `CONTRIBUTING.md`：贡献流程变了就改。
-- `THIRD_PARTY_NOTICES.json`：仓库用到的第三方内容都在这一份里。新用到别的图标、字体、代码或工具时加一条，运行 `node scripts/notices.cjs`：应用里“开源许可”弹窗的列表（`src/lib/credits.ts`）和两份 `THIRD_PARTY_NOTICES` 顶部的一览表都由它生成。许可要求署名文字的，再在两份声明的正文里各写一段。CI 核对这些生成物和来源一致。
+- `THIRD_PARTY_NOTICES.json`：仓库用到的第三方内容都在这一份里。新用到别的图标、字体、代码或工具时加一条，`use` 里用界面的四种语言各写一句话说明它是做什么用的，运行 `node scripts/notices.cjs`：应用里“开源许可”弹窗的列表（`src/lib/credits.ts`，名字下面写这一句）和两份 `THIRD_PARTY_NOTICES` 顶部的一览表都由它生成。许可要求署名文字的，再在两份声明的正文里各写一段。CI 核对这些生成物和来源一致。
 - `assets/promo/` 里 README 用的图片：界面变了就重拍。
 - `docs/dev/` 里的开发笔记：做法变了就改。
 

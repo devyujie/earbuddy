@@ -7,15 +7,36 @@ EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。�
 <!-- overview:start -->
 ## 一览
 
-| 名称 | 作者 | 许可 | 随应用分发 |
-| --- | --- | --- | --- |
-| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | 是 |
-| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | 是 |
-| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | 是 |
-| [cuelume](https://github.com/danielwh2/cuelume) | [Daniel Belyi](https://github.com/danielwh2) | [MIT](https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE) | 是 |
-| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | 否 |
-| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc.，适用 Vercel 自己的条款 | 否 |
+| 名称 | 作者 | 许可 | 用途 | 随应用分发 |
+| --- | --- | --- | --- | --- |
+| [Native Shell](https://nsh.dev/) |  | [Apache-2.0](https://github.com/longbridge/nsh/blob/main/LICENSE-APACHE) | 这个界面的开发和运行框架。 | 是 |
+| [Rust](https://www.rust-lang.org/) |  | [MIT or Apache-2.0](https://github.com/rust-lang/rust/blob/master/LICENSE-APACHE) | 读取耳机电量那部分程序用的语言。 | 是 |
+| [Inno Setup](https://jrsoftware.org/) |  | [Inno Setup License](https://jrsoftware.org/files/is/license.txt) | 制作 Windows 安装程序的工具。 | 是 |
+| [Lucide](https://lucide.dev) |  | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | 界面里的图标。 | 是 |
+| [“airpods pro”](https://thenounproject.com/icon/airpods-pro-6389827) | [Jerry Cannary](https://thenounproject.com/creator/clashingparadox) · [Noun Project](https://thenounproject.com) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | 托盘图标里的那副耳机。 | 是 |
+| [Tabler Icons](https://tabler.io/icons) |  | [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE) | 托盘图标里的数字。 | 是 |
+| [cuelume](https://github.com/danielwh2/cuelume) | [Daniel Belyi](https://github.com/danielwh2) | [MIT](https://github.com/longbridge/nsh/blob/main/examples/gallery/sounds/LICENSE) | 提示成功时的那一声。 | 是 |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) |  | MIT | 打磨界面和动效时参照的做法。 | 否 |
+| [Vercel design guidelines](https://vercel.com/design.md) |  | © Vercel Inc.，适用 Vercel 自己的条款 | 界面的配色和间距照它来定。 | 否 |
 <!-- overview:end -->
+
+## Native Shell（nsh）
+
+- 来源：[longbridge/nsh](https://github.com/longbridge/nsh)，官网 [nsh.dev](https://nsh.dev/)。应用的界面全部用它写成，安装包里带着它的运行时（描画界面、调用系统资源、OTA 更新的那部分）；`ext/earbuddy-native` 依赖它的 `nsh-core`。
+- 改动：无，源码和二进制都按上游的原样。
+- 许可：Apache-2.0，Copyright 2026 Longbridge。上游许可全文保存在 [docs/licenses/Apache-2.0.txt](docs/licenses/Apache-2.0.txt)。
+
+## Rust
+
+- 来源：[rust-lang/rust](https://github.com/rust-lang/rust)。`ext/earbuddy-native`（读取设备和电量、托盘、更新这一部分）用 Rust 写成，它的标准库被链进编译出来的库文件。
+- 改动：无。
+- 许可：MIT 或 Apache-2.0，Copyright (c) The Rust Project Contributors。标准库里个别组件适用别的许可，清单见上游仓库的 `COPYRIGHT`。两份许可全文保存在 [docs/licenses/Rust-LICENSE-MIT](docs/licenses/Rust-LICENSE-MIT) 和 [docs/licenses/Apache-2.0.txt](docs/licenses/Apache-2.0.txt)。
+
+## Inno Setup
+
+- 来源：[jrsoftware.org](https://jrsoftware.org/)。每次发版用它把打包结果编译成 Windows 安装程序：安装程序带着它的代码，装好后在应用的文件夹里留下它的卸载程序。
+- 改动：无。
+- 许可：[Inno Setup License](https://jrsoftware.org/files/is/license.txt)，Copyright (C) 1997-2026 Jordan Russell，Portions Copyright (C) 2000-2026 Martijn Laan。它不要求署名，这里照写。全文保存在 [docs/licenses/InnoSetup-LICENSE](docs/licenses/InnoSetup-LICENSE)。
 
 ## `.agents/skills/` 下的十个 skill
 
