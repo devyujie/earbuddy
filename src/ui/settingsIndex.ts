@@ -48,7 +48,6 @@ export function settings(): CommandItem[] {
   const diagnostics = s("diagnosticsSection");
   return [
     entry("style", s("style"), tray, [s("percent"), s("bar"), s("signal"), s("darkTaskbar"), s("lightTaskbar")]),
-    entry("charge", s("whichBattery"), tray, [s("eachEar"), s("average")]),
     entry("device", s("followDevice"), tray, [s("automaticDevice")]),
     entry("every", s("readEvery"), read, [s("refreshInterval")]),
     entry("line", s("warningLine"), warning, [s("battery")]),

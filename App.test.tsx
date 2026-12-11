@@ -112,8 +112,8 @@ test("opens, and its settings name what the tray can show", async () => {
   expect(kept().closeAction).toBe("hide");
   // From the tray alone: the window is not the app's to open at its start.
   expect(kept().showOnStart).toBe(false);
-  // The charge the tray follows is the average, as it is from the start.
-  expect(kept().source).toBe("average");
+  // What a device's charge is, the average of its batteries, is no setting since 2026-12-11: nothing of it is kept.
+  expect("source" in kept()).toBe(false);
 });
 
 test("the about page says what the app is, in the middle of the page, and holds the way to its code and its licences; the licences' close button puts them away", async () => {
@@ -381,37 +381,37 @@ function earbuds(over: Partial<Device>): Device {
   };
 }
 
-test("the rings say what is read and stand empty when the earbuds go, and the record grows by the minute while they are connected", async () => {
+test("the ring says what is read and stands empty when the earbuds go, and the record grows by the minute while they are connected", async () => {
   // Ten in the morning by the clock of the system; its time moves only as the test moves it.
   const start = new Date(2026, 11, 7, 10).getTime();
   const seen = (ms: number) => (start + ms) / 1000;
   reported = { devices: [earbuds({ lastConnected: seen(0) })], bluetoothAvailable: true, scannedAt: seen(0) };
-  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false, source: "each" }), modules: devices });
+  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false }), modules: devices });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
-  // The rings' charges: what stands between how often Windows is read (beside the title) and the record's title, a charge alone.
+  // The ring's charge: what stands between how often Windows is read (beside the title) and the record's title, a charge alone.
   const charges = () => {
     const texts = app.texts();
     const from = texts.indexOf(word("每 5 秒读取", "Reads every 5 s")) + 1;
     return texts.slice(from, texts.indexOf(word("使用记录", "Usage"))).filter((text) => /^\d+%$|^–$/.test(text));
   };
-  await until(() => charges().includes("80%"));
-  expect(charges()).toEqual(["80%", "75%"]);
+  await until(() => charges().includes("78%"));
+  expect(charges()).toEqual(["78%"]);
   expect(app.texts()).toContain(word("已连接", "Connected"));
   // How often Windows is read stands beside the state; the clock of the last change no longer does.
   expect(app.texts().filter((text) => /记于|Noted /.test(text))).toEqual([]);
   expect(app.texts()).toContain(word("今天 不到 1 分钟", "Today under a minute"));
 
-  // Another reading finds the charge different: the rings say it.
+  // Another reading finds the charge different: the ring says it.
   reported = { devices: [earbuds({ batteries: [{ role: "left", level: 40 }, { role: "right", level: 35 }], lowest: 35 })], bluetoothAvailable: true, scannedAt: seen(0) };
   await app.press("id:device-refresh");
-  await until(() => charges().includes("40%"));
-  expect(charges()).toEqual(["40%", "35%"]);
+  await until(() => charges().includes("38%"));
+  expect(charges()).toEqual(["38%"]);
 
   // A minute of use goes by (the refresh mark turns for a moment first), and the record says so.
   await app.clock!.fastForward(61_000);
   await until(() => app.texts().includes(word("今天 1 分钟", "Today 1 min")));
 
-  // The earbuds go. Windows keeps the last charge it heard on the device's node, but it is no reading: the rings stand empty, as before the earbuds ever connected, and nothing says a charge.
+  // The earbuds go. Windows keeps the last charge it heard on the device's node, but it is no reading: the ring stands empty, as before the earbuds ever connected, and nothing says a charge.
   reported = { devices: [earbuds({ connected: false, connectedBy: "driver", lastConnected: seen(61_000) })], bluetoothAvailable: true, scannedAt: seen(61_000) };
   await app.press("id:device-refresh");
   await until(() => app.texts().some((text) => text === word("未连接", "Not connected")));
@@ -591,24 +591,23 @@ test("the interface reads in Japanese and Korean too, and the hours follow the s
   expect(app.texts().some((text) => text.includes("오후 9:14"))).toBe(false);
 });
 
-test("the average is what the tray follows from the start: a device reporting two charges reads as one ring, and as two when the lowest is chosen", async () => {
+test("a device reporting two charges is one ring with their average, and the setting that chose the lowest is gone", async () => {
   reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
+  // What a saved setting of an earlier version said is nothing now: the ring reads the average all the same.
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false, source: "each" }), modules: devices });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
-  // The rings' charges: the texts between how often Windows is read and the record's title.
+  // The ring's charge: the texts between how often Windows is read and the record's title.
   const charges = () => {
     const texts = app.texts();
     const from = texts.indexOf(word("每 5 秒读取", "Reads every 5 s")) + 1;
     return texts.slice(from, texts.indexOf(word("使用记录", "Usage"))).filter((text) => /^\d+%$/.test(text));
   };
-  // One ring, with the average of 80 and 75.
+  // The average of 80 and 75: one ring, and the line under the title says the same of it.
   await until(() => app.texts().some((text) => text.includes(word("平均电量", "Average charge"))));
   expect(charges()).toEqual(["78%"]);
-  // The lowest: a ring for each earbud. A page takes a moment to come in, and a press sent before it is there is lost.
+  // No setting chooses another charge now: the settings page does not have the row, by its name nor by what it chose between. A page takes a moment to come in, and a press sent before it is there is lost.
   await app.press(word("设置", "Settings"));
   await app.wait(500);
-  await app.press(word("最低", "Lowest"));
-  await app.press(word("首页", "Home"));
-  await until(() => charges().includes("80%"));
-  expect(charges()).toEqual(["80%", "75%"]);
+  expect(app.texts()).not.toContain(word("显示哪个电量", "Which charge"));
+  expect(app.texts()).not.toContain(word("最低", "Lowest"));
 });

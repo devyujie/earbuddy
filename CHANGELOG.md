@@ -22,6 +22,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 托盘图标的右键菜单多了「关于」，和侧栏一样能直接打开关于页。
 - 一台耳机都没配对时，首页去掉「EarBuddy 读的是什么」那一块，设备页去掉「这台电脑配对过的耳机」这个标题，各只留一句怎么说。
 - 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
+- 首页的电量只画成一个圆环，环里是一对耳机，摆在页面的左边；不再是左耳一个环、右耳一个环。设置里的「显示哪个电量」去掉了，一律取两只耳机的平均。
 
 ### 问题修复
 
@@ -51,6 +52,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The tray icon's menu has About too, and opens its page, as the sidebar does.
 - Where no earbuds are paired, the home page has no "What EarBuddy reads" block and the Devices page no "Earbuds paired with this computer" title: each says the one thing there is to say.
 - The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.
+- The home page draws one ring for the earbuds' charge, with the pair for its mark, at the left of the page; no longer a ring for the left earbud and one for the right. The setting that chose which charge to show is gone: the average of the earbuds' charges is what is shown.
 
 ### Bug Fixes
 

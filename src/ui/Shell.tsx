@@ -229,7 +229,7 @@ function DeviceCard() {
     if (now === null) return s("sideEmpty");
     if (now.connected !== true) return s("sideLast", { time: momentText(now.lastConnected) });
     // The charge the tray follows, as its line beside the name: the average alone where that is what follows, else every charge.
-    return now.batteries.length > 0 ? chargeText(now, settings().source) : s("noReadingShort");
+    return now.batteries.length > 0 ? chargeText(now) : s("noReadingShort");
   };
   return (
     <View
