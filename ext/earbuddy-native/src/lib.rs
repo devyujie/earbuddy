@@ -25,8 +25,8 @@ use crate::tray::Taskbar;
 
 /// Seconds between two readings until the app asks for another.
 pub const DEFAULT_INTERVAL_SECONDS: u64 = 5;
-/// The shortest interval the app may ask for: a reading costs well under a
-/// millisecond, but nothing changes that often.
+/// The shortest interval the app may ask for: a reading takes a few
+/// milliseconds of the processor (`pnp`), and nothing changes that often.
 pub const MIN_INTERVAL_SECONDS: u32 = 2;
 /// The longest.
 pub const MAX_INTERVAL_SECONDS: u32 = 300;
@@ -269,5 +269,20 @@ mod tests {
             std::thread::sleep(meter::MOMENT.saturating_sub(read.elapsed()));
         }
         println!("one moment with its wait: {} µs", started.elapsed().as_micros() / 150);
+    }
+
+    /// Not a check: what a reading of the devices costs on this computer, for the developer, in the build the tests have: to compare one way of reading with another, and not as what the app pays.
+    ///   cargo test times_a_reading -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn times_a_reading() {
+        pnp::scan();
+        const READINGS: u32 = 50;
+        let mut most = 0.0f32;
+        let started = Instant::now();
+        for _ in 0..READINGS {
+            most = most.max(pnp::scan().scan_ms.unwrap_or(0.0));
+        }
+        println!("a reading: {:.3} ms on the average over {READINGS}, {most:.3} ms at the most", started.elapsed().as_secs_f32() * 1000.0 / READINGS as f32);
     }
 }

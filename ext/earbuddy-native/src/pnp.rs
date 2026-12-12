@@ -1,6 +1,10 @@
 //! What Windows knows of the paired Bluetooth devices, read from its device
 //! properties. It is passive: nothing here talks to the radio, so a reading
-//! costs a fraction of a millisecond and never wakes a device.
+//! never wakes a device. What it costs is a few milliseconds of the
+//! processor, as often as it is made (2026-12-12, in a release build: some
+//! ten to twenty million cycles a reading, and nearly all the app does while
+//! it is in the tray), for the many properties it asks Windows of, most of
+//! which a device has none of.
 //!
 //! Windows keeps a device in more than one node, and where it keeps a charge
 //! differs by what the device is and by the Windows: on the device's own
