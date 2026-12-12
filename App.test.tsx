@@ -668,11 +668,31 @@ test("the home page is held whole by a window as large as a maximized one, with 
     expect(record.x + record.width).toBeLessThan(page.x + page.width);
     // So there is nothing to scroll, and nothing for a bar to tell.
     await expect(app.scroll("id:page-home", 1)).rejects.toThrow("cannot scroll by 1: it is at 0 of 0");
+    // The page's content does not run on across a window this large: it is as wide as a page is at the most (1120 points, `PAGE_WIDTH`) and stands in the middle of the paper (2026-12-12).
+    const body = app.layout("id:page-body-home")!;
+    expect(page.width).toBeGreaterThan(1120);
+    expect(body.width).toBeLessThanOrEqual(1120);
+    expect(Math.abs(body.x + body.width / 2 - (page.x + page.width / 2))).toBeLessThan(1);
+  }
+  // The other pages stand the same way.
+  {
+    const app = await opened(1600, 866);
+    await drawn(app);
+    for (const [of, zh, en] of [["devices", "设备", "Devices"], ["settings", "设置", "Settings"], ["about", "关于", "About"]] as const) {
+      await app.press(app.texts().includes("首页") ? zh : en);
+      await app.wait(600);
+      const layer = app.layout(`id:page-${of}`)!;
+      const body = app.layout(`id:page-body-${of}`)!;
+      expect(body.width).toBeLessThanOrEqual(1120);
+      expect(Math.abs(body.x + body.width / 2 - (layer.x + layer.width / 2))).toBeLessThan(1);
+    }
   }
   // The least window there can be shows less of the page than there is: without a bar it still scrolls, and at its end the record stands at the foot.
   const least = await opened(900, 620);
   await drawn(least);
   const before = least.layout("id:usage-heat")!;
+  // In the least window the page is narrower than a page's most, and so is as wide as its paper.
+  expect(Math.abs(least.layout("id:page-body-home")!.width - least.layout("id:page-home")!.width)).toBeLessThan(1);
   await least.scroll("id:page-home", 400);
   const page = least.layout("id:page-home")!;
   const after = least.layout("id:usage-heat")!;

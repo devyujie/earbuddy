@@ -436,6 +436,13 @@ export function Section(props: { title: string; first?: boolean; children?: JSX.
 export const CARD = { radius: 12, inset: 16 } as const;
 
 /**
+ * How wide a page's content is at the most, in points, standing in the middle of the paper. The usual window is
+ * narrower than this, so there nothing changes; in a window as large as a maximized one the pages no longer run from
+ * one side to the other (2026-12-12, the owner: “各个页面内容区的最大宽度 也不用全部撑满，不然不好看”).
+ */
+export const PAGE_WIDTH = 1120;
+
+/**
  * The sheet a card is: rounded, a hairline all round, and a shade off the
  * paper (a little darker in the light, lighter in the dark). The hairline is
  * a border and not an outline in a shadow: the fill of a row the search
