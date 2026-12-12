@@ -448,6 +448,23 @@ test("while the earbuds are away the ring stands in the middle of the home page 
   expect(app.layout("id:sound")!.x).toBeGreaterThan(left.x + left.width);
 });
 
+test("the window closed while the earbuds are connected lets go of their sound, and opened again reads it from the first moment", async () => {
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
+  sound = { moments: [60], level: 56 };
+  followed = [];
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: true, checkUpdates: false }), modules: devices });
+  await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
+  // The close button, as the setting has it by default: the window goes and the app stays in the tray. The meter goes with the window and takes its reading with it. (Until 2026-12-12 the reading went on in the tray, every moment, for as long as the earbuds stayed connected: the meter asked for it as it was made, and nothing asked it to stop as the window went.)
+  await app.window("main").pressClose();
+  expect(app.quit()).toBe(false);
+  await app.waitUntil(() => followed[followed.length - 1] === "", { timeout: 4000 });
+  expect(app.texts()).toEqual([]);
+  // Opened again with the earbuds still connected: the meter is made anew and asks at once.
+  await app.reopen();
+  await app.waitUntil(() => followed[followed.length - 1] === "AABBCCDDEEFF", { timeout: 4000 });
+  await app.waitUntil(() => app.layout("id:sound") !== null, { timeout: 4000 });
+});
+
 test("over the line the sound is said to be loud, and nothing playing is quiet, each under the number", async () => {
   // (the loudness Rust last said, the word of it in Chinese and English, what stands where the number is)
   const cases: [Loudness, [string, string], string][] = [
