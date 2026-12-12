@@ -17,6 +17,8 @@ import { Icon } from "./kit";
  * played and how high the volume is (`meter.rs`); the computer has no ear.
  * It is read from the moment this is made, and only while it can be seen:
  * the home page, in a window that is on the screen, the earbuds connected.
+ * As the meter goes (the window closed, or the earbuds gone), the reading
+ * is let go of with it.
  *
  * The columns are `nsh/base`'s plot: each moment is a row, drawn as a
  * column from the scale's floor to its loudness; one over the line takes the
@@ -71,6 +73,8 @@ export function SoundMeter(props: { fading: Accessor<boolean> }) {
     const followed = now !== null && now.id !== "" && now.connected === true ? now.id : "";
     untracked(() => void followOutput(followed));
   });
+  // The meter gone takes its reading with it. The effect above asks only as it runs again, and with the window closed (the app in the tray alone) nothing runs it: the reading went on there, every moment, for as long as the earbuds stayed connected (2026-12-12).
+  cleanup(() => void followOutput(""));
   // While it goes out, the word of the moment before stays: the earbuds are away already, and to say so here for a blink would only flicker.
   let lastWord = "";
   let lastNumber = "";
