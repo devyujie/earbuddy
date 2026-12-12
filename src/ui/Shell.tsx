@@ -12,7 +12,7 @@ import { Devices } from "./Devices";
 import { Home } from "./Home";
 import { LicenceDialog } from "./Licences";
 import { frost, paneEdge } from "./glass";
-import { Icon, Status, type IconName } from "./kit";
+import { Icon, PAGE_WIDTH, Status, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
 import { Toaster } from "./toast";
@@ -354,8 +354,9 @@ function Body(props: { of: Page }) {
   effect(() => {
     if (page() === props.of) built.set(true);
   });
+  // The page stands in the middle of the paper, as wide as a page is at the most: in a window wider than that the paper keeps its tint to its edges, and the page does not run on.
   return (
-    <View class="flex-1 flex-col">
+    <View testID={`page-body-${props.of}`} class="flex-1 flex-col self-center" style={{ width: "100%", maxWidth: PAGE_WIDTH }}>
       <If when={built() && props.of === "home"}>
         <Home />
       </If>
