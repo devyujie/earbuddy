@@ -114,7 +114,7 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 
 バグの報告やご要望は、[Issues](https://github.com/devyujie/earbuddy/issues) までお願いします。
 
-EarBuddy は [MIT ライセンス](LICENSE) で公開しています。作者は bluedev_ です。使っているサードパーティのコンテンツは [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md) にまとまっています。
+EarBuddy は [MIT ライセンス](LICENSE) で公開しています。作者は [0x5E](https://github.com/devyujie) です。使っているサードパーティのコンテンツは [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md) にまとまっています。
 
 ## 謝辞
 

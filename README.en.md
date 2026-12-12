@@ -112,7 +112,7 @@ The interface is in Simplified Chinese, English, Japanese and Korean, following 
 
 Bugs and suggestions are welcome through [Issues](https://github.com/devyujie/earbuddy/issues).
 
-EarBuddy is released under the [MIT license](LICENSE), by bluedev_; the third-party content it carries is in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
+EarBuddy is released under the [MIT license](LICENSE), by [0x5E](https://github.com/devyujie); the third-party content it carries is in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
 
 ## Thanks
 

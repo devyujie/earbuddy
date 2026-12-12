@@ -114,7 +114,7 @@ EarBuddy는 Windows 작업 표시줄의 트레이에 상주하며 Bluetooth 이�
 
 버그와 제안은 [Issues](https://github.com/devyujie/earbuddy/issues)로 알려 주세요.
 
-EarBuddy는 [MIT 라이선스](LICENSE)로 배포되며 제작자는 bluedev_입니다. 사용한 서드파티 자료는 [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md)에 정리되어 있습니다.
+EarBuddy는 [MIT 라이선스](LICENSE)로 배포되며 제작자는 [0x5E](https://github.com/devyujie)입니다. 사용한 서드파티 자료는 [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md)에 정리되어 있습니다.
 
 ## 감사의 말
 
