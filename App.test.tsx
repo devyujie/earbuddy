@@ -398,21 +398,54 @@ test("the sound the earbuds play is drawn beside their ring, read while the page
   expect(app.texts()).toContain(word("分贝", "dB"));
   // The line's number, at the scale's line.
   expect(app.texts()).toContain("80");
-  // The ring and the meter are side by side: the ring stands at the left, the meter to the right of it, across the page's middle line.
+  // The ring and the block of sound are side by side: the ring at the left of the page's content, the sound to the right of it (120 = the page's padding of 32 and the middle of the ring's own 172-wide column).
   const ring = app.layout("id:ring-mark-buds")!;
   const meter = app.layout("id:sound")!;
+  const body = app.layout("id:page-body-home")!;
   expect(meter.x).toBeGreaterThan(ring.x + ring.width);
+  expect(Math.abs(ring.x + ring.width / 2 - (body.x + 118))).toBeLessThan(1.5);
 
-  // Another page: the meter is out of sight, and nothing is read.
+  // Another page: the sound is out of sight, and nothing is read.
   await app.press(word("设置", "Settings"));
   await until(() => followed[followed.length - 1] === "");
 
-  // The earbuds go while the page is out of sight. Back on it they are not read (they are not connected), and the meter says they are not connected, with no number.
+  // The earbuds go while the page is out of sight. Back on it nothing is read, the block of sound is gone, and the ring stands in the middle of the page, alone.
   reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_001_000 };
   await app.press("id:device-refresh");
   await app.press(word("首页", "Home"));
   await until(() => app.texts().includes(word("未连接", "Not connected")));
-  expect(app.texts()).toContain("—");
+  await app.waitUntil(() => app.layout("id:sound") === null, { timeout: 4000 });
+  expect(app.texts()).not.toContain(word("耳机音量", "Earbud volume"));
+  const alone = app.layout("id:ring-mark-buds")!;
+  const whole = app.layout("id:page-body-home")!;
+  expect(Math.abs(alone.x + alone.width / 2 - (whole.x + whole.width / 2))).toBeLessThan(1.5);
+});
+
+test("while the earbuds are away the ring stands in the middle of the home page and nothing asks for their sound; connected on that page, the ring takes the left and the sound is asked for at once", async () => {
+  const away = () => ({ devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_000_000 });
+  reported = away();
+  sound = { moments: [60], level: 56 };
+  followed = [];
+  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: true, checkUpdates: false }), modules: devices });
+  await app.waitUntil(() => app.layout("id:ring-mark-buds") !== null, { timeout: 4000 });
+  await app.wait(300);
+  // Away: no block of sound anywhere, and Rust is not asked for anything.
+  expect(app.layout("id:sound")).toBeNull();
+  expect(followed).toEqual([]);
+  const body = app.layout("id:page-body-home")!;
+  const ring = app.layout("id:ring-mark-buds")!;
+  expect(Math.abs(ring.x + ring.width / 2 - (body.x + body.width / 2))).toBeLessThan(1.5);
+  // They connect, on this page: the sound is asked for as the block is made, the ring goes to the left, and the block is beside it.
+  reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_001_000 };
+  await app.press("id:device-refresh");
+  await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
+  await app.waitUntil(() => app.layout("id:sound") !== null, { timeout: 4000 });
+  // The spring's landing.
+  await app.wait(900);
+  expect(followed.every((address) => address === "AABBCCDDEEFF")).toBe(true);
+  const left = app.layout("id:ring-mark-buds")!;
+  expect(Math.abs(left.x + left.width / 2 - (body.x + 118))).toBeLessThan(1.5);
+  expect(app.layout("id:sound")!.x).toBeGreaterThan(left.x + left.width);
 });
 
 test("over the line the sound is said to be loud, and nothing playing is quiet, each under the number", async () => {
