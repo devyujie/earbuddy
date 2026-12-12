@@ -19,9 +19,7 @@ use crate::meter::{self, Followed, MOMENT};
 /// earbuds is quieter than it says and another louder.
 #[derive(Clone, Debug, Default, PartialEq, JsObject)]
 pub struct Loudness {
-    /// The loudness of each of the meter's columns, the oldest first, from
-    /// 0, where nothing is played, to the fullest; `null` where no moment
-    /// was read for a column yet. Empty where no device is followed.
+    /// The loudness of each moment of the last two seconds, the oldest first (the meter's columns each show one of them, in places of their own), from 0, where nothing is played, to the fullest; `null` where no moment was read yet. Empty where no device is followed.
     pub moments: Vec<Option<f32>>,
     /// The loudness of the moment, followed closely as it rises and let
     /// down slowly as it falls; 0 where nothing is played.

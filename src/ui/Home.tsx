@@ -172,8 +172,8 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      {/* The ring in the middle of the page while the earbuds are away; connected, at the left with what they play beside it. */}
-      <View ref={(node) => (row = node)} testID="charge-row" class="mt-10 flex-row items-center" style={{ justifyContent: side() ? "flex-start" : "center" }}>
+      {/* The ring in the middle of the page while the earbuds are away; connected, the ring at the left of the page and what they play at its right (2026-12-12: the owner asked for one at each side; side by side at the left left the page's right empty). */}
+      <View ref={(node) => (row = node)} testID="charge-row" class="mt-10 flex-row items-center" style={{ justifyContent: side() ? "space-between" : "center" }}>
         <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
         <If when={heard()}>{() => <SoundMeter fading={fading} />}</If>
       </View>

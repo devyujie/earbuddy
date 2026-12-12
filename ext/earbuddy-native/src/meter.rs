@@ -89,7 +89,7 @@ struct IAudioEndpointVolumeVtbl {
     GetVolumeRange: *const c_void,
 }
 
-/// How long one moment of sound lasts, which is one column of the meter, and how often the endpoints are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
+/// How long one moment of sound lasts (each of the last two seconds' moments is shown by one of the home page's meter's fixed columns), and how often the endpoints are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
 pub const MOMENT: Duration = Duration::from_millis(40);
 /// How many moments go by before the state and the volume of each endpoint are read again: they change when the person changes them.
 const SLOW: usize = 16;
@@ -295,7 +295,7 @@ pub fn sound(ids: &[String]) -> Option<f32> {
     heard.map(decibels)
 }
 
-/// The sound of the last moments as the home page's meter shows it: one column per moment of the meter (a place is kept for each, filled as moments are read, so that the columns keep their width and place from the first moment on), and a level that follows the sound up at once and lets it down slowly.
+/// The sound of the last two seconds as the home page's meter shows them: a place for each moment (kept from the first one on, so that the meter's columns each have a moment to show from then), and a level that follows the sound up at once and lets it down slowly. Which column shows which moment is the meter's own (`SoundMeter.tsx`).
 #[derive(Debug, PartialEq)]
 pub struct Followed {
     moments: VecDeque<Option<f32>>,
