@@ -12,7 +12,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - 新增「关于」页，侧栏多了这一项。页面中间是应用的图标、名字、一句话介绍和版本号，下面是「检查更新」按钮，以及「GitHub 仓库」和「开源许可」两个链接。这些原来在设置页的末尾，设置页现在只剩设置。
 - 窗口里有了提示（toast）。手动点「检查更新」而结果已是最新版本时，在窗口右下角弹一条，带一声轻响，一会儿自己消失，不再写在按钮下面。后台的自动检查不弹提示，窗口开着也一样。
-- 首页加了「耳机音量」。电量环的右边是这两秒的声音：一列列竖条跟着正在播放的声音上下跳；跨过 80 分贝那条线时竖条变黄，字从“正常”变成“偏高”，没有声音时是“安静”。读的只是 Windows 现成的记录（每个声音端点的峰值和音量），不开录音，也只在首页开着、窗口在屏幕上、耳机连着时读。分贝是按音量和声音强弱估算的，不是测量值，和耳机自己的灵敏度有关。
+- 首页加了「耳机音量」。耳机没连接时电量环在页面正中；连上后环滑到左边，右边显示这两秒的声音：一列列竖条跟着正在播放的声音上下跳，从连上的那一刻就读起来；跨过 80 分贝那条灰线时竖条变黄，字从“正常”变成“偏高”，没有声音时是“安静”。断开时声音先淡出，环再回到中间。读的只是 Windows 现成的记录（每个声音端点的峰值和音量），不开录音，也只在首页开着、窗口在屏幕上、耳机连着时读。分贝是按音量和声音强弱估算的，不是测量值，和耳机自己的灵敏度有关。
 
 ### 体验优化
 
@@ -24,6 +24,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 一台耳机都没配对时，首页只剩居中的一句说明和「重新扫描」，设备页只剩居中的一行“暂无连接设备”。首页原来还有的标题和使用记录、设备页原来还有的标题和第二句说明都去掉了。
 - 「关于」页的内容上下居中，不再只是贴在标题下面。
 - 首页的滚动视图不画滚动条：窗口够高时页面本来就滚不动。
+- 窗口很大（比如全屏）时，每个页面的内容最宽 1120 点、居中显示，不再从一头撑到另一头。
 - 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
 - 首页的电量只画成一个圆环，环里是一对耳机，摆在页面的左边；不再是左耳一个环、右耳一个环。设置里的「显示哪个电量」去掉了，一律取两只耳机的平均。
 
@@ -45,7 +46,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - An About page, and a fourth row in the sidebar for it. In the middle of the page stand the app's picture, its name, the one line said of it and its version; under them a button to look for an update, and the links to the GitHub repository and to the licences. They stood at the foot of the Settings page, which is settings alone now.
 - Toasts in the window. A check the person asks for that finds nothing newer is said in a toast in the window's bottom corner, with a sound, and the toast goes by itself: no longer written under the button. A look the app makes on its own sends none, window shown or away.
-- An “Earbud volume” meter on the home page. To the right of the charge ring stand the last two seconds of sound, as columns that rise and fall with what the earbuds play; across the line at 80 decibels the columns turn amber and the word goes from Normal to Loud, and with nothing playing it says Quiet. Only what Windows keeps already is read (the peak and the volume of each sound endpoint), no recording is opened, and nothing is read unless the home page is shown in a window that is on the screen and the earbuds are connected. The decibels are an estimate made of the volume and the strength of the sound, not a measurement: a pair of earbuds plays louder or softer than it says.
+- An “Earbud volume” meter on the home page. While the earbuds are away their ring stands in the middle of the page; connected, the ring takes the left and the last two seconds of sound stand on the right, as columns that rise and fall with what the earbuds play, read from the moment they connect; across the grey line at 80 decibels the columns turn amber and the word goes from Normal to Loud, and with nothing playing it says Quiet. As they go the sound fades out first, then the ring comes back to the middle. Only what Windows keeps already is read (the peak and the volume of each sound endpoint), no recording is opened, and nothing is read unless the home page is shown in a window that is on the screen and the earbuds are connected. The decibels are an estimate made of the volume and the strength of the sound, not a measurement: a pair of earbuds plays louder or softer than it says.
 
 ### Improvements
 
@@ -57,6 +58,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - Where no earbuds are paired, the home page has one sentence and Rescan in its middle, and the Devices page one line in its middle, “No devices connected yet”. The home page's title and record of use, and the Devices page's title and second sentence, are gone with them.
 - What the About page shows stands in the middle of the page up and down, no longer just under the title.
 - The home page's scroll view draws no scrollbar: where the window is tall enough for the page there is nothing to scroll.
+- In a window as large as a maximized one, what each page shows is at most 1120 points wide and stands in the middle, no longer stretched from one side to the other.
 - The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.
 - The home page draws one ring for the earbuds' charge, with the pair for its mark, at the left of the page; no longer a ring for the left earbud and one for the right. The setting that chose which charge to show is gone: the average of the earbuds' charges is what is shown.
 
