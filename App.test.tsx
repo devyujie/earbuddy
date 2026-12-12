@@ -446,6 +446,10 @@ test("while the earbuds are away the ring stands in the middle of the home page 
   const left = app.layout("id:ring-mark-buds")!;
   expect(Math.abs(left.x + left.width / 2 - (body.x + 118))).toBeLessThan(1.5);
   expect(app.layout("id:sound")!.x).toBeGreaterThan(left.x + left.width);
+  // As the ring takes the left of the page, the sound takes its right: its edge is the content's (the page's padding of 32 in from the body's), and it is no wider than it is made to be.
+  const heard = app.layout("id:sound")!;
+  expect(Math.abs(heard.x + heard.width - (body.x + body.width - 32))).toBeLessThan(1.5);
+  expect(heard.width).toBeLessThanOrEqual(390.5);
 });
 
 test("the window closed while the earbuds are connected lets go of their sound, and opened again reads it from the first moment", async () => {
