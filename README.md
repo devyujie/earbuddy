@@ -112,7 +112,7 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量监控，用 [nsh
 
 欢迎通过 [Issues](https://github.com/devyujie/earbuddy/issues) 提交 Bug 与建议。
 
-EarBuddy 以 [MIT](LICENSE) 发布，作者 bluedev_；用到的第三方内容见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+EarBuddy 以 [MIT](LICENSE) 发布，作者 [0x5E](https://github.com/devyujie)；用到的第三方内容见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 致谢
 

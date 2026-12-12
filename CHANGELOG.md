@@ -39,6 +39,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 功能建议的表单里，“截图或草图”改成必填，排在“期望的效果”后面。
 - nsh 从 0.8.1 升到 0.9.0：本机开发、CI、发版都用这个版本。
 - 「开源许可」弹窗多了 Native Shell、Rust 和 Inno Setup 三项，每一项的名字下面用一句话写明它是做什么用的，随界面语言切换。仓库的第三方声明里补了这三样的许可全文。
+- 署名统一成一个：0x5E，GitHub 上 devyujie 这个账号的昵称。MIT 许可的版权人、安装包的「发布者」和 README 里的作者都写它，网址仍然用账号名。
 
 <!-- en -->
 
@@ -73,6 +74,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - In the feature proposal form, the screenshot is required and comes right after what you expect it to do.
 - nsh is upgraded from 0.8.1 to 0.9.0, for development, CI and releases alike.
 - The licences dialog lists Native Shell, Rust and Inno Setup too, and under every name says in one sentence, in the interface's language, what it is used for. The repository's notices hold the full texts of their licences now.
+- One name for the author everywhere: 0x5E, the nickname of the GitHub account devyujie, as the copyright holder in the MIT license, the installer's publisher and the author the READMEs name; the addresses keep the account's name.
 
 ## [1.2.1] - 2026-12-09
 
@@ -306,7 +308,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 其他变更
 
 - 发版的 Release 里多一个更新包和版本清单 `latest.json`，带中英文的更新说明；从这一版起，之后的新版本由应用自己下载。
-- `scripts/build-installer.ps1` 生成带版本号的安装包 `EarBuddy-Setup-<版本>.exe`，发布者字段写的是 bluedev_；同目录还有一个免安装的 zip。
+- `scripts/build-installer.ps1` 生成带版本号的安装包 `EarBuddy-Setup-<版本>.exe`，写上发行者；同目录还有一个免安装的 zip。
 - 应用图标可以重新生成：`scripts/make-icon.cjs` 从耳机轮廓写出 `assets/mark.svg`，`scripts/render-icon.ps1` 渲染成 `assets/icon.png`。
 - 文档中英各一份：`README`、`CONTRIBUTING`、`CHANGELOG`、`THIRD_PARTY_NOTICES`，顶部有语言切换和章节跳转。
 - GitHub Actions：每次提交跑 `nsh check`、`nsh test`、`nsh build`。发版在 Actions 页点“Run workflow”，或者推一个 `v<版本>` 标签：先跑测试，再构建安装包并发布 Release。
@@ -346,7 +348,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### Chores
 
 - A Release carries the update archive and the manifest `latest.json` with the notes in Chinese and English; from this version on, the app downloads the next ones itself.
-- `scripts/build-installer.ps1` builds the versioned installer `EarBuddy-Setup-<version>.exe` with bluedev_ as the publisher, and a portable zip beside it.
+- `scripts/build-installer.ps1` builds the versioned installer `EarBuddy-Setup-<version>.exe` with its publisher set, and a portable zip beside it.
 - The app icon can be generated again: `scripts/make-icon.cjs` writes `assets/mark.svg` from the earbud's outlines, and `scripts/render-icon.ps1` renders it to `assets/icon.png`.
 - The documentation has a Chinese and an English copy: `README`, `CONTRIBUTING`, `CHANGELOG` and `THIRD_PARTY_NOTICES`, with a language switch and section links at the top.
 - GitHub Actions: every commit runs `nsh check`, `nsh test` and `nsh build`. A release starts with "Run workflow" on the Actions page, or with a pushed `v<version>` tag: it runs the tests, builds the installer and publishes a Release.
