@@ -2,7 +2,7 @@ import { Scroll, effect, signal, Text, type Accessor, View } from "nsh";
 import type { Device } from "earbuddy-native";
 import { s } from "../lib/i18n";
 import { momentText } from "../lib/moment";
-import { mainShown, page } from "../state/app";
+import { page } from "../state/app";
 import { levelOf, linkOf, monitor, roleLabel, stateOf } from "../state/monitor";
 import { settings } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
@@ -30,10 +30,10 @@ export function Home() {
   // Until the first reading arrives, there is no saying that nothing is paired.
   const read = () => monitor.snapshot().scannedAt !== null;
   const device = () => monitor.tray().device;
-  // Each time this becomes the page shown (the first time too), or the window kept out of sight is shown again on it, the ring tells its charge again; the page is read from its top on the change of page.
+  // Each time this becomes the page shown (the first time too), the ring tells its charge again, and the page is read from its top.
   const shown = signal(0);
   effect(() => {
-    if (page() === "home" && mainShown() === true) shown.update((count) => count + 1);
+    if (page() === "home") shown.update((count) => count + 1);
   });
   const topmost = useTopmost(() => page() === "home");
   // No scroll bar (2026-12-11): the page is a windowful wherever the window is tall enough for it, so there is nothing for one to tell; a shorter window still scrolls it, by the wheel or a finger.

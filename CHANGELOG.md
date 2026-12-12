@@ -22,7 +22,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 切换到哪个页面，哪个页面都立刻回到最顶部。设置页原来会停在上次看到的位置。
 - 托盘图标的右键菜单多了「关于」，和侧栏一样能直接打开关于页。
 - 一台耳机都没配对时，首页只剩居中的一句说明和「重新扫描」，设备页只剩居中的一行“暂无连接设备”。首页原来还有的标题和使用记录、设备页原来还有的标题和第二句说明都去掉了。
-- 从托盘打开窗口不再先灰一下再显示。窗口收进托盘时只是隐藏，不再关闭，所以打开时整页原样就在，不用重新画；窗口回来时是关掉时的样子（页面、滚动位置、大小和最大化都还在）。不在屏幕上时它一帧也不画。
 - 「关于」页的内容上下居中，不再只是贴在标题下面。
 - 首页的滚动视图不画滚动条：窗口够高时页面本来就滚不动。
 - 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
@@ -56,7 +55,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - A page come back to stands at its top again, at once. The Settings page used to stay where it was left.
 - The tray icon's menu has About too, and opens its page, as the sidebar does.
 - Where no earbuds are paired, the home page has one sentence and Rescan in its middle, and the Devices page one line in its middle, “No devices connected yet”. The home page's title and record of use, and the Devices page's title and second sentence, are gone with them.
-- Opening the window from the tray no longer shows a grey moment before the page. The window is only hidden when it goes to the tray, not closed, so the page is there whole when it opens and nothing is laid out again; it comes back as it was left (its page, its scroll place, its size and whether it was maximized). Out of sight it draws no frame.
 - What the About page shows stands in the middle of the page up and down, no longer just under the title.
 - The home page's scroll view draws no scrollbar: where the window is tall enough for the page there is nothing to scroll.
 - The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.

@@ -314,9 +314,6 @@ test("the window's three show the pointer: the close one red, the others washed"
   asked = [];
   const first = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: false }), modules: feed(() => NEWER) });
   expect(first.texts()).toEqual([]);
-  // The window is made all the same, out of sight, the same as at any start in the tray.
-  expect(first.windowIds()).toEqual(["main"]);
-  expect(first.window("main").state()).toMatchObject({ visible: false });
   // The look at the start comes a moment after the app; nothing shows the waiting. Unpacked to wait for the end of the run: that end, and only it, puts the update in place.
   await first.waitUntil(() => first.storage()["earbuddy.updateWindow.v1"] === "away", { timeout: 9000 });
   expect(asked).toEqual(["waits for the end"]);
@@ -331,56 +328,6 @@ test("the window's three show the pointer: the close one red, the others washed"
   await second.wait(600);
   expect(second.texts()).toEqual([]);
   expect(second.storage()["earbuddy.updateWindow.v1"]).toBeUndefined();
-  expect(second.window("main").state()).toMatchObject({ visible: false });
-});
-
-test("the window is made at the start out of sight, its close button only hides it, and it is shown again as it stood", async () => {
-  // As the app starts: in the tray alone.
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: false, checkUpdates: false }) });
-  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
-  // Made all the same, and hidden before anything could show it: nothing is on screen, and the window is one of the app's all the same.
-  expect(app.texts()).toEqual([]);
-  expect(app.windowIds()).toEqual(["main"]);
-  expect(app.window("main").state()).toMatchObject({ visible: false, focused: false });
-
-  // Shown as the tray's click, a later launch or a notification's press brings it: on screen and in front, with the page it laid out while out of sight.
-  await app.reopen();
-  expect(app.window("main").state()).toMatchObject({ visible: true, focused: true });
-  expect(app.texts()).toContain(word("首页", "Home"));
-
-  // Its close button, as the setting has it by default: the window goes out of sight and the app stays in the tray. It is hidden, not closed: the window is still the app's.
-  await app.press(word("设置", "Settings"));
-  await app.waitUntil(() => app.shows("id:settings-search"), { timeout: 3000 });
-  await app.window("main").pressClose();
-  expect(app.texts()).toEqual([]);
-  expect(app.window("main").state()).toMatchObject({ visible: false, focused: false });
-  expect(app.windowIds()).toEqual(["main"]);
-  expect(app.quit()).toBe(false);
-
-  // A while in the tray, then shown again: the same window, where it was left, and nothing of it made or laid out again: only the one word that shows it reaches the core. (A window made anew built its pages over, hundreds of items: until 2026-12-11 that was every opening.)
-  await app.wait(600);
-  const before = app.workCounts();
-  await app.reopen();
-  const after = app.workCounts();
-  expect(after.layouts).toBe(before.layouts);
-  expect(after.textMeasures).toBe(before.textMeasures);
-  expect(after.mountItems - before.mountItems).toBe(1);
-  expect(app.windowIds()).toEqual(["main"]);
-  expect(app.window("main").state()).toMatchObject({ visible: true, focused: true });
-  expect(app.shows("id:settings-search")).toBe(true);
-});
-
-test("with the close button set to end the app, closing the window ends it", async () => {
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ closeAction: "quit", checkUpdates: false }) });
-  await app.window("main").pressClose();
-  expect(app.quit()).toBe(true);
-});
-
-(UPDATES ? test : test.skip)("after a restart into an update with the window shown, it comes back shown, whatever the setting says of the start", async () => {
-  const app = await open("./App.tsx", { ...DESKTOP, storage: { ...saved({ showOnStart: false, checkUpdates: false }), "earbuddy.updateWindow.v1": "shown" } });
-  expect(app.window("main").state()).toMatchObject({ visible: true, focused: true });
-  expect(app.texts()).toContain(app.texts().includes("Home") ? "Home" : "首页");
-  expect(app.storage()["earbuddy.updateWindow.v1"]).toBeUndefined();
 });
 
 (UPDATES ? test : test.skip)("a look the person asked for that finds nothing newer is said in a toast over the window, which goes by itself and leaves nothing under the check button; a look of the app's own says nothing, window shown or away", async () => {
