@@ -5,7 +5,7 @@ import { s } from "../lib/i18n";
 import { trayBitmap, type TrayIconInput } from "../lib/trayIcons";
 import { showMain } from "../state/app";
 import { batteryText, monitor, refreshDevices, trayColor } from "../state/monitor";
-import { settings } from "../state/settings";
+import { chosen, DEFAULT_SETTINGS } from "../state/settings";
 import { restartToUpdate, updateState } from "../state/updater";
 
 /** Whether the system opens the app at login; `null` where it cannot say (run from `nsh run`). */
@@ -55,9 +55,10 @@ export function startTray(): void {
   // The icon as the taskbar has it now, with what it was drawn from: drawn again only where that changed (a reading that found the devices different reaches here with every charge as it was).
   let drawn: { from: string; icon: string } | null = null;
   const icon = computed(() => {
-    const config = settings();
+    const mode = chosen.trayMode();
+    const lowThreshold = chosen.lowThreshold();
     const status = monitor.tray();
-    const input: TrayIconInput = { mode: config.trayMode, level: status.level, state: status.state, color: trayColor(status, config, monitor.taskbarLight()) };
+    const input: TrayIconInput = { mode, level: status.level, state: status.state, color: trayColor(status, { ...DEFAULT_SETTINGS, lowThreshold }, monitor.taskbarLight()) };
     // The taskbar's own size for an icon is read each time: a scale of the display changed since is drawn at its next change.
     const side = Taskbar.iconSide();
     const from = `${input.mode}|${input.state}|${input.level}|${input.color}|${side}`;

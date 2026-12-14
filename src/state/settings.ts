@@ -118,6 +118,8 @@ export const chosen = {
   language: alone("language"),
   appearance: alone("appearance"),
   hours: alone("hours"),
+  trayMode: alone("trayMode"),
+  pinnedDevice: alone("pinnedDevice"),
   intervalSeconds: alone("intervalSeconds"),
   lowThreshold: alone("lowThreshold"),
   lowNotify: alone("lowNotify"),
@@ -125,6 +127,9 @@ export const chosen = {
   heatmapWeeks: alone("heatmapWeeks"),
   heatmapMonths: alone("heatmapMonths"),
   heatmapScale: alone("heatmapScale"),
+  showOnStart: alone("showOnStart"),
+  closeAction: alone("closeAction"),
+  checkUpdates: alone("checkUpdates"),
 } as const;
 
 /** Whether nothing was saved as the settings were read: the app's first run on this computer, where what Windows keeps rather than the app is put to the defaults too (starting at sign-in). Once is enough: the settings are written at once, so that no later start, update or hot update reads as a first one. */

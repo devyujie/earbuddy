@@ -1,4 +1,4 @@
-import { Overlay, signal, Sound, Text, View, token, cleanup, type ViewStyle } from "nsh";
+import { Overlay, signal, Sound, Text, View, token, cleanup, type Accessor, type ViewStyle } from "nsh";
 import { Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
 import successSound from "../../assets/sounds/success.wav";
 import { motion } from "../state/appearance";
@@ -153,12 +153,12 @@ const MARK: Record<ToastKind, { icon: IconName; tone: () => string }> = {
 };
 
 /** The mark of a toast's kind; a loading one turns (as the sidebar's refresh mark does) until the toast is changed. */
-function Mark(props: { kind: ToastKind }) {
-  const mark = () => MARK[props.kind];
+function Mark(props: { kind: Accessor<ToastKind> }) {
+  const mark = () => MARK[props.kind()];
   return (
     <View
       class="flex-row items-center justify-center"
-      style={{ width: 16, height: 16, animationName: props.kind === "loading" && motion() ? "spin" : "none", animationDuration: "0.9s", animationIterationCount: "infinite", animationTimingFunction: "linear" }}
+      style={{ width: 16, height: 16, animationName: props.kind() === "loading" && motion() ? "spin" : "none", animationDuration: "0.9s", animationIterationCount: "infinite", animationTimingFunction: "linear" }}
     >
       <Icon name={mark().icon} color={mark().tone()} />
     </View>
@@ -178,6 +178,7 @@ function surface(): ViewStyle {
     borderRadius: CARD.radius,
     backgroundColor: token("popover"),
     boxShadow: `0 0 0 0.5px ${token("edge")}, 0 12px 32px #00000040`,
+    transitionProperty: "opacity, transform",
     transitionDuration: motion() ? MOVE_MS : 0,
     transitionTimingFunction: CURVES.out,
   };
@@ -196,14 +197,13 @@ function Item(props: { entry: ToastEntry }) {
       transitionStatus={props.entry.status}
       accessibilityLabel={[content().title, content().description].filter(Boolean).join(". ")}
       onDismissRequest={() => dismissToast(props.entry.id)}
-      class="transition-all"
       startingClass="opacity-0 translate-y-4"
       endingClass="opacity-0 scale-95"
       swipingClass="transition-none"
       swipeDirection="right"
       style={surface()}
     >
-      {() => <Mark kind={content().kind} />}
+      <Mark kind={() => content().kind} />
       <View class="min-w-0 flex-1 flex-col">
         <Text class="text-sm font-medium leading-5 text-foreground">{content().title}</Text>
         <If when={content().description}>
@@ -246,11 +246,17 @@ export function Toaster() {
     clearInterval(ticking);
     ticking = undefined;
   }
-  // The timer is this toaster's: it does not outlive it.
+  // The timer and manager belong to this toaster: release both when the window closes to the tray.
   cleanup(() => {
     if (ticking !== undefined) {
       clearInterval(ticking);
       ticking = undefined;
+    }
+    lingering.clear();
+    try {
+      manager.dispose();
+    } catch {
+      // Disposed already.
     }
   });
   return (

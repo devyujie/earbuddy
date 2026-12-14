@@ -27,12 +27,22 @@ function drawing(name: GlyphName): Drawing {
   }
 }
 
+/** Bounded cache of encoded earbud glyph SVGs (the vector paths are large). */
+const GLYPH_CACHE = new Map<string, string>();
+const MAX_GLYPH_CACHE = 64;
+
 /** A mark as an image source, `size` points square, drawn in `color`. */
 export function glyphSrc(name: GlyphName, color: string, size: number): string {
+  const key = `${name}|${color}|${size}`;
+  const hit = GLYPH_CACHE.get(key);
+  if (hit !== undefined) return hit;
   const { view, paths } = drawing(name);
   const body = paths.map((d) => `<path fill-rule="evenodd" fill="${color}" d="${d}"/>`).join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view}">${body}</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  const uri = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  if (GLYPH_CACHE.size >= MAX_GLYPH_CACHE) GLYPH_CACHE.clear();
+  GLYPH_CACHE.set(key, uri);
+  return uri;
 }
 
 /**

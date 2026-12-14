@@ -1,9 +1,9 @@
-import { Text, View, colorScheme, computed, signal, type Accessor } from "nsh";
+import { Text, View, cleanup, colorScheme, computed, signal, type Accessor } from "nsh";
 import { Cell, Plot, type ColorScale, type Scale } from "nsh/base/plot";
-import { s } from "../lib/i18n";
+import { s, tongue, WEEKDAYS } from "../lib/i18n";
 import { chosen } from "../state/settings";
 import { dayOf, durationText, today, usage } from "../state/usage";
-import { dayName, fullest, LEAST_GAP, levelOf, monthMarks, monthName, palette, shape, weekdayName, WEEK_LABEL, yearWeeks } from "./heatmap";
+import { dayName, fullest, LEAST_GAP, levelOf, monthMarks, monthName, palette, shape, WEEK_LABEL, yearWeeks } from "./heatmap";
 import { ROLE } from "./kit";
 
 /**
@@ -33,7 +33,9 @@ const GAP = LEAST_GAP;
 /** The record's room above, under the rings: the least it has when it stands at the foot of the page. */
 const ROOM_ABOVE = 56;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** Static indices for `<Each>` so reactive color/weekday updates never rebuild host sibling trees. */
+const SCALE_SLOTS: readonly number[] = [0, 1, 2, 3, 4];
+const WEEK_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 
 /** One square: the band it is in along each axis, where its day stands on the scale (`0` to `4`), when its day begins, and what it says: the day's use in seconds. */
 interface Square {
@@ -61,31 +63,58 @@ const bands = (count: number): string[] => Array.from({ length: count }, (_, at)
 export function UsageHeat() {
   // How wide the grid has to be; nothing until it is laid out.
   const width = signal(0);
+  // Coalesce rapid resize layout events to at most one grid rebuild per animation frame.
+  let pendingWidth: number | null = null;
+  let resizeFrame: number | null = null;
+  cleanup(() => {
+    if (resizeFrame !== null) {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = null;
+    }
+  });
+  const onWidth = (next: number) => {
+    if (next <= 0) return;
+    if (width() === 0) {
+      // First layout applies synchronously so initial render paints immediately without a blank frame.
+      width.set(next);
+      return;
+    }
+    if (next === width()) return;
+    pendingWidth = next;
+    if (resizeFrame !== null) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null;
+      if (pendingWidth !== null && pendingWidth !== width()) width.set(pendingWidth);
+      pendingWidth = null;
+    });
+  };
+  // Shared computed for the fullest day so empty-state check and grid layout scan `usage()` once.
+  const peak = computed(() => fullest(usage()));
   // The scale's colors, in the theme and the appearance of the moment (each read on its own: no other setting has them read again).
   const colors = computed(() => [...palette(chosen.heatmapTheme(), colorScheme() === "dark")]);
   return (
     // Its room above is a margin that takes what the page leaves (the record stands at its foot), from the least room there is.
-    <View testID="usage-heat" class="mt-auto flex-col" style={{ paddingTop: ROOM_ABOVE }} onLayout={(event) => width.set(Math.floor(event.bounds.size.width))}>
+    <View testID="usage-heat" class="mt-auto flex-col" style={{ paddingTop: ROOM_ABOVE }} onLayout={(event) => onWidth(Math.floor(event.bounds.size.width))}>
       <View class="flex-row items-center gap-6">
         <Text class={ROLE.heading}>{s("usageTitle")}</Text>
       </View>
       <View class="mt-4">
-        <If when={width() > 0}>{() => <Year at={width} />}</If>
+        <If when={width() > 0}>{() => <Year at={width} peak={peak} />}</If>
       </View>
       <View class="mt-4 flex-row items-center justify-between gap-6">
         <Text class={ROLE.meta}>{s("usageToday", { time: durationText(usage()[today()] ?? 0) })}</Text>
         <If when={chosen.heatmapScale()}>
           <View class="flex-row items-center gap-1" testID="usage-scale">
             <Text class={ROLE.meta}>{s("usageLess")}</Text>
-            {/* Five squares, as many as the scale has: each reads its color, so they follow the theme and the appearance. */}
-            {Array.from({ length: 5 }, (_, at) => (
-              <View style={{ width: 11, height: 11, borderRadius: 2, backgroundColor: colors()[at] }} />
-            ))}
+            {/* Five squares kept by `<Each>`: theme/appearance changes only update backgroundColor in place. */}
+            <Each of={SCALE_SLOTS} key={(slot: number) => slot}>
+              {(slot) => <View style={{ width: 11, height: 11, borderRadius: 2, backgroundColor: colors()[slot()] }} />}
+            </Each>
             <Text class={ROLE.meta}>{s("usageMore")}</Text>
           </View>
         </If>
       </View>
-      <If when={fullest(usage()) === 0}>
+      <If when={peak() === 0}>
         <Text class="mt-2 text-[13px] leading-[18px] text-muted-foreground">{s("usageEmpty")}</Text>
       </If>
     </View>
@@ -103,12 +132,10 @@ interface Grid {
   gap: number;
   /** Where the months are named over the weeks. */
   marks: { week: number; at: number }[];
-  /** When the first weekday named begins. */
-  first: number;
 }
 
 /** The year's grid for `room` points: as many weeks as fit, nine at the least and fifty-three at the most; the room the squares leave goes between them, so the grid is as wide as the page. */
-function shaped(room: number): Grid {
+function shaped(room: number, most: number): Grid {
   // Its own three settings, each read alone: the grid is not drawn again for a setting that is none of theirs.
   const named = chosen.heatmapWeeks();
   const months = chosen.heatmapMonths();
@@ -118,7 +145,6 @@ function shaped(room: number): Grid {
   const [year, month, day] = today().split("-").map(Number);
   const record = usage();
   const days = yearWeeks(record, new Date(year, month - 1, day), weeks);
-  const most = fullest(record);
   const squares: Square[] = [];
   days.forEach((week, column) =>
     week.forEach((day, row) => {
@@ -132,13 +158,12 @@ function shaped(room: number): Grid {
     cell,
     gap: between,
     marks: months ? monthMarks(days) : [],
-    first: days[0]?.find((it) => it !== null)?.at ?? Date.now(),
   };
 }
 
-function Year(props: { at: Accessor<number> }) {
+function Year(props: { at: Accessor<number>; peak: Accessor<number> }) {
   // In a computed: the grid is drawn again as the record grows (a minute of use, an earbud going), as the day changes and as its settings do.
-  const grid = computed(() => shaped(props.at()));
+  const grid = computed(() => shaped(props.at(), props.peak()));
   // What the plot draws from, kept as it is until a square changes color, the colors do, or the grid is laid out otherwise: the squares' own numbers change far more often.
   let kept: { key: string; drawn: Drawn } | null = null;
   const drawn = computed((): Drawn => {
@@ -161,12 +186,14 @@ function Year(props: { at: Accessor<number> }) {
     <View class="flex-row" style={{ columnGap: GAP }} testID="usage-year">
       <If when={chosen.heatmapWeeks()}>
         <View class="flex-col" style={{ width: WEEK_LABEL, rowGap: grid().gap, marginTop: grid().marks.length > 0 ? 16 + GAP : 0 }}>
-          {/* Seven rows, one a weekday: each reads its size and its name, so they follow the grid. */}
-          {Array.from({ length: 7 }, (_, row) => (
-            <Text class="whitespace-nowrap text-xs text-muted-foreground" style={{ height: grid().cell, lineHeight: grid().cell }}>
-              {row % 2 === 1 ? weekdayName(grid().first + row * DAY_MS) : ""}
-            </Text>
-          ))}
+          {/* Seven rows kept by `<Each>`: row index maps directly to Monday..Sunday without allocating Dates. */}
+          <Each of={WEEK_ROWS} key={(row: number) => row}>
+            {(row) => (
+              <Text class="whitespace-nowrap text-xs text-muted-foreground" style={{ height: grid().cell, lineHeight: grid().cell }}>
+                {row() % 2 === 1 ? WEEKDAYS[tongue()][row()] : ""}
+              </Text>
+            )}
+          </Each>
         </View>
       </If>
       <View class="flex-col" style={{ rowGap: GAP }}>

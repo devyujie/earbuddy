@@ -50,7 +50,12 @@ export function levelOf(seconds: number | undefined, fullest: number): Level {
 
 /** The fullest day of a record, in seconds; none is 0. */
 export function fullest(record: Usage): number {
-  return Math.max(0, ...Object.values(record));
+  let max = 0;
+  for (const key in record) {
+    const value = record[key];
+    if (value > max) max = value;
+  }
+  return max;
 }
 
 /** How wide the grid can be: the weeks it shows at the least and the most. */
