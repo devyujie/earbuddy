@@ -106,16 +106,21 @@ async fn measure(run: u64, address: String) {
             return;
         }
         followed.push(heard.unwrap_or(None));
-        let next = shown(&followed);
+        let (gain_db, muted) = followed.volume();
+        let level = followed.level();
+        let bands = followed.bands();
         let shared = global::<Loudness>();
-        if shared.with_untracked(|now| now != &next) {
-            shared.set(next);
+        // Compare against slices first so steady/silent moments allocate nothing at all.
+        let changed = shared.with_untracked(|now| now.level != level || now.gain_db != gain_db || now.muted != muted || now.bands.as_slice() != bands);
+        if changed {
+            shared.set(Loudness { bands: bands.to_vec(), gain_db, muted, level });
         }
         timer(MOMENT.saturating_sub(started.elapsed())).await;
     }
 }
 
 /// What a run of moments comes to as TSX is given it.
+#[cfg(test)]
 fn shown(followed: &Followed) -> Loudness {
     let (gain_db, muted) = followed.volume();
     Loudness { bands: followed.bands().to_vec(), gain_db, muted, level: followed.level() }

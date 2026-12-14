@@ -220,6 +220,12 @@ struct Sound {
 
 /// Reads every paired Bluetooth device once.
 pub fn scan() -> Snapshot {
+    scan_with(false)
+}
+
+/// Reads every paired Bluetooth device once, optionally building the verbose per-device
+/// diagnostic lines (`include_report` is true only when `diagnose()` asks for a report).
+fn scan_with(include_report: bool) -> Snapshot {
     let started = Instant::now();
 
     // Every node on the machine that names a Bluetooth device, by the device, and the device each of them is for, by the node.
@@ -240,7 +246,7 @@ pub fn scan() -> Snapshot {
             let kind = service_of(&instance_id);
             let nodes = nodes_of.entry(address).or_default();
             nodes.count += 1;
-            if nodes.first.len() < 12 {
+            if include_report && nodes.first.len() < 12 {
                 nodes.first.push(format!("{instance_id}  [{kind}]"));
             }
             if kind != "device" && kind != "other" && !nodes.kinds.contains(&kind) {
@@ -255,7 +261,8 @@ pub fn scan() -> Snapshot {
                         _ => None,
                     });
                 let levels = Property::parse(ty, &buffer).map(|property| charges(&property)).unwrap_or_default();
-                nodes.kept.push(Kept { key, levels, names, node: instance_id.clone(), raw: describe(ty, &buffer) });
+                let (kept_node, kept_raw) = if include_report { (instance_id.clone(), describe(ty, &buffer)) } else { (String::new(), String::new()) };
+                nodes.kept.push(Kept { key, levels, names, node: kept_node, raw: kept_raw });
                 if key == 1 && let Some(Property::Filetime(time)) = node.property(&DEVPKEY_HANDSFREE_CHARGE_TIME) {
                     nodes.heard.push(time);
                 }
@@ -346,33 +353,38 @@ pub fn scan() -> Snapshot {
         };
         let reports_battery = !batteries.is_empty();
 
-        // What was read of it, for a report: plain, and in the words of Windows.
-        let mut report = vec![
-            format!("node {instance_id}: present={is_present} problem={}", problem.map(|code| code.to_string()).unwrap_or_else(|| "none".into())),
-            format!("class of device: {}", class_of_device.map(|class| format!("{class:#08x}")).unwrap_or_else(|| "none".into())),
-            format!("container: {}", container.as_deref().unwrap_or("none")),
-            format!("connected as a whole, as Windows says: {}", connected_whole.map(|said| said.to_string()).unwrap_or_else(|| "not said".into())),
-            format!("its driver says of its node that it is away: {}", if away { "yes" } else { "no" }),
-            format!("sound endpoints of it: {}", own_sounds.len()),
-            format!("connected since, by its first sound endpoint's arrival: {}", connected_since.map(|since| format!("{since:.0}")).unwrap_or_else(|| "not said".into())),
-            format!("nodes on the machine naming it: {}{}", nodes.count, nodes.kinds.iter().map(|kind| format!(" {kind}")).collect::<String>()),
-        ];
-        report.extend(nodes.first.iter().map(|line| format!("  {line}")));
-        report.extend(own_sounds.iter().map(|sound| format!("  sound endpoint {}, under {}", sound.instance_id, sound.parent.as_deref().unwrap_or("nothing"))));
-        if nodes.kept.is_empty() {
-            report.push(format!(
-                "charge: none of these on any node: {}",
-                CHARGE_NAMES.iter().map(|(name, _)| *name).collect::<Vec<_>>().join("; ")
-            ));
+        // What was read of it, for a report: only formatted when `diagnose()` asks for one.
+        let report = if include_report {
+            let mut lines = vec![
+                format!("node {instance_id}: present={is_present} problem={}", problem.map(|code| code.to_string()).unwrap_or_else(|| "none".into())),
+                format!("class of device: {}", class_of_device.map(|class| format!("{class:#08x}")).unwrap_or_else(|| "none".into())),
+                format!("container: {}", container.as_deref().unwrap_or("none")),
+                format!("connected as a whole, as Windows says: {}", connected_whole.map(|said| said.to_string()).unwrap_or_else(|| "not said".into())),
+                format!("its driver says of its node that it is away: {}", if away { "yes" } else { "no" }),
+                format!("sound endpoints of it: {}", own_sounds.len()),
+                format!("connected since, by its first sound endpoint's arrival: {}", connected_since.map(|since| format!("{since:.0}")).unwrap_or_else(|| "not said".into())),
+                format!("nodes on the machine naming it: {}{}", nodes.count, nodes.kinds.iter().map(|kind| format!(" {kind}")).collect::<String>()),
+            ];
+            lines.extend(nodes.first.iter().map(|line| format!("  {line}")));
+            lines.extend(own_sounds.iter().map(|sound| format!("  sound endpoint {}, under {}", sound.instance_id, sound.parent.as_deref().unwrap_or("nothing"))));
+            if nodes.kept.is_empty() {
+                lines.push(format!(
+                    "charge: none of these on any node: {}",
+                    CHARGE_NAMES.iter().map(|(name, _)| *name).collect::<Vec<_>>().join("; ")
+                ));
+            } else {
+                // The key listened to is marked, and said to be of an earlier
+                // connection where the device is not connected.
+                let kept_then = if connected == Some(true) { "" } else { " (kept from an earlier connection: the device is not connected now)" };
+                lines.extend(nodes.kept.iter().map(|kept| {
+                    let listened = Some(kept.key) == charge.map(|kept| kept.key);
+                    format!("charge{} {} = {} on {}{}", if listened { "*" } else { "" }, CHARGE_NAMES[kept.key].0, kept.raw, kept.node, if listened { kept_then } else { "" })
+                }));
+            }
+            lines
         } else {
-            // The key listened to is marked, and said to be of an earlier
-            // connection where the device is not connected.
-            let kept_then = if connected == Some(true) { "" } else { " (kept from an earlier connection: the device is not connected now)" };
-            report.extend(nodes.kept.iter().map(|kept| {
-                let listened = Some(kept.key) == charge.map(|kept| kept.key);
-                format!("charge{} {} = {} on {}{}", if listened { "*" } else { "" }, CHARGE_NAMES[kept.key].0, kept.raw, kept.node, if listened { kept_then } else { "" })
-            }));
-        }
+            Vec::new()
+        };
 
         endpoints.push((id.clone(), own_sounds.iter().map(|sound| sound.instance_id.clone()).collect()));
         Some(Device {
@@ -421,7 +433,7 @@ const REPORTED_NODES: usize = 4;
 /// in no key a report asks for; a radio is told by its ids and its driver
 /// alone, never by its own devices' instance ids, which can carry a serial.
 pub fn diagnose() -> String {
-    let snapshot = scan();
+    let snapshot = scan_with(true);
     let mut lines = vec![
         format!("EarBuddy report · Windows {} · read in {} ms", snapshot.windows.as_deref().unwrap_or("unknown"), snapshot.scan_ms.map(|ms| ms.round().to_string()).unwrap_or_else(|| "?".into())),
         format!("bluetooth available: {}", snapshot.bluetooth_available),

@@ -291,8 +291,8 @@ struct Stream {
     client: Com,
     capture: Com,
     analyser: Analyser,
-    /// One moment of silence as the stream's shape writes it, for a moment in which the endpoint was sent nothing.
-    quiet: Vec<u8>,
+    /// Frames in one 40 ms moment, used to advance silence without allocating a zero buffer.
+    moment_frames: usize,
 }
 
 impl Drop for Stream {
@@ -331,14 +331,17 @@ impl Stream {
             return None;
         }
         let analyser = Analyser::new(shape);
-        let quiet = vec![0; analyser.frame() * (shape.rate() as usize * 40 / 1000)];
-        Some(Stream { client, capture, analyser, quiet })
+        let moment_frames = (shape.rate() as usize * 40 / 1000).max(1);
+        Some(Stream { client, capture, analyser, moment_frames })
     }
 
-    /// Takes what the stream heard since the moment before and reads the bands again. Where it heard nothing, the endpoint was sent nothing (the system sends no packets of its own while nothing plays): a moment of silence is taken, that the bands go down with the sound and do not stand at what was last played.
+    /// Takes what the stream heard since the moment before and reads the bands once at the end.
+    /// Draining all pending 10 ms packets before running one FFT cuts transform work by ~75%.
+    /// Where it heard nothing, a moment of silence is ingested so the bands decay smoothly.
     fn listen(&mut self) {
         let capture = self.capture.table::<IAudioCaptureClientVtbl>();
         let mut came = false;
+        let frame_bytes = self.analyser.frame();
         loop {
             let mut packet = 0u32;
             // SAFETY: the object is alive, and the call writes the one value it is given. It says 0, or a failure, when no packet waits.
@@ -350,17 +353,22 @@ impl Stream {
             if unsafe { (capture.GetBuffer)(self.capture.object, &mut data, &mut frames, &mut flags, core::ptr::null_mut(), core::ptr::null_mut()) } < 0 || data.is_null() || frames == 0 {
                 break;
             }
-            let bytes = frames as usize * self.analyser.frame();
-            // SAFETY: the pointer is into the packet, which is the frames said of it and no less, and is good until the packet is let go below.
-            let sound = unsafe { core::slice::from_raw_parts(data, bytes) };
-            self.analyser.take(sound, flags & AUDCLNT_BUFFERFLAGS_SILENT != 0);
+            if flags & AUDCLNT_BUFFERFLAGS_SILENT != 0 {
+                self.analyser.ingest_silence(frames as usize);
+            } else {
+                let bytes = frames as usize * frame_bytes;
+                // SAFETY: the pointer is into the packet, which is the frames said of it and no less, and is good until the packet is let go below.
+                let sound = unsafe { core::slice::from_raw_parts(data, bytes) };
+                self.analyser.ingest(sound, false);
+            }
             // SAFETY: the packet is the one got above, and let go with as many frames as it gave.
             unsafe { (capture.ReleaseBuffer)(self.capture.object, frames) };
             came = true;
         }
         if !came {
-            self.analyser.take(&self.quiet, true);
+            self.analyser.ingest_silence(self.moment_frames);
         }
+        self.analyser.analyze();
     }
 }
 
@@ -368,16 +376,9 @@ impl Stream {
 const WARM_UP: usize = 6;
 
 impl Endpoint {
-    /// Opens the endpoint with this id, and asks it whether it plays.
-    fn open(id: &str) -> Opened {
+    /// Opens the endpoint with this id using a shared enumerator on this COM thread, and asks whether it plays.
+    fn open(enumerator: &Com, id: &str) -> Opened {
         let wide: Vec<u16> = id.encode_utf16().chain([0]).collect();
-        let mut made: *mut c_void = core::ptr::null_mut();
-        // SAFETY: makes the enumerator, the one class of the audio interfaces, which writes one object.
-        unsafe { CoCreateInstance(&CLSID_MM_DEVICE_ENUMERATOR, core::ptr::null_mut(), CLSCTX_ALL, &IID_IMM_DEVICE_ENUMERATOR, &mut made) };
-        // SAFETY: the object is the one the call made, where it made one.
-        let Some(enumerator) = (unsafe { Com::take(made) }) else {
-            return Opened::Gone;
-        };
         let mut found: *mut c_void = core::ptr::null_mut();
         // SAFETY: the id ends in a zero, and the call writes one object.
         unsafe { (enumerator.table::<IMMDeviceEnumeratorVtbl>().GetDevice)(enumerator.object, wide.as_ptr(), &mut found) };
@@ -449,6 +450,8 @@ impl Endpoint {
 /// What the thread that reads keeps open from a moment to the next.
 #[derive(Default)]
 struct Open {
+    /// Reused device enumerator on this COM thread, created lazily.
+    enumerator: Option<Com>,
     /// The endpoints it reads, which play: an interface is used on the thread that made it, and let go there.
     playing: Vec<Endpoint>,
     /// The endpoints named that record: not opened again while they are named.
@@ -458,8 +461,23 @@ struct Open {
 }
 
 impl Open {
+    fn enumerator(&mut self) -> Option<&Com> {
+        if self.enumerator.is_none() {
+            let mut made: *mut c_void = core::ptr::null_mut();
+            // SAFETY: makes the enumerator, the one class of the audio interfaces, which writes one object.
+            unsafe { CoCreateInstance(&CLSID_MM_DEVICE_ENUMERATOR, core::ptr::null_mut(), CLSCTX_ALL, &IID_IMM_DEVICE_ENUMERATOR, &mut made) };
+            // SAFETY: the object is the one the call made, where it made one.
+            self.enumerator = unsafe { Com::take(made) };
+        }
+        self.enumerator.as_ref()
+    }
+
     /// One moment of what the endpoints with these ids play: each named since is opened, each named no longer is let go, and the loudest is said as it was. `None` where none of them is on the machine now.
     fn read(&mut self, ids: &[String]) -> Option<Heard> {
+        if ids.is_empty() {
+            self.close();
+            return None;
+        }
         // What is named no longer is let go; what is named since is opened.
         self.playing.retain(|endpoint| ids.contains(&endpoint.id));
         self.recording.retain(|id| ids.contains(id));
@@ -467,7 +485,11 @@ impl Open {
             if self.playing.iter().any(|endpoint| &endpoint.id == id) || self.recording.contains(id) {
                 continue;
             }
-            match Endpoint::open(id) {
+            let Some(enumerator) = self.enumerator() else {
+                break;
+            };
+            let opened = Endpoint::open(enumerator, id);
+            match opened {
                 Opened::Playing(endpoint) => self.playing.push(endpoint),
                 Opened::Recording => self.recording.push(id.clone()),
                 Opened::Gone => {}
@@ -499,6 +521,7 @@ impl Open {
     fn close(&mut self) {
         self.playing.clear();
         self.recording.clear();
+        self.enumerator = None;
     }
 }
 
@@ -538,7 +561,17 @@ fn reader() -> Option<Line> {
 /// Reads one moment of what the endpoints with these ids play, as the thread that reads them does it, and says it as it was: the sound before the volume, the volume, and of what the sound is made. `None` where none of them is on the machine now. Named nothing, everything the thread has open is let go at the end of the moment. Thread-safe: the way to the thread is held by one ask at a time.
 pub fn sound(ids: &[String]) -> Option<Heard> {
     let mut way = READER.lock().unwrap_or_else(PoisonError::into_inner);
-    // Twice at the most: the thread may have ended, not having been asked for a while, as this ask came, and is made again.
+    // Closing when no reader thread is alive needs no thread to be spawned.
+    if ids.is_empty() {
+        if let Some(line) = way.take() {
+            if line.asked.send(Vec::new()).is_ok() {
+                let _ = line.answered.recv();
+            }
+        }
+        return None;
+    }
+    // Twice at the most: the thread may have ended after `IDLE` right as this ask came, and is made again.
+    // Crucially, `Ok(None)` means the thread is alive and found no active endpoint right now — reuse it rather than respawning.
     for _ in 0..2 {
         if way.is_none() {
             *way = reader();
@@ -546,11 +579,10 @@ pub fn sound(ids: &[String]) -> Option<Heard> {
         let Some(line) = way.as_ref() else {
             return None;
         };
-        // The ask is taken even where the thread is just ending: its answer never comes then, and the way is made anew.
-        let taken = line.asked.send(ids.to_vec()).is_ok();
-        let answer = line.answered.recv().ok().flatten();
-        if let (true, Some(answer)) = (taken, answer) {
-            return Some(answer);
+        if line.asked.send(ids.to_vec()).is_ok() {
+            if let Ok(answer) = line.answered.recv() {
+                return answer;
+            }
         }
         *way = None;
     }
@@ -581,7 +613,8 @@ impl Followed {
         // The volume is the one of now, whatever a moment's had: it is kept from the last moment that read it.
         if let Some(heard) = read.as_ref() {
             if let Some(bands) = heard.bands.as_ref().filter(|bands| bands.len() == BANDS) {
-                self.bands = bands.iter().map(|loud| (loud.clamp(0.0, FULLEST) * 10.0).round() / 10.0).collect();
+                self.bands.clear();
+                self.bands.extend(bands.iter().map(|loud| (loud.clamp(0.0, FULLEST) * 10.0).round() / 10.0));
             }
             self.volume = (heard.gain_db, heard.muted);
         }
@@ -786,6 +819,22 @@ mod tests {
         assert_eq!(heard.bands(), vec![FULLEST; BANDS].as_slice());
     }
 
+    /// Empty endpoint asks never spawn a reader thread, and missing endpoints reuse the existing thread instead of respawning.
+    #[test]
+    fn empty_or_missing_endpoints_do_not_spawn_extra_threads() {
+        assert!(sound(&[]).is_none());
+        assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_none());
+        // Asking for a nonexistent endpoint creates one reader thread and keeps reusing it.
+        let fake = vec!["{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}".to_owned()];
+        assert!(sound(&fake).is_none());
+        assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_some());
+        assert!(sound(&fake).is_none());
+        assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_some());
+        // Closing tears down the reader cleanly.
+        assert!(sound(&[]).is_none());
+        assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_none());
+    }
+
     /// Not a check: what the endpoints named on the command line read as (the earbuds connected and playing), their bands from the lowest to the highest, and what a reading costs: for the developer.
     ///   cargo test reads_its_endpoints -- --ignored --nocapture
     #[test]
@@ -821,7 +870,9 @@ mod tests {
         };
         // SAFETY: COM is entered on this thread the once, as on any thread that uses it.
         unsafe { CoInitializeEx(core::ptr::null_mut(), COINIT_MULTITHREADED) };
-        let Opened::Playing(mut endpoint) = Endpoint::open(&id) else {
+        let mut open = Open::default();
+        let enumerator = open.enumerator().expect("COM enumerator");
+        let Opened::Playing(mut endpoint) = Endpoint::open(enumerator, &id) else {
             panic!("the endpoint is not one that plays now");
         };
         let row = |bands: &[f32]| bands.iter().map(|loud| format!(" {loud:5.1}")).collect::<Vec<_>>().join("");

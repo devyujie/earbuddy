@@ -142,24 +142,35 @@ fn transform(re: &mut [f32], im: &mut [f32], tables: &Tables) {
             im.swap(at, to);
         }
     }
+    let cos = &tables.cos;
+    let sin = &tables.sin;
     // Each stage joins what the one before it made, in pairs as long as the stage's half.
     let mut len = 2;
     while len <= n {
+        let half = len >> 1;
         let stride = n / len;
         let mut start = 0;
         while start < n {
-            for k in 0..len / 2 {
-                let (wr, wi) = (tables.cos[k * stride], tables.sin[k * stride]);
-                let (i, j) = (start + k, start + k + len / 2);
-                let (xr, xi) = (re[j] * wr - im[j] * wi, re[j] * wi + im[j] * wr);
-                re[j] = re[i] - xr;
-                im[j] = im[i] - xi;
-                re[i] += xr;
-                im[i] += xi;
+            let mut tw = 0;
+            for k in 0..half {
+                let (wr, wi) = (cos[tw], sin[tw]);
+                tw += stride;
+                let i = start + k;
+                let j = i + half;
+                let rj = re[j];
+                let ij = im[j];
+                let xr = rj * wr - ij * wi;
+                let xi = rj * wi + ij * wr;
+                let ri = re[i];
+                let ii = im[i];
+                re[j] = ri - xr;
+                im[j] = ii - xi;
+                re[i] = ri + xr;
+                im[i] = ii + xi;
             }
             start += len;
         }
-        len *= 2;
+        len <<= 1;
     }
 }
 
@@ -173,13 +184,18 @@ pub struct Analyser {
     at: usize,
     /// How many samples came since the reading began, up to the window's size.
     heard: usize,
+    /// How many trailing samples in the ring buffer are known to be exact zeros, up to `WINDOW`.
+    silent_run: usize,
+    /// Whether every band has already decayed to zero, so a silent window needs no work at all.
+    bands_quiet: bool,
     /// For each band, the first of its frequencies in the transform (`edges[BANDS]` is the one past the last of them).
     edges: Box<[usize]>,
     /// The bands as last read, on the loudness's scale, as followed.
     bands: Box<[f32]>,
     /// How the window pares each sample off at its ends (a Hann window), and what it leaves of a sound in all: by that a frequency's amplitude is told off its place in the transform.
     taper: Box<[f32]>,
-    spread: f32,
+    /// `(2.0 / spread)^2`, precomputed so each band computes `10 * log10(max_sq * inv_spread_sq)` without per-bin `sqrt`.
+    inv_spread_sq: f32,
     /// The transform's two parts, made once.
     real: Box<[f32]>,
     imaginary: Box<[f32]>,
@@ -202,16 +218,19 @@ impl Analyser {
         let taper: Vec<f32> = (0..WINDOW)
             .map(|at| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * at as f64 / WINDOW as f64).cos()) as f32)
             .collect();
-        let spread = taper.iter().sum();
+        let spread: f32 = taper.iter().sum();
+        let inv_spread = 2.0 / spread;
         Analyser {
             shape,
             samples: vec![0.0; WINDOW].into_boxed_slice(),
             at: 0,
             heard: 0,
+            silent_run: WINDOW,
+            bands_quiet: true,
             edges: made.into_boxed_slice(),
             bands: vec![0.0; BANDS].into_boxed_slice(),
             taper: taper.into_boxed_slice(),
-            spread,
+            inv_spread_sq: inv_spread * inv_spread,
             real: vec![0.0; WINDOW].into_boxed_slice(),
             imaginary: vec![0.0; WINDOW].into_boxed_slice(),
             #[cfg(test)]
@@ -219,21 +238,134 @@ impl Analyser {
         }
     }
 
-    /// Takes what the endpoint gave since last: frames of the shape's own, in a row. `silent` where the endpoint says of them that nothing is played (their bytes are none of a sound then).
-    pub fn take(&mut self, sound: &[u8], silent: bool) {
-        let frame = self.shape.frame();
-        let mut came = 0;
-        for frame in sound.chunks_exact(frame) {
-            self.samples[self.at] = if silent { 0.0 } else { self.shape.mono(frame) };
-            self.at = (self.at + 1) % WINDOW;
-            came += 1;
+    /// Appends `frames` silent samples into the ring buffer without allocating or decoding bytes.
+    /// Returns `true` if at least one frame was ingested.
+    pub fn ingest_silence(&mut self, frames: usize) -> bool {
+        if frames == 0 {
+            return false;
+        }
+        if frames >= WINDOW {
+            self.samples.fill(0.0);
+            self.at = 0;
+            self.heard = WINDOW;
+            self.silent_run = WINDOW;
+            return true;
+        }
+        let first = (WINDOW - self.at).min(frames);
+        self.samples[self.at..self.at + first].fill(0.0);
+        let rest = frames - first;
+        if rest > 0 {
+            self.samples[..rest].fill(0.0);
+        }
+        self.at = (self.at + frames) & (WINDOW - 1);
+        self.heard = (self.heard + frames).min(WINDOW);
+        self.silent_run = (self.silent_run + frames).min(WINDOW);
+        true
+    }
+
+    /// Appends raw audio frames into the ring buffer without running the FFT yet.
+    /// Callers that drain multiple WASAPI packets per moment call `ingest` for each packet
+    /// and `analyze()` once at the end, avoiding redundant transforms.
+    pub fn ingest(&mut self, sound: &[u8], silent: bool) -> bool {
+        let frame_bytes = self.shape.frame();
+        if silent {
+            return self.ingest_silence(sound.len() / frame_bytes);
+        }
+        let mut came = 0usize;
+        let mut at = self.at;
+        let mut any_nonzero = false;
+        let samples = &mut *self.samples;
+        const MASK: usize = WINDOW - 1;
+        match self.shape {
+            Shape::Float { channels: 2, .. } => {
+                for chunk in sound.chunks_exact(8) {
+                    let l = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                    let r = f32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+                    let s = (l + r) * 0.5;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Sixteen { channels: 2, .. } => {
+                const SCALE: f32 = 0.5 / 32768.0;
+                for chunk in sound.chunks_exact(4) {
+                    let l = f32::from(i16::from_le_bytes([chunk[0], chunk[1]]));
+                    let r = f32::from(i16::from_le_bytes([chunk[2], chunk[3]]));
+                    let s = (l + r) * SCALE;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Float { channels: 1, .. } => {
+                for chunk in sound.chunks_exact(4) {
+                    let s = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Sixteen { channels: 1, .. } => {
+                const SCALE: f32 = 1.0 / 32768.0;
+                for chunk in sound.chunks_exact(2) {
+                    let s = f32::from(i16::from_le_bytes([chunk[0], chunk[1]])) * SCALE;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            _ => {
+                let shape = self.shape;
+                for frame in sound.chunks_exact(frame_bytes) {
+                    let s = shape.mono(frame);
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
         }
         if came == 0 {
-            return;
+            return false;
         }
+        self.at = at;
         self.heard = (self.heard + came).min(WINDOW);
+        if any_nonzero {
+            self.silent_run = 0;
+            self.bands_quiet = false;
+        } else {
+            self.silent_run = (self.silent_run + came).min(WINDOW);
+        }
+        true
+    }
+
+    /// Runs the frequency analysis once over the current window (if full).
+    pub fn analyze(&mut self) {
         if self.heard == WINDOW {
             self.read();
+        }
+    }
+
+    /// Takes what the endpoint gave since last: frames of the shape's own, in a row. `silent` where the endpoint says of them that nothing is played (their bytes are none of a sound then).
+    #[cfg(test)]
+    pub fn take(&mut self, sound: &[u8], silent: bool) {
+        if self.ingest(sound, silent) {
+            self.analyze();
         }
     }
 
@@ -259,20 +391,57 @@ impl Analyser {
 
     /// Reads the bands off the window: the samples as they came, pared at both ends, and the transform of that; the loudest frequency of each band is how loud the band is. (Of all its frequencies together it would be 0 to 8 decibels more, and would move less: read on a machine on 2026-12-14, with the owner's music.)
     fn read(&mut self) {
+        // Fast path: when every sample in the window is zero, the FFT is identically zero.
+        // Decay existing bands without paying for a 2048-point FFT, and skip entirely once settled.
+        if self.silent_run >= WINDOW {
+            #[cfg(test)]
+            self.raw.fill(0.0);
+            if self.bands_quiet {
+                return;
+            }
+            let mut still_active = false;
+            for band in self.bands.iter_mut() {
+                if *band > 0.0 {
+                    *band *= 1.0 - FALL;
+                    if *band < 0.05 {
+                        *band = 0.0;
+                    } else {
+                        still_active = true;
+                    }
+                }
+            }
+            self.bands_quiet = !still_active;
+            return;
+        }
         let tables = TABLES.get_or_init(|| Tables::of(WINDOW));
-        for (at, (real, taper)) in self.real.iter_mut().zip(self.taper.iter()).enumerate() {
-            // The oldest sample first: the one at `at` is the newest's next.
-            *real = self.samples[(self.at + at) % WINDOW] * taper;
+        // Copy the ring buffer in two contiguous slices to avoid per-sample modulo.
+        let tail = WINDOW - self.at;
+        for (dst, (&sample, &taper)) in self.real[..tail].iter_mut().zip(self.samples[self.at..].iter().zip(self.taper[..tail].iter())) {
+            *dst = sample * taper;
+        }
+        for (dst, (&sample, &taper)) in self.real[tail..].iter_mut().zip(self.samples[..self.at].iter().zip(self.taper[tail..].iter())) {
+            *dst = sample * taper;
         }
         self.imaginary.fill(0.0);
         transform(&mut self.real, &mut self.imaginary, tables);
+        let inv_spread_sq = self.inv_spread_sq;
+        let mut still_active = false;
         for band in 0..BANDS {
-            let loudest = (self.edges[band]..self.edges[band + 1])
-                .map(|k| (self.real[k] * self.real[k] + self.imaginary[k] * self.imaginary[k]).sqrt())
-                .fold(0.0f32, f32::max);
+            let start = self.edges[band];
+            let end = self.edges[band + 1];
+            let mut max_sq = 0.0f32;
+            for k in start..end {
+                let r = self.real[k];
+                let im = self.imaginary[k];
+                let mag_sq = r * r + im * im;
+                if mag_sq > max_sq {
+                    max_sq = mag_sq;
+                }
+            }
             // The amplitude of the sine that would stand so in the transform: the window takes half of a sound, and a real sound's is told on both sides of none.
-            let amplitude = 2.0 * loudest / self.spread;
-            let told = if amplitude > 0.0 { (20.0 * amplitude.log10() + FULLEST).clamp(0.0, FULLEST) } else { 0.0 };
+            // `20 * log10(2 * sqrt(max_sq) / spread) == 10 * log10(max_sq * (2 / spread)^2)`.
+            let power = max_sq * inv_spread_sq;
+            let told = if power > 0.0 { (10.0 * power.log10() + FULLEST).clamp(0.0, FULLEST) } else { 0.0 };
             #[cfg(test)]
             {
                 self.raw[band] = told;
@@ -281,8 +450,15 @@ impl Analyser {
                 self.bands[band] = told;
             } else {
                 self.bands[band] += (told - self.bands[band]) * FALL;
+                if self.bands[band] < 0.05 {
+                    self.bands[band] = 0.0;
+                }
+            }
+            if self.bands[band] > 0.0 {
+                still_active = true;
             }
         }
+        self.bands_quiet = !still_active;
     }
 }
 
@@ -451,5 +627,37 @@ mod tests {
             let hz = |bin: usize| bin as f32 * rate as f32 / WINDOW as f32;
             assert!(hz(edges[0]) <= 50.5 && hz(edges[1]) >= 60.0 && hz(edges[BANDS - 1]) >= 12_400.0, "{rate}: {edges:?}");
         }
+    }
+
+    #[test]
+    fn batched_ingest_and_silence_fast_path_match_expected_behaviour() {
+        let shape = Shape::Float { channels: 2, rate: 48_000 };
+        let chunks = moments(shape, &[(1_000.0, 0.5)]);
+        let mut batched = Analyser::new(shape);
+        // Feed 10 ms sub-packets as WASAPI loopback delivers them, then analyze once per 40 ms moment.
+        for chunk in &chunks {
+            for sub in chunk.chunks(chunk.len() / 4) {
+                batched.ingest(sub, false);
+            }
+            batched.analyze();
+        }
+        let peak = batched.bands().expect("window full")[band_of(1_000.0)];
+        assert!((92.0..94.2).contains(&peak), "batched peak: {peak}");
+
+        // Pure silence via `ingest_silence` decays smoothly to exact zero and settles cleanly.
+        for _ in 0..40 {
+            batched.ingest_silence(48_000 * 40 / 1000);
+            batched.analyze();
+        }
+        assert!(batched.bands().unwrap().iter().all(|&b| b == 0.0), "settled silence: {:?}", batched.bands());
+        assert!(batched.bands_quiet);
+
+        // New sound wakes immediately out of the quiet fast path.
+        for chunk in &chunks[..2] {
+            batched.ingest(chunk, false);
+        }
+        batched.analyze();
+        assert!(!batched.bands_quiet);
+        assert!(batched.bands().unwrap()[band_of(1_000.0)] > 85.0);
     }
 }
