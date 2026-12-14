@@ -18,8 +18,8 @@ $app = Get-Content (Join-Path $root "nsh.json") -Raw | ConvertFrom-Json
 $package = Join-Path $root ".nsh\out"
 $name = $app.name
 $setup = "$name-Setup-$($app.version)"
-# The publisher is the author's pen name; the repository is under the account that hosts it.
-$publisher = "bluedev_"
+# The publisher is the author's nickname, 0x5E (the one name everywhere, 2026-12-12); the repository is under the GitHub account it is the nickname of.
+$publisher = "0x5E"
 $repo = "https://github.com/devyujie/$($name.ToLower())"
 
 Set-Location $root

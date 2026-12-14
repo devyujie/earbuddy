@@ -4,10 +4,10 @@ import { stateOf } from "../state/monitor";
 import { glyphSrc, type GlyphName } from "./glyphs";
 
 /**
- * A device's charge as rings, the way Windows' own battery flyout draws
- * them: a broad grey track, a colored arc as long as the charge, and the
- * earbuds' mark in the middle. Green is enough, amber is low, red is under
- * the line.
+ * A device's charge as a large ring, the way Windows' own battery flyout
+ * draws one: a broad grey track, a colored arc as long as the charge, and
+ * the earbuds' mark in the middle. Green is enough, amber is low, red is
+ * under the line.
  *
  * Each time `play` counts (the page becoming the one shown again), every arc
  * sweeps round from nothing to its charge, and the mark comes up with it.
@@ -26,20 +26,6 @@ import { glyphSrc, type GlyphName } from "./glyphs";
  * however it was on its way: nothing of one page shows over another.
  */
 
-/** One battery of a device, as a ring shows it. */
-export interface ChargeRing {
-  label: string;
-  level: number | null;
-  glyph: GlyphName;
-}
-
-/** A ring's outside and how broad its band is. */
-const SIDE = 148;
-const BAND = 15;
-/** The square the earbuds' mark is drawn in, and how much further than that a drag starts. */
-const MARK = 74;
-const REACH = 16;
-
 /** How long a sweep takes, in milliseconds, and how long the mark takes to turn dim or clear as a reading comes or goes. */
 const SWEEP_MS = 720;
 const DIM_MS = 160;
@@ -50,19 +36,25 @@ const BOUNCY = { stiffness: 180, damping: 11 } as const;
 /** The sweep's curve: out briskly and settling at the end, as it was when the sweep was frames of an image (a cubic that leaves: `easeOutCubic`). */
 const SETTLE = Easing.bezier(0.215, 0.61, 0.355, 1);
 
-/** The rings of a device, one per earbud, side by side in the middle of the page. `rest` says the page is not the one shown, where a mark out of its ring is put home. */
-export function ChargeRings(props: { rings: Accessor<ChargeRing[]>; threshold: Accessor<number>; away: Accessor<boolean>; play: Accessor<number>; rest: Accessor<boolean> }) {
-  return (
-    <View class="mt-12 flex-row items-start justify-center gap-16" style={{ opacity: props.away() ? 0.55 : 1 }}>
-      <Each of={props.rings()} key={(ring) => ring.label}>
-        {(ring) => <Ring ring={ring} threshold={props.threshold} away={props.away} play={props.play} rest={props.rest} />}
-      </Each>
-    </View>
-  );
-}
+/** What stands in the ring for the earbuds: the pair, both earbuds. */
+const GLYPH: GlyphName = "buds";
 
-function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; away: Accessor<boolean>; play: Accessor<number>; rest: Accessor<boolean> }) {
-  const level = () => props.ring().level;
+/** A ring's outside and how broad its band is. The block of sound beside it (`SoundMeter`) is as tall as the ring's outside: the owner asked for the two to be of one height (2026-12-14). */
+export const SIDE = 148;
+const BAND = 15;
+/** The square the earbuds' mark is drawn in, and how much further than that a drag starts. */
+const MARK = 74;
+const REACH = 16;
+
+/**
+ * A device's charge as one ring, with the pair of earbuds for its mark: the
+ * average of what its batteries report. `level` is what the ring says now
+ * and `null` where nothing is read (the earbuds away, or never heard from);
+ * `label` is what the mark is called. `rest` says the page is not the one
+ * shown, where a mark out of its ring is put home.
+ */
+export function ChargeRing(props: { level: Accessor<number | null>; label: Accessor<string>; threshold: Accessor<number>; away: Accessor<boolean>; play: Accessor<number>; rest: Accessor<boolean> }) {
+  const level = props.level;
   const state = () => stateOf(level(), props.threshold());
   const none = () => level() === null;
   const track = () => token("ring-track");
@@ -109,6 +101,8 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
   const y = createAnimatedValue(0);
   // Whether the mark is out of its ring: from the start of a drag until it has come home.
   const out = signal(false);
+  // Whether the pointer has the mark in its keeping: from a press on it until it is let go, dragged or not. The pointer is the hand over a mark that can be taken, and the four arrows of something being moved while it is held (2026-12-14, the owner: "鼠标移到 可拖拽的耳机上 变为拖拽小手。可拖拽才变哦。 抓住直到松手才变回来"). Windows has no cursors of a hand open and of one closed, and nsh shows its hand for `grab` and the four arrows for `grabbing`; the mark goes with the pointer all the while a drag lasts, so the pointer stays its own.
+  const held = signal(false);
   // The ring's centre where the overlay lays out (in the root view's coordinates), measured as the drag begins.
   const centre = signal<{ x: number; y: number } | null>(null);
   let ring: ViewRef | null = null;
@@ -117,14 +111,21 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
   const home = (velocity?: PanEvent): Promise<unknown> => Promise.all([x.spring(0, { velocity: velocity?.velocity.x, ...BOUNCY }), y.spring(0, { velocity: velocity?.velocity.y, ...BOUNCY })]);
   const begin = () => {
     const mine = ++grab;
+    held.set(true);
     out.set(true);
     void ring?.measure().then((at) => {
       if (mine === grab && at !== null) centre.set({ x: at.pagePosition.x + SIDE / 2, y: at.pagePosition.y + SIDE / 2 });
     });
   };
+  // Taken by a press: the press ends where it was let go, where the pointer was moved off, or where the drag took it from the press (the drag then ends it itself: the mark is out of its ring).
+  const take = () => held.set(true);
+  const letGo = () => {
+    if (!out()) held.set(false);
+  };
   // Let go: home, with the speed it was let go at, and into the ring again once there.
   const release = (event: PanEvent) => {
     const mine = grab;
+    held.set(false);
     void home(event).then(() => {
       if (mine === grab) out.set(false);
     });
@@ -136,6 +137,7 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
     void y.stop();
     x.set(0);
     y.set(0);
+    held.set(false);
     out.set(false);
   };
   // The page is left: the mark is put home, for no other page is to show it.
@@ -149,10 +151,10 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
   // The mark shows over the window from the moment its place is known; until then it is the ring's own, where the hand has it.
   const lifted = () => out() && centre() !== null;
 
-  const markSrc = () => glyphSrc(props.ring().glyph, token("foreground"), MARK);
+  const markSrc = () => glyphSrc(GLYPH, token("foreground"), MARK);
   const radius = (SIDE - BAND) / 2;
   return (
-    <View class="items-center" style={{ width: SIDE + 24 }}>
+    <View class="items-center" style={{ width: SIDE + 24, opacity: props.away() ? 0.55 : 1 }}>
       <View ref={(node) => (ring = node)} style={{ width: SIDE, height: SIDE }}>
         <Canvas
           style={{ position: "absolute", left: 0, top: 0, width: SIDE, height: SIDE }}
@@ -173,26 +175,29 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
           }}
         />
         {/* The mark as the sweep brings it up, or dim where nothing is read: both off the same two nodes, always. */}
+        {/* While the earbuds are away the mark takes no drag: a view can be dragged while it has a pan handler, so the handlers come off with the `pan`, here where the expression reads them again. */}
         <View class="absolute items-center justify-center" style={{ top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "box-none", opacity: clear, scale: size }}>
           <View
             pan={props.away() ? undefined : { x, y }}
-            onPanStart={begin}
-            onPanEnd={release}
+            onPanStart={props.away() ? undefined : begin}
+            onPanEnd={props.away() ? undefined : release}
+            onPressDown={props.away() ? undefined : take}
+            onPressUp={props.away() ? undefined : letGo}
             hitSlop={REACH}
-            testID={`ring-mark-${props.ring().glyph}`}
-            accessibilityLabel={props.ring().label}
-            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
+            testID={`ring-mark-${GLYPH}`}
+            accessibilityLabel={props.label()}
+            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : held() ? "grabbing" : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
           >
             <Image src={markSrc()} style={{ width: MARK, height: MARK }} />
           </View>
         </View>
       </View>
-      <Text class="mt-4 whitespace-nowrap text-[13px] leading-[18px] text-muted-foreground">{props.ring().label}</Text>
       {/* Nothing where no charge is read (the earbuds away), and the line's height kept, so that the page under it does not move as they come and go. */}
       <Text class="text-xl font-medium leading-7 tabular-nums" style={{ height: 28 }}>
         {none() ? "" : `${level()}%`}
       </Text>
-      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} />}</If>
+      {/* A drag out of the ring, once it is known where in the window the ring is: until then the mark is the ring's own, where the hand has it. */}
+      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} name={GLYPH} />}</If>
     </View>
   );
 }
@@ -205,11 +210,11 @@ function Ring(props: { ring: Accessor<ChargeRing>; threshold: Accessor<number>; 
  * mark in the ring, which shows nothing meanwhile. The mark shows where the
  * ring's centre is in the root view, moved by the drag's own values.
  */
-function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string> }) {
+function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string>; name: GlyphName }) {
   const at = () => props.centre() ?? { x: 0, y: 0 };
   return (
     <Overlay class="inset-0" style={{ pointerEvents: "none" }}>
-      <View style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
+      <View testID={`ring-lifted-${props.name}`} style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
         <Image src={props.src()} style={{ width: MARK, height: MARK }} />
       </View>
     </Overlay>

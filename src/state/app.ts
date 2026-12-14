@@ -1,12 +1,12 @@
 import { signal } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 
-export type Page = "home" | "devices" | "settings";
+export type Page = "home" | "devices" | "settings" | "about";
 
 /** The page the main window shows; the tray's menu changes it too. */
 export const page = signal<Page>("home");
 
-/** Whether the window shows its licences over the page (the settings page's last link opens it). */
+/** Whether the window shows its licences over the page (the about page's link opens it). */
 export const licencesShown = signal(false);
 
 /** Whether the main window is on; `null` until the settings say how to start. */

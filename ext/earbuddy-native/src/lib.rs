@@ -3,10 +3,14 @@
 //! generated from these types into `.nsh/types/earbuddy-native.d.ts`.
 
 mod appearance;
+mod changes;
 mod devkeys;
 mod model;
+mod meter;
 mod net;
+mod output;
 mod pnp;
+mod spectrum;
 mod tray;
 mod update;
 mod win32;
@@ -18,12 +22,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nsh_core::prelude::*;
 
 use crate::model::{Desktop, Snapshot};
+use crate::output::Output;
 use crate::tray::Taskbar;
 
 /// Seconds between two readings until the app asks for another.
 pub const DEFAULT_INTERVAL_SECONDS: u64 = 5;
-/// The shortest interval the app may ask for: a reading costs well under a
-/// millisecond, but nothing changes that often.
+/// The shortest interval the app may ask for: a reading takes a few
+/// milliseconds of the processor (`pnp`), and nothing changes that often.
 pub const MIN_INTERVAL_SECONDS: u32 = 2;
 /// The longest.
 pub const MAX_INTERVAL_SECONDS: u32 = 300;
@@ -45,8 +50,10 @@ pub struct Bluetooth;
 #[module]
 impl Bluetooth {
     /// Every paired device with its batteries, read again every few seconds
-    /// while the app runs. Resolves with what TSX reads, which reads again
-    /// when a reading finds the devices different from the time before.
+    /// while the app runs, and at once as Windows says a device came or went
+    /// (whatever the interval: 2026-12-14). Resolves with what TSX reads,
+    /// which reads again when a reading finds the devices different from the
+    /// time before.
     ///
     /// # Rust
     ///
@@ -95,6 +102,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Bluetooth>();
     registry.module::<System>();
     registry.module::<Taskbar>();
+    registry.module::<Output>();
 }
 
 /// What this system is, which says what the window can be drawn with, and how it reaches the web.
@@ -148,14 +156,44 @@ impl System {
     }
 }
 
-/// Reads the devices every interval, from now, for as long as the app runs.
-/// It is a task of the engine's own thread, so between two readings nothing
-/// waits on a thread of its own: the engine wakes when the interval is up and
-/// sleeps again.
+/// The least time between two readings where events bring them: Windows tells of a device as several nodes, one after another, and they are one reading's news, not one each's.
+const AFTER_EVENT: Duration = Duration::from_millis(300);
+/// When two readings more follow an event. The first reading comes as soon as the first node is there, and finds the earbuds connected but, as often as not, before their sound endpoints are and before Windows has noted their charge: so one reading a moment later, and one more after that.
+const SETTLED: Duration = Duration::from_millis(1500);
+const LATE: Duration = Duration::from_secs(6);
+
+/// Reads the devices every interval, from now, for as long as the app runs,
+/// and sooner as Windows says a device came, started or went (`changes`):
+/// earbuds that connect or disconnect show so at once, whatever the interval
+/// is (until 2026-12-14 they showed as they stood at the last reading, until
+/// the next one). It is a task of the engine's own thread, so between two
+/// readings nothing waits on a thread of its own: the engine wakes when the
+/// interval is up or an event comes, and sleeps again.
 async fn watch() {
+    changes::listen();
+    // The two readings more that follow an event, as moments not yet passed; none until one comes.
+    let mut again: Vec<std::time::Instant> = Vec::new();
     loop {
         read().await;
-        timer(interval().max(Duration::from_millis(500))).await;
+        let read_at = std::time::Instant::now();
+        let due = read_at + interval().max(Duration::from_millis(500));
+        // Waits for the interval's reading, or for one an event brings: which of them comes.
+        let event = loop {
+            let now = std::time::Instant::now();
+            again.retain(|at| *at > now);
+            let when = again.iter().copied().min().unwrap_or(due);
+            match changes::wait(when.saturating_duration_since(now)).await {
+                changes::Came::Time => break false,
+                changes::Came::Device => break true,
+            }
+        };
+        if event {
+            again = vec![std::time::Instant::now() + SETTLED, std::time::Instant::now() + LATE];
+            let since = read_at.elapsed();
+            if since < AFTER_EVENT {
+                timer(AFTER_EVENT - since).await;
+            }
+        }
     }
 }
 
@@ -184,6 +222,7 @@ async fn read() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     /// What this computer's paired devices read as: with Bluetooth, one entry
     /// per device, each with its address and charges of 1 to 100. A machine
@@ -239,5 +278,47 @@ mod tests {
             println!("{device:#?}");
         }
         println!("\n{}", pnp::diagnose());
+    }
+    /// Not a check: what the sound endpoints of the first audio device that is connected say of its sound, by the way the home page's meter reads them, for the developer.
+    ///   cargo test reads_the_sound_of_its_devices -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn reads_the_sound_of_its_devices() {
+        let started = Instant::now();
+        let mut followed = meter::Followed::new();
+        let Some(device) = pnp::scan().devices.into_iter().find(|device| device.is_audio && device.connected == Some(true)) else {
+            println!("no audio device is connected now: nothing to read");
+            return;
+        };
+        let ids = meter::endpoints_of(&device.id);
+        println!("the first audio device connected has {} sound endpoints", ids.len());
+        for at in 0..150 {
+            let read = Instant::now();
+            let heard = meter::sound(&ids);
+            let cost = read.elapsed();
+            followed.push(heard);
+            if at % 10 == 0 {
+                // Each band from the lowest as a bar as long as it is loud, of the fullest's fifty.
+                let bars = followed.bands().iter().map(|loud| format!("|{}", "#".repeat((loud / 2.0) as usize))).collect::<String>();
+                println!("{:5.1} dB ({:4} µs)  {}", followed.level(), cost.as_micros(), bars);
+            }
+            std::thread::sleep(meter::MOMENT.saturating_sub(read.elapsed()));
+        }
+        println!("one moment with its wait: {} µs", started.elapsed().as_micros() / 150);
+    }
+
+    /// Not a check: what a reading of the devices costs on this computer, for the developer, in the build the tests have: to compare one way of reading with another, and not as what the app pays.
+    ///   cargo test times_a_reading -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn times_a_reading() {
+        pnp::scan();
+        const READINGS: u32 = 50;
+        let mut most = 0.0f32;
+        let started = Instant::now();
+        for _ in 0..READINGS {
+            most = most.max(pnp::scan().scan_ms.unwrap_or(0.0));
+        }
+        println!("a reading: {:.3} ms on the average over {READINGS}, {most:.3} ms at the most", started.elapsed().as_secs_f32() * 1000.0 / READINGS as f32);
     }
 }

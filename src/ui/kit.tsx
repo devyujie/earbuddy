@@ -50,6 +50,8 @@ export const ROLE = {
   section: "text-[18px] font-medium leading-6 tracking-[-0.02em]",
   /** A section's title in a dialog or aside. */
   heading: "text-base font-medium leading-6 tracking-[-0.02em]",
+  /** The title of the rows on a card (`Group`), over the card: the card says which rows are its, so it need not stand as far apart from theirs as a section's does. */
+  group: "text-base font-semibold leading-6 tracking-[-0.02em]",
   /** The one sentence under a title that says what the page shows. */
   lede: "text-[16px] leading-6 text-muted-foreground",
   body: "text-sm leading-5",
@@ -116,8 +118,8 @@ export function Status(props: { tone: Accessor<LevelState>; text: Accessor<strin
 
 // ============ Controls ============
 
-/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm. */
-export function Button(props: { label?: string; onPress: () => void; small?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
+/** A button with a verb on it. `filled` is the page's one main action; `quiet` stands back from the action beside it, an outline alone, as a dialog's Cancel does from its confirm; `tall` is a larger one (the about page's, under its picture). */
+export function Button(props: { label?: string; onPress: () => void; small?: boolean; tall?: boolean; filled?: boolean; quiet?: boolean; busy?: boolean; icon?: IconName; testID?: string }) {
   const ink = () => (props.filled ? token("fill-ink") : token("foreground"));
   return (
     <Pressable
@@ -125,7 +127,7 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
       style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
@@ -340,48 +342,63 @@ export function Bar(props: { value?: number; unknown?: boolean; label: string; t
 
 // ============ Layout ============
 
+/** Where a page's title line stands in its first row: the room above it, and its own height. */
+const TITLE_ROOM = 24;
+const TITLE_LINE = 26;
+
 /**
  * A page whose first line stays: its title at the top of the paper, and what
  * else the page has under it, scrolling on its own when the window is short.
  * Each time `shown` turns true, the page being come to, its content stands
- * at the top again, unless the page keeps its place (`keep`). `top` is what
- * stands at the title's right.
+ * at the top again, at once. The settings page used to keep its place
+ * between two visits (until 2026-12-10); it does no longer, and does as
+ * every page does. `state` is a word of the title's own kind, on its line at
+ * the right; `top` is what is taller than a line there.
+ *
+ * `grow` makes the content a windowful tall at the least, where a page's
+ * content is to stand in the middle of the room around it (the about
+ * page's): what it holds may then grow into it. Without it the content is
+ * as tall as what it holds.
+ *
+ * The scroll is not animated: the page is out of sight until the one before
+ * it has gone, and it comes in from its top, not seen moving there.
  */
-export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; keep?: boolean; state?: JSX.Element; top?: JSX.Element; children?: JSX.Element }) {
+export function Page(props: { title: Accessor<string>; shown: Accessor<boolean>; state?: JSX.Element; top?: JSX.Element; grow?: boolean; children?: JSX.Element }) {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
     const shown = props.shown();
     untracked(() => {
-      if (seen && shown && !props.keep) scroll?.scrollTo({ y: 0 });
+      if (seen && shown) scroll?.scrollTo({ y: 0, animated: false });
     });
     seen = true;
   });
   return (
     <View class="min-h-0 flex-1 flex-col">
       {/* Room under the title, so that what scrolls under it is never read as the title's own lines. */}
-      <View class="shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
+      <View class="relative shrink-0 flex-row items-baseline justify-between gap-6 px-8 pb-4 pt-6">
         <Text class={ROLE.title}>{props.title()}</Text>
-        <View class="shrink-0 flex-row items-center gap-3">
-          {props.state}
+        <View class="shrink-0 flex-row items-center gap-3">{props.state}</View>
+        {/* What is taller than a line, centred on the title's line and in no part of the row's layout. In the row it was set baseline to baseline with the title, by the words inside it, and the title stood four points lower than on a page without it. */}
+        <View class="absolute flex-row items-center justify-end" style={{ right: 32, top: TITLE_ROOM, height: TITLE_LINE }}>
           {props.top}
         </View>
       </View>
-      <Scroll ref={(node) => (scroll = node)} class="min-h-0 flex-1" contentClass="flex-col px-8 pb-6">
+      <Scroll ref={(node) => (scroll = node)} class="min-h-0 flex-1" contentClass={`flex-col px-8 pb-6${props.grow ? " grow" : ""}`}>
         {props.children}
       </Scroll>
     </View>
   );
 }
 
-/** The top of a page that scrolls whole, as the home page does: gone back to whenever `shown` turns true. */
+/** The top of a page that scrolls whole, as the home page does: gone back to at once whenever `shown` turns true (the page is out of sight until then, as `Page`'s is). */
 export function useTopmost(shown: Accessor<boolean>): (node: ScrollRef | null) => void {
   let scroll: ScrollRef | null = null;
   let seen = false;
   effect(() => {
     const here = shown();
     untracked(() => {
-      if (seen && here) scroll?.scrollTo({ y: 0 });
+      if (seen && here) scroll?.scrollTo({ y: 0, animated: false });
     });
     seen = true;
   });
@@ -415,22 +432,65 @@ export function Section(props: { title: string; first?: boolean; children?: JSX.
   );
 }
 
+/** A card's corner, and the room a row on it keeps from its edges: its words stand there, and the lines between the rows reach no further. */
+export const CARD = { radius: 12, inset: 16 } as const;
+
 /**
- * A setting's row: what it is and what it does on the left, its control on
- * the right. A row the search knows (`setting`) is kept where it is, and
- * lights up for a moment when it is the one found.
+ * How wide a page's content is at the most, in points, standing in the middle of the paper. The usual window is
+ * narrower than this, so there nothing changes; in a window as large as a maximized one the pages no longer run from
+ * one side to the other (2026-12-12, the owner: “各个页面内容区的最大宽度 也不用全部撑满，不然不好看”).
+ */
+export const PAGE_WIDTH = 1120;
+
+/**
+ * The sheet a card is: rounded, a hairline all round, and a shade off the
+ * paper (a little darker in the light, lighter in the dark). The hairline is
+ * a border and not an outline in a shadow: the fill of a row the search
+ * lights reaches the card's edge, and must not cover it.
+ */
+export function cardStyle(): ViewStyle {
+  return { borderWidth: 1, borderColor: token("border"), borderRadius: CARD.radius, backgroundColor: token("group") };
+}
+
+/**
+ * A part of a page whose rows stand on a card: the part's title, then what it
+ * holds on a rounded sheet with a hairline round it. The sheet is what says
+ * which rows are the title's; the rows are `Row`s, a line of their own from
+ * one to the next. The sheet cuts off what a row draws beyond it, which is
+ * only the fill of a row the search lights (it ends in the card's own
+ * corners): a dialog or a list a row opens is drawn in the window's overlay,
+ * over everything, and is not touched by it.
+ * The first part of a page stands nearer, under the title's own room.
+ */
+export function Group(props: { title: string; first?: boolean; children?: JSX.Element }) {
+  return (
+    <View class={`${props.first ? "mt-3" : "mt-8"} flex-col`}>
+      <Text class={ROLE.group}>{props.title}</Text>
+      <View class="mt-2.5 flex-col overflow-hidden" style={cardStyle()}>
+        {props.children}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A setting's row, on its group's card: what it is and what it does on the
+ * left, its control on the right. A line over it from the row before, unless
+ * `first`; it reaches neither edge of the card. A row the search knows
+ * (`setting`) is kept where it is, and lights up for a moment when it is the
+ * one found.
  */
 export function Row(props: { title: string; hint?: string; children?: JSX.Element; stacked?: boolean; first?: boolean; setting?: string }) {
   const lit = () => isSought(props.setting);
   return (
     <View
       ref={props.setting === undefined ? undefined : rowOf(props.setting)}
-      class={`relative ${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} -mx-2 min-h-[56px] px-2 py-2`}
-      style={{ borderRadius: 8, backgroundColor: lit() ? token("accent") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
+      class={`relative ${props.stacked ? "flex-col gap-8" : "flex-row items-center gap-6"} min-h-[56px] py-2`}
+      style={{ paddingLeft: CARD.inset, paddingRight: CARD.inset, backgroundColor: lit() ? token("lit") : undefined, transitionProperty: "background-color", transitionDuration: 450, transitionTimingFunction: CURVES.out }}
     >
-      {/* The line from one row to the next, drawn on its own: as the row's own border it took the row's corners, which are rounded for the moment the search lights it. */}
+      {/* The line from one row to the next, drawn on its own and not as the row's border: the row's fill covers the card to its edges when the search lights it, and would take the border with it. */}
       <If when={!props.first}>
-        <View class="absolute left-0 right-0 top-0" style={{ height: 1, backgroundColor: token("border") }} />
+        <View class="absolute top-0" style={{ left: CARD.inset, right: CARD.inset, height: 1, backgroundColor: token("border") }} />
       </If>
       <View class="min-w-0 flex-1 flex-col">
         {/* No title where none is given: a row that only carries what stands under the row before. */}
@@ -502,30 +562,6 @@ export function NameCell(props: { name: string; address: string }) {
   );
 }
 
-/**
- * A label and its value, in two lanes: what something is read from or kept
- * in. The value has a color of its own, so that it follows the appearance
- * wherever the list stands. The rows are kept by their label, and each
- * value is read where it shows: the list is made again as any setting
- * changes, and what it holds is not drawn again for that.
- */
-export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
-  return (
-    <View class="flex-col gap-2">
-      <Each of={props.rows} key={(row) => row[0]}>
-        {(row) => {
-          const [, , mono] = row();
-          return (
-            <View class="flex-row gap-6">
-              <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{row()[0]}</Text>
-              <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{row()[1]()}</Text>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
-  );
-}
 
 /** What a page offers at its end: a note, then what it does. */
 export function ActionRow(props: { note?: string; children?: JSX.Element; flush?: boolean }) {

@@ -12,16 +12,20 @@ import { Devices } from "./Devices";
 import { Home } from "./Home";
 import { LicenceDialog } from "./Licences";
 import { frost, paneEdge } from "./glass";
-import { Icon, Status, type IconName } from "./kit";
+import { Icon, PAGE_WIDTH, Status, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
+import { readOutput } from "./SoundMeter";
+import { Toaster } from "./toast";
 import { UpdateCard } from "./Update";
+import { About } from "./About";
 
 /** The pages, and what stands for each in the navigation. */
-const NAV: readonly (readonly [Page, "home" | "devices" | "settings", IconName])[] = [
+const NAV: readonly (readonly [Page, "home" | "devices" | "settings" | "about", IconName])[] = [
   ["home", "home", "home"],
   ["devices", "devices", "bluetooth"],
   ["settings", "settings", "settings"],
+  ["about", "about", "info"],
 ];
 
 /** The corner of anything the size of a row of the sidebar: enough to soften it, not a pill. */
@@ -34,6 +38,8 @@ const ROW_RADIUS = 6;
  * are parted by a hairline.
  */
 export function Shell() {
+  // The earbuds' sound is read for as long as this window is, whatever page it shows: the home page's meter only shows it, and, read on that page alone, each column filled again as it was come back to (2026-12-14).
+  readOutput();
   return (
     <View class="flex-1 flex-col overflow-hidden text-foreground" style={{ backgroundColor: GLASS ? frost("glass") : token("frame") }}>
       <TitleBar />
@@ -41,6 +47,8 @@ export function Shell() {
         <Sidebar />
         <Paper />
       </View>
+      {/* Over everything in the window, whichever page is shown: where a toast says itself for a moment, untouched by a change of page. */}
+      <Toaster />
       <LicenceDialog />
     </View>
   );
@@ -117,37 +125,29 @@ function Caption(props: { control: WindowControl; label: string; glyph: IconName
   );
 }
 
-/** How long the lens takes to come under another page, in milliseconds: the same however far it goes, so that it arrives with the page, which comes in as it moves. */
-const LENS_MS = 110;
+/** How long the light of a row of the sidebar takes to come or to go, in milliseconds: over before the page come to has come in. */
+const LIT_MS = 120;
 
 /**
- * The sidebar: the three pages as a tab list, with a lens under the one
- * shown, and at its foot what the tray follows now, under a word of the
- * update when there is one.
+ * The sidebar: the four pages as a tab list, each with a light of its own
+ * under it while it is the page shown, and at its foot what the tray follows
+ * now, under a word of the update when there is one.
  *
- * The lens is the app's own view, moved by a transition of a fixed length:
- * the list's own indicator takes as long as it is far to go, and from the
- * first page to the last it lagged behind the page, which changes at once.
+ * The light does not travel. Until 2026-12-10 one light slid from the row
+ * left to the row come to: over two rows it passed under the one between,
+ * which read as a flicker, and however quick it was it arrived after the
+ * words had changed. Now each row's light fades in where it is, over the
+ * same moments as that row's ink, and nothing is seen on the way.
+ * (``nsh/base``'s own indicator is not used either: it takes as long as it is
+ * far to go, and lagged behind the page, which changes at once.)
  */
 function Sidebar() {
-  const lens = (): ViewStyle => ({
-    borderRadius: ROW_RADIUS,
-    ...(GLASS
-      ? { backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` }
-      : { backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("input")}` }),
-    translate: `0px ${Math.max(0, NAV.findIndex(([name]) => name === page())) * (ROW + ROW_GAP)}px`,
-    transitionProperty: "translate",
-    transitionDuration: motion() ? LENS_MS : 0,
-    transitionTimingFunction: CURVES.slide,
-  });
   return (
     <View
       class={`flex w-[208px] shrink-0 flex-col ${GLASS ? "rounded-lg p-2 pt-4" : "border-r border-border pb-3 pl-2 pr-2 pt-3"}`}
       style={GLASS ? { backgroundColor: frost("sidebar-glass"), boxShadow: paneEdge("edge", "rim") } : undefined}
     >
       <Tabs orientation="vertical" accessibilityLabel={s("nav")} class="relative flex-col" style={{ gap: ROW_GAP }}>
-        {/* Under the tabs, which are laid out after it: the lens, taking the height of a row where the page shown's row stands. */}
-        <View class="pointer-events-none absolute left-0 right-0" style={{ height: ROW, ...lens() }} testID="nav-lens" />
         {/* Rows kept by their page: the names follow the language, and are read again as it changes, where each is shown. */}
         <Each of={NAV} key={([name]) => name}>
           {(row) => <Item page={row()[0]} label={s(row()[1])} glyph={row()[2]} />}
@@ -160,20 +160,44 @@ function Sidebar() {
   );
 }
 
-/** A row of the sidebar's list, and the room between two. */
-const ROW = 36;
+/** The room between two rows of the sidebar's list. */
 const ROW_GAP = 2;
 
-/** One page of the navigation: its name in medium while it is the page shown. */
+/** The light under a row, as the card at the foot of the sidebar is: over glass a tint with two lines and a small drop; flat, a fill with a hairline. */
+function light(): ViewStyle {
+  return GLASS
+    ? { backgroundColor: token("lens"), boxShadow: `inset 0 0 0 0.5px ${token("lens-edge")}, inset 0 1px 1px ${token("rim")}, 0 1px 2px ${token("drop")}` }
+    : { backgroundColor: token("bg-2"), boxShadow: `inset 0 0 0 1px ${token("input")}` };
+}
+
+/**
+ * One page of the navigation. While it is the page shown its light, its mark
+ * and its words are the brighter; all three change over the same moments, so
+ * that none of them is seen to come before another: the light and the
+ * brighter mark fade, and the color of the words eases, on one curve. The
+ * weight of the words changes at once, for a weight cannot be gone between.
+ */
 function Item(props: { page: Page; label: string; glyph: IconName }) {
   const current = () => page() === props.page;
-  const ink = () => (current() ? token("foreground") : token("muted-foreground"));
+  // What comes with the page shown and goes without it: 0 or 1, in the same moments and on the curve the page come to fades in on. It is read where it is used, so that the appearance's change is followed too.
+  const fading = (): ViewStyle => ({ opacity: current() ? 1 : 0, transitionProperty: "opacity", transitionDuration: motion() ? LIT_MS : 0, transitionTimingFunction: CURVES.out });
   return (
-    <Tab onPress={() => page.set(props.page)} selected={current()} accessibilityLabel={props.label} class="relative h-9 flex-row items-center gap-2.5 rounded-md pl-[13px]" style={{ cursor: "pointer", borderRadius: ROW_RADIUS }}>
-      <Icon name={props.glyph} color={ink()} />
+    <Tab onPress={() => page.set(props.page)} selected={current()} accessibilityLabel={props.label} testID={`nav-${props.page}`} class="relative h-9 flex-row items-center gap-2.5 rounded-md pl-[13px]" style={{ cursor: "pointer", borderRadius: ROW_RADIUS }}>
+      {/* The light in the row itself, under what the row lays out after it. */}
+      <View class="pointer-events-none absolute left-0 right-0 top-0 bottom-0" style={{ borderRadius: ROW_RADIUS, ...light(), ...fading() }} testID={`nav-light-${props.page}`} />
+      {/* The mark twice, the lighter under and the brighter over it, which fades in. */}
+      <View class="relative h-4 w-4 shrink-0">
+        <Icon name={props.glyph} color={token("muted-foreground")} />
+        <View class="absolute left-0 top-0" style={fading()}>
+          <Icon name={props.glyph} color={token("foreground")} />
+        </View>
+      </View>
       <View class="relative flex-row">
         <Text class="invisible text-sm font-medium leading-5">{props.label}</Text>
-        <Text class={`absolute left-0 top-0 text-sm leading-5 ${current() ? "font-medium" : ""}`} style={{ color: ink() }}>
+        <Text
+          class={`absolute left-0 top-0 text-sm leading-5 ${current() ? "font-medium" : ""}`}
+          style={{ color: current() ? token("foreground") : token("muted-foreground"), transitionProperty: "color", transitionDuration: motion() ? LIT_MS : 0, transitionTimingFunction: CURVES.out }}
+        >
           {props.label}
         </Text>
       </View>
@@ -208,7 +232,7 @@ function DeviceCard() {
     if (now === null) return s("sideEmpty");
     if (now.connected !== true) return s("sideLast", { time: momentText(now.lastConnected) });
     // The charge the tray follows, as its line beside the name: the average alone where that is what follows, else every charge.
-    return now.batteries.length > 0 ? chargeText(now, settings().source) : s("noReadingShort");
+    return now.batteries.length > 0 ? chargeText(now) : s("noReadingShort");
   };
   return (
     <View
@@ -333,8 +357,9 @@ function Body(props: { of: Page }) {
   effect(() => {
     if (page() === props.of) built.set(true);
   });
+  // The page stands in the middle of the paper, as wide as a page is at the most: in a window wider than that the paper keeps its tint to its edges, and the page does not run on.
   return (
-    <View class="flex-1 flex-col">
+    <View testID={`page-body-${props.of}`} class="flex-1 flex-col self-center" style={{ width: "100%", maxWidth: PAGE_WIDTH }}>
       <If when={built() && props.of === "home"}>
         <Home />
       </If>
@@ -343,6 +368,9 @@ function Body(props: { of: Page }) {
       </If>
       <If when={built() && props.of === "settings"}>
         <SettingsPage />
+      </If>
+      <If when={built() && props.of === "about"}>
+        <About />
       </If>
     </View>
   );

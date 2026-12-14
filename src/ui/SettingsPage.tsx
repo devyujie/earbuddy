@@ -1,26 +1,25 @@
-import { Image, appInfo, colorScheme, openUrl, Text, token, View, type Accessor } from "nsh";
+import { Image, colorScheme, Text, token, View, type Accessor } from "nsh";
 import { Button as Pressable } from "nsh/base";
 import { s, t } from "../lib/i18n";
 import { UPDATES } from "../lib/features";
-import { REPO } from "../lib/repo";
 import { traySvg, type TrayMode, type TrayState } from "../lib/trayIcons";
-import { licencesShown, page } from "../state/app";
-import type { Appearance, CloseAction, HeatmapTheme, Hours, Language, LevelSource } from "../state/settings";
+import { page } from "../state/app";
+import type { Appearance, CloseAction, HeatmapTheme, Hours, Language } from "../state/settings";
 import { INTERVALS, THRESHOLDS, settings, update } from "../state/settings";
-import { monitor, notifyPermission, requestNotifyPermission, sourcesOf, trayColor } from "../state/monitor";
+import { monitor, notifyPermission, requestNotifyPermission, trayColor } from "../state/monitor";
 import { launchAtLogin, setLaunchAtLogin } from "./TrayLayer";
 import { DiagnoseButton, ResetButton } from "./actions";
 import { THEMES, palette } from "./heatmap";
-import { DropDown, Icon, Page, ROLE, Row, Section, Segmented, Strip, Switch, type Segment } from "./kit";
+import { DropDown, Group, Page, ROLE, Row, Segmented, Strip, Switch, type Segment } from "./kit";
 import { SearchField, SettingsSearch } from "./SettingsSearch";
-import { UpdateButton, updateLine } from "./Update";
 
 /**
  * The settings page: what the tray shows and follows, how often it reads,
  * what it warns at, which language and look the app has, how the usage
- * heatmap looks, how see-through the window's panes are, how it starts, its
- * update, and at the end the device's address with the report to copy. Each
- * change takes effect at once and is saved.
+ * heatmap looks, what the window's close button does, how it starts and)
+ * whether it looks for an update, and at the end the device's address with
+ * the report to copy. Each change takes effect at once and is saved. What
+ * the app is and the update itself are on the about page.
  *
  * The title stays at the top of the page; the rest scrolls under it.
  *
@@ -35,9 +34,6 @@ const styles = (): readonly Segment<TrayMode>[] => [
   { value: "signal", label: s("signal"), tray: "signal" },
 ];
 
-/** How the two ways of reading a charge are named. */
-const SOURCE_NAME = (): Record<LevelSource, string> => ({ each: s("eachEar"), average: s("average") });
-
 /** How a pace reads: seconds under a minute, minutes from one. */
 function pace(seconds: number): string {
   return seconds < 60 ? t(`${seconds} 秒`, `${seconds} s`, `${seconds} 秒`, `${seconds}초`) : t(`${seconds / 60} 分钟`, `${seconds / 60} min`, `${seconds / 60} 分`, `${seconds / 60}분`);
@@ -46,12 +42,10 @@ function pace(seconds: number): string {
 /** The settings, each as it is now and as the person changes it. */
 export function SettingsPage() {
   const config = settings;
-  // The ways of reading a charge that make a difference for the device the tray shows.
-  const sources = (): readonly Segment<LevelSource>[] => sourcesOf(monitor.tray().device).map((value) => ({ value, label: SOURCE_NAME()[value] }));
-  const source = (): LevelSource => (sources().some((way) => way.value === config().source) ? config().source : "average");
   return (
-    <Page title={() => s("settings")} shown={() => page() === "settings"} keep top={<SearchField />}>
-      <Section title={s("trayIconSection")} first>
+    <Page title={() => s("settings")} shown={() => page() === "settings"} top={<SearchField />}>
+      {/* Each part is a card: its title over it, its rows on it, a line from one row to the next that keeps the rows' own room from the card's edges. No line over a card's first row. */}
+      <Group title={s("trayIconSection")} first>
         <Row title={s("style")} setting="style" hint={s("trayPreviewTitle")} first>
           <Segmented<TrayMode> label={s("trayIcon")} options={styles()} value={() => config().trayMode} onChange={(trayMode) => void update({ trayMode })} />
         </Row>
@@ -62,19 +56,16 @@ export function SettingsPage() {
         <Row title={s("followDevice")} setting="device">
           <DropDown label={s("followDevice")} items={devices()} value={() => config().pinnedDevice ?? ""} onChange={(id) => void update({ pinnedDevice: id === "" ? null : id })} />
         </Row>
-        <Row title={s("whichBattery")} setting="charge">
-          <Segmented<LevelSource> label={s("whichBattery")} options={sources()} value={source} onChange={(next) => void update({ source: next })} />
-        </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("readSection")}>
-        <Row title={s("readEvery")} setting="every" hint={s("refreshIntervalHint")}>
+      <Group title={s("readSection")}>
+        <Row title={s("readEvery")} setting="every" hint={s("refreshIntervalHint")} first>
           <Segmented<number> label={s("readEvery")} options={paces()} value={() => config().intervalSeconds} onChange={(intervalSeconds) => void update({ intervalSeconds })} />
         </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("lowWarning")}>
-        <Row title={s("warningLine")} setting="line" hint={s("warningLineHint")}>
+      <Group title={s("lowWarning")}>
+        <Row title={s("warningLine")} setting="line" hint={s("warningLineHint")} first>
           <Segmented<number> label={s("warningLine")} options={lines()} value={() => config().lowThreshold} onChange={(lowThreshold) => void update({ lowThreshold })} />
         </Row>
         <Row title={s("windowsNotify")} setting="notify" hint={notifyHint()}>
@@ -83,10 +74,10 @@ export function SettingsPage() {
           </If>
           <Switch on={() => config().lowNotify} onChange={(on) => void setNotify(on)} label={s("windowsNotify")} />
         </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("lookSection")}>
-        <Row title={s("language")} setting="language">
+      <Group title={s("lookSection")}>
+        <Row title={s("language")} setting="language" first>
           <Segmented<string> label={s("language")} options={languages()} value={() => config().language} onChange={(language) => void update({ language: language as Language })} />
         </Row>
         <Row title={s("timeFormat")} setting="timeFormat">
@@ -95,10 +86,10 @@ export function SettingsPage() {
         <Row title={s("appearance")} setting="appearance">
           <Segmented<string> label={s("appearance")} options={appearances()} value={() => config().appearance} onChange={(appearance) => void update({ appearance: appearance as Appearance })} />
         </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("heatmapSection")}>
-        <Row title={s("heatmapColor")} setting="heatColor">
+      <Group title={s("heatmapSection")}>
+        <Row title={s("heatmapColor")} setting="heatColor" first>
           <ThemeChoice />
         </Row>
         <Row title={s("heatmapWeeks")} setting="heatWeeks">
@@ -110,16 +101,16 @@ export function SettingsPage() {
         <Row title={s("heatmapScale")} setting="heatScale">
           <Switch on={() => config().heatmapScale} onChange={(on) => void update({ heatmapScale: on })} label={s("heatmapScale")} />
         </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("windowSection")}>
-        <Row title={s("closeButton")} setting="close" hint={s("closeButtonHint")}>
+      <Group title={s("windowSection")}>
+        <Row title={s("closeButton")} setting="close" hint={s("closeButtonHint")} first>
           <Segmented<CloseAction> label={s("closeButton")} options={closeActions()} value={() => config().closeAction} onChange={(closeAction) => void update({ closeAction })} />
         </Row>
-      </Section>
+      </Group>
 
-      <Section title={s("startup")}>
-        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined}>
+      <Group title={s("startup")}>
+        <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined} first>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
         </Row>
         <Row title={s("showAtStart")} setting="start">
@@ -128,28 +119,25 @@ export function SettingsPage() {
         <Row title={s("resetTitle")} setting="reset">
           <ResetButton />
         </Row>
-      </Section>
+      </Group>
 
+      {/* Whether a look for an update is made at the start is a setting; the update itself is on the about page. */}
       <If when={UPDATES}>
-        <Section title={s("updateSection")}>
-          <Row title={s("checkUpdates")} setting="updateCheck">
+        <Group title={s("updateSection")}>
+          <Row title={s("checkUpdates")} setting="updateCheck" first>
             <Switch on={() => config().checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
           </Row>
-          <Row title={s("updateVersion", { version: appInfo().version ?? "" })} setting="updateNow" hint={updateLine()}>
-            <UpdateButton />
-          </Row>
-        </Section>
+        </Group>
       </If>
 
-      <Section title={s("diagnosticsSection")}>
-        <Row title={s("address")} setting="diagnose">
+      <Group title={s("diagnosticsSection")}>
+        <Row title={s("address")} setting="diagnose" first>
           <Text class={ROLE.mono}>{monitor.tray().device?.address ?? "—"}</Text>
           <DiagnoseButton />
         </Row>
-      </Section>
+      </Group>
 
       <SettingsSearch />
-      <Foot />
     </Page>
   );
 }
@@ -287,34 +275,4 @@ function TrayPreview() {
       ))}
     </View>
   );
-}
-
-/** The page's last line: the version, where the project lives, and the link that shows the app's licenses over the page. */
-function Foot() {
-  const repo = () => openUrl(REPO).catch((error: unknown) => console.warn("link:", error));
-  return (
-    <View class="mt-10 flex-row items-center justify-center pb-2">
-      <Text class={ROLE.meta}>{`EarBuddy ${appInfo().version}`}</Text>
-      <Dot />
-      <FootLink onPress={repo} label={s("repo")} outward />
-      <Dot />
-      <FootLink onPress={() => licencesShown.set(true)} label={s("licences")} />
-    </View>
-  );
-}
-
-/** A few words at the foot of the page that do a thing on a press, underlined as a link is; `outward` adds the mark of a page outside the app. */
-function FootLink(props: { onPress: () => void; label: string; outward?: boolean }) {
-  return (
-    <Pressable onPress={props.onPress} role="link" accessibilityLabel={props.label} class="h-6 flex-row items-center gap-1 rounded-md px-1 active:opacity-70">
-      <Text class={ROLE.meta} style={{ color: token("foreground"), textDecorationLine: "underline", textDecorationColor: token("ink-3") }}>
-        {props.label}
-      </Text>
-      {props.outward ? <Icon name="out" color={token("muted-foreground")} size={12} /> : null}
-    </Pressable>
-  );
-}
-
-function Dot() {
-  return <Text class={`mx-1.5 ${ROLE.meta}`}>·</Text>;
 }

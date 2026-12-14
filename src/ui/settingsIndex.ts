@@ -1,4 +1,4 @@
-import { appInfo, signal, type ViewRef } from "nsh";
+import { signal, type ViewRef } from "nsh";
 import type { CommandItem } from "nsh/base";
 import { UPDATES } from "../lib/features";
 import { s } from "../lib/i18n";
@@ -48,7 +48,6 @@ export function settings(): CommandItem[] {
   const diagnostics = s("diagnosticsSection");
   return [
     entry("style", s("style"), tray, [s("percent"), s("bar"), s("signal"), s("darkTaskbar"), s("lightTaskbar")]),
-    entry("charge", s("whichBattery"), tray, [s("eachEar"), s("average")]),
     entry("device", s("followDevice"), tray, [s("automaticDevice")]),
     entry("every", s("readEvery"), read, [s("refreshInterval")]),
     entry("line", s("warningLine"), warning, [s("battery")]),
@@ -64,7 +63,8 @@ export function settings(): CommandItem[] {
     entry("login", s("openAtLogin"), startup),
     entry("start", s("showAtStart"), startup),
     entry("reset", s("resetTitle"), startup),
-    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates), entry("updateNow", s("updateVersion", { version: appInfo().version ?? "" }), updates, [s("checkNow")])] : []),
+    // The version and the look for an update are on the about page, not here: only whether a look is made at the start is a setting.
+    ...(UPDATES ? [entry("updateCheck", s("checkUpdates"), updates)] : []),
     entry("diagnose", s("diagnosticsSection"), diagnostics, [s("address"), s("diagnose")]),
   ];
 }

@@ -1,8 +1,8 @@
 import { effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
-import { Bluetooth, type Desktop, type Device, type Snapshot } from "earbuddy-native";
+import { Bluetooth, Output, type Desktop, type Device, type Loudness, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
-import { chosen, settings, type LevelSource, type Settings } from "./settings";
+import { chosen, settings, type Settings } from "./settings";
 
 type Role = "left" | "right" | "unnamed";
 
@@ -32,22 +32,17 @@ export function batteryText(device: Device): string {
   return list.map((battery) => batteryLabel(battery.name, battery.role, battery.level)).join(" · ");
 }
 
-/** The charge the tray follows, in words for the line beside a device's name: the average where the setting has it and there are two to average (the home page draws one ring then), else every charge of it. */
-export function chargeText(device: Device, source: LevelSource): string {
-  if (source !== "average" || device.connected !== true || device.batteries.length < 2) return batteryText(device);
-  return s("chargeAverage", { level: levelOf(device, source) ?? 0 });
+/** What the tray follows, in words for the line beside a device's name: the average where there are two to average (the home page draws one ring then), else every charge of it. */
+export function chargeText(device: Device): string {
+  if (device.connected !== true || device.batteries.length < 2) return batteryText(device);
+  return s("chargeAverage", { level: levelOf(device) ?? 0 });
 }
 
-/** The charge of `device` that `source` names; `null` when it has none. Each earbud's own stands as the lower of them, the one that runs out first. */
-export function levelOf(device: Device, source: LevelSource): number | null {
+/** The charge that stands for a device: the average of its batteries, rounded; `null` when it reports none. */
+export function levelOf(device: Device): number | null {
   const all = device.batteries.map((battery) => battery.level);
   if (all.length === 0) return null;
-  return source === "average" ? Math.round(all.reduce((sum, level) => sum + level, 0) / all.length) : Math.min(...all);
-}
-
-/** The choices of charge that make a difference for this device: a device connected and reporting one charge reads the same either way. */
-export function sourcesOf(device: Device | null): readonly LevelSource[] {
-  return device !== null && device.connected === true && device.batteries.length === 1 ? ["average"] : ["each", "average"];
+  return Math.round(all.reduce((sum, level) => sum + level, 0) / all.length);
 }
 
 /** How a charge stands: enough, low, under the line, or not read. */
@@ -105,7 +100,7 @@ export function trayStatus(devices: Device[], config: Settings, read = true): Tr
   const device = pinned ?? connected.find((item) => item.batteries.length > 0) ?? connected[0] ?? devices[0] ?? null;
   if (!device) return { state: "none", level: null, device: null, tooltip: s("noDevices") };
   if (device.connected !== true) return { state: "away", level: null, device, tooltip: `${device.name} · ${s("disconnected")}` };
-  const level = levelOf(device, config.source);
+  const level = levelOf(device);
   // What is said beside the name is the device's charges as it reports them, in both cases.
   const tooltip = `${device.name} · ${batteryText(device)}`;
   if (level === null) return { state: "unknown", level: null, device, tooltip };
@@ -193,6 +188,7 @@ export function startMonitor(): void {
     try {
       const devicesRead = held<Snapshot>(await Bluetooth.devices());
       const desktop = held<Desktop>(await Bluetooth.desktop());
+      put = held<Loudness>(await Output.shown());
       light = () => desktop().taskbarLight;
       // Every reading of Rust's that finds the devices different is shared there: it is the app's reading from then on.
       effect(() => latest.set(devicesRead()));
@@ -216,6 +212,27 @@ export async function refreshDevices(): Promise<void> {
     if (taken.bluetoothAvailable !== shown.bluetoothAvailable || JSON.stringify(taken.devices) !== JSON.stringify(shown.devices)) latest.set(taken);
   } catch (error) {
     console.warn("refresh:", error);
+  }
+}
+
+/** The loudness of the earbuds' sound as last read: nothing at all, until Rust read it. */
+const NOTHING_PLAYED: Loudness = { bands: [], gainDb: 0, muted: false, level: 0 };
+let put: Accessor<Loudness> = () => NOTHING_PLAYED;
+
+/** What the followed earbuds put out, moment by moment, for the home page's meter (`SoundMeter`): empty while no device is followed. */
+export const output: Accessor<Loudness> = () => put();
+
+/**
+ * Has Rust read what the outputs of the device with this address play, until
+ * some other is asked for, or `""`, which asks for none and shows nothing.
+ * A failure is said in the log, and costs nothing: the meter then says only
+ * what it said before.
+ */
+export async function followOutput(address: string): Promise<void> {
+  try {
+    await Output.follow(address);
+  } catch (error) {
+    console.warn("output:", error);
   }
 }
 

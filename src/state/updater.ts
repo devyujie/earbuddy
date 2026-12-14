@@ -99,14 +99,17 @@ const NONE: UpdateState = { phase: "idle", kind: null, version: null, url: null,
 /** Where the update stands. */
 export const updateState = signal<UpdateState>(NONE);
 
+/** Whether the person has just asked for the restart into the update and it is not made yet. It can take a moment (something may still hold the files): the buttons stand busy meanwhile, and ask but once. */
+export const restartAsked = signal(false);
+
 /** Milliseconds after the start before the first look, with the window and the tray up. */
 const START_DELAY_MS = 2000;
 
 /** Milliseconds at the least between two words of a download's progress. */
 const PROGRESS_MS = 100;
 
-/** Milliseconds between two looks while the app runs. */
-const AGAIN_MS = 6 * 60 * 60 * 1000;
+/** Milliseconds between two looks while the app runs: three hours (until 2026-12-14 six). */
+const AGAIN_MS = 3 * 60 * 60 * 1000;
 
 /** Whether the setting has the app look for an update. */
 const looking = computed(() => settings().checkUpdates);
@@ -164,13 +167,40 @@ export const unreached = (error: unknown): boolean => /timeout|connect|unreachab
  * from here, downloads it and has it wait for the end of this run. Says
  * whether the source answered.
  *
- * `asked` is the person's check, from the settings page: it is shown while
- * it looks, and it says when the app is the newest version or the source
- * does not answer. A look nobody asked for says nothing until there is an
- * update, and leaves what was said before when it gets no answer.
+ * `asked` is the person's check, from the about page: it is shown while it
+ * looks, and it says when the app is the newest version or the source does
+ * not answer. A look nobody asked for says nothing until there is an update,
+ * and leaves what was said before when it gets no answer.
+ *
+ * One look goes on at a time. A second of the app's own is not made while
+ * one is, and neither is a second of the person's (the first has the button
+ * busy from the moment it is pressed). A look the person asks for while one
+ * of the app's own is going on is not turned away either: it is shown as
+ * looking from the press, and made as soon as the other has ended (unless
+ * what that one found is on its way already).
  */
-export async function checkForUpdates(asked: boolean): Promise<Answer> {
-  if (!UPDATES || busy()) return "answered";
+export function checkForUpdates(asked: boolean): Promise<Answer> {
+  if (!UPDATES || busy()) return Promise.resolve("answered");
+  if (inFlight !== null && !asked) return Promise.resolve("answered");
+  // Taken from the press, whatever it has to wait for.
+  if (asked && inFlight !== null) updateState.set({ ...NONE, phase: "checking" });
+  const turn = (async (): Promise<Answer> => {
+    while (inFlight !== null) await inFlight;
+    if (busy()) return "answered";
+    return look(asked);
+  })();
+  const flow = turn.finally(() => {
+    inFlight = null;
+  });
+  inFlight = flow;
+  return flow;
+}
+
+/** The look going on, whoever started it. */
+let inFlight: Promise<Answer> | null = null;
+
+/** The look itself, as `checkForUpdates` lets one go at a time. */
+async function look(asked: boolean): Promise<Answer> {
   // The update that waits for the end of this run already, if one does: found again, it needs nothing more.
   const waiting = updateState().phase === "ready" ? updateState().version : null;
   if (asked) updateState.set({ ...NONE, phase: "checking" });
@@ -430,12 +460,19 @@ export async function windowBeforeUpdate(): Promise<WindowKept | null> {
  * unpacked when it was found: the end of this run puts it in place, and the
  * run that follows comes back with the window as it stood. Asked for by the
  * person, the app goes after a short wait where something still holds the
- * files.
+ * files; that wait is shown (`restartAsked`), and a second press meanwhile
+ * asks for nothing twice. Where the app was not started again after the
+ * wait, the ask is over: it can be made again.
  */
 export async function restartToUpdate(): Promise<void> {
   const { kind, version } = updateState();
-  if (!UPDATES || updateState().phase !== "ready" || kind === null || version === null) return;
-  await startAgain(kind, version, patience.asked, false);
+  if (!UPDATES || updateState().phase !== "ready" || kind === null || version === null || restartAsked()) return;
+  restartAsked.set(true);
+  try {
+    await startAgain(kind, version, patience.asked, false);
+  } finally {
+    if (!restarting()) restartAsked.set(false);
+  }
 }
 
 /** Opens where a version is got by hand. */

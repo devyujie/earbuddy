@@ -6,7 +6,7 @@ import { updateLine, updateMeasure } from "../ui/Update";
 import { hideMain, showMain } from "./app";
 import { UPDATES } from "../lib/features";
 import { update as save } from "./settings";
-import { busy, checkForUpdates, patience, restartToUpdate, restarting, runtime, unreached, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
+import { busy, checkForUpdates, patience, restartAsked, restartToUpdate, restarting, runtime, unreached, updateState, windowBeforeUpdate, type UpdatePort } from "./updater";
 
 /** A newer version, as the runtime's check reports one that can be installed from here. */
 const NEWER = { version: "1.2.0", url: "https://example.invalid/EarBuddy-1.2.0-windows-x86_64.zip", canInstall: true, shell: false, notes: null };
@@ -54,6 +54,7 @@ afterEach(async () => {
   Object.assign(runtime, REAL);
   showMain();
   restarting.set(false);
+  restartAsked.set(false);
   patience.away = 10 * 1000;
   patience.asked = 3 * 1000;
   // What stands is the last test's doing: a new one starts with nothing going on, as a run does.
@@ -184,6 +185,84 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   expect(await restarts()).toEqual({ into: "1.2.1", restarts: 1 });
 });
 
+/** A port whose every look counts and then waits until the test lets it go; each `steer()` makes a new wait. */
+function heldPort(): { steer: () => void; looks: () => number; letGo: () => void } {
+  let looks = 0;
+  let open: (() => void) | null = null;
+  const make = () => {
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    steer({ check: async () => (looks++, await gate, null), checkPackage: async () => null });
+  };
+  return { steer: make, looks: () => looks, letGo: () => open?.() };
+}
+
+(UPDATES ? test : test.skip)("presses in a row are one look: the button is busy from the first, a press that comes meanwhile makes nothing, and it is free again as the look ends", async () => {
+  const held: ReturnType<typeof heldPort> = heldPort();
+  held.steer();
+  const first = checkForUpdates(true);
+  // From the press, before anything is answered.
+  expect(updateState().phase).toBe("checking");
+  expect(busy()).toBe(true);
+  // The second press, and a look of the app's own meanwhile: neither is made.
+  expect(await checkForUpdates(true)).toBe("answered");
+  expect(await checkForUpdates(false)).toBe("answered");
+  expect(held.looks()).toBe(1);
+  held.letGo();
+  await first;
+  // The look ended: free, and what it found is said.
+  expect(busy()).toBe(false);
+  expect(updateState().phase).toBe("current");
+  // A press that comes now is a new look.
+  held.steer();
+  const again = checkForUpdates(true);
+  expect(held.looks()).toBe(2);
+  held.letGo();
+  await again;
+  expect(busy()).toBe(false);
+});
+
+(UPDATES ? test : test.skip)("a look pressed for while one of the app's own is going on is not turned away: it is shown as looking from the press, and made once that one has ended", async () => {
+  const held: ReturnType<typeof heldPort> = heldPort();
+  held.steer();
+  const own = checkForUpdates(false);
+  await settle();
+  // A look nobody asked for shows nothing while it looks.
+  expect(updateState().phase).toBe("idle");
+  expect(busy()).toBe(false);
+  const pressed = checkForUpdates(true);
+  // Taken at the press, though nothing can be looked for until the other has ended.
+  expect(updateState().phase).toBe("checking");
+  expect(busy()).toBe(true);
+  expect(await checkForUpdates(false)).toBe("answered");
+  held.letGo();
+  await Promise.all([own, pressed]);
+  // The app's own look, then the person's.
+  expect(held.looks()).toBe(2);
+  expect(updateState().phase).toBe("current");
+});
+
+(UPDATES ? test : test.skip)("asked for again while the restart is waited for, it is not asked for twice; where the app was not started again, the ask is over and it is free again", async () => {
+  showMain();
+  updateState.set({ phase: "ready", kind: "app", version: "1.2.0", url: null, received: 0, total: null, failed: null });
+  patience.asked = 300;
+  // Something holds the files for as long as the app waits: the restart is not made.
+  steer({ held: () => "EarBuddy/EarBuddy.exe", restart: () => void asked.push("restart") });
+  expect(restartAsked()).toBe(false);
+  const flow = restartToUpdate();
+  expect(restartAsked()).toBe(true);
+  // The second press, meanwhile: nothing twice.
+  await restartToUpdate();
+  await flow;
+  expect(asked).toEqual([]);
+  expect(restarting()).toBe(false);
+  expect(restartAsked()).toBe(false);
+  // Free again: asked for once more, and made.
+  steer({ ...asking, restart: () => void asked.push("restart") });
+  await restartToUpdate();
+  expect(asked).toEqual([...QUIET, "restart"]);
+  expect(restarting()).toBe(true);
+});
+
 (UPDATES ? test : test.skip)("a change that cannot be made to wait is said, with where to get it by hand", async () => {
   hideMain();
   steer({
@@ -221,13 +300,13 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   expect(updateState()).toMatchObject({ phase: "failed", failed: "check" });
   expect(updateLine()).toBe("The check failed. Try again later.");
 
-  // Never reaching GitHub is said as that: where a proxy or the network is to look.
+  // Never reaching GitHub is told apart for what it was, but said as the one failure a look is: one word, and one thing to do about it.
   steer({ check: async () => {
     throw new Error("https://github.com/devyujie/earbuddy/releases/latest/download/latest.json: timeout: connect");
   } });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "unreached" });
-  expect(updateLine()).toBe("GitHub could not be reached. Check the network or proxy and try again.");
+  expect(updateLine()).toBe("The check failed. Try again later.");
   expect(unreached(new Error("io: 远程主机强迫关闭了一个现有的连接。 (os error 10054)"))).toBe(true);
   expect(unreached(new Error("https://github.com/x/latest.json: HTTP status 404"))).toBe(false);
 });
@@ -368,6 +447,7 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   expect(updateLine({ ...state, phase: "manual" })).toBe("有新版本 1.2.0，请到 GitHub 下载。");
   expect(updateLine({ ...state, phase: "manual" }, true)).toBe("有新版本 1.2.0");
   expect(updateLine({ ...state, phase: "failed", failed: "check" })).toBe("检查更新失败，稍后再试。");
+  expect(updateLine({ ...state, phase: "failed", failed: "unreached" })).toBe("检查更新失败，稍后再试。");
   expect(updateLine({ ...state, phase: "failed", failed: "download" })).toBe("新版本没能下载完。");
   expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("新版本没能装上，请到 GitHub 下载安装包。");
   expect(updateMeasure({ ...state, phase: "downloading", received: 50 })).toBe("50%");

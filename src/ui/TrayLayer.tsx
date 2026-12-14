@@ -41,7 +41,9 @@ export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
  * Shows the tray's icon, which is the app most of the time it runs, and
  * draws it again whenever the charge, the settings (the style it shows the
  * charge in) or the taskbar's theme changes. A click opens the window, and
- * the menu of the right click is here. Call it once, in the app root
+ * the menu of the right click is here: each page of the window, then the
+ * state of what the tray follows, a fresh reading, and how the app runs.
+ * Call it once, in the app root
  * (outside the window, which may stay closed): its effect lives as long as
  * the app.
  *
@@ -83,6 +85,7 @@ export function startTray(): void {
       s("home"),
       s("devices"),
       s("settings"),
+      s("about"),
       said,
       s("refresh"),
       // 2 where Windows cannot say of starting at login (the menu's word is greyed out), 1 where it is on, 0 where off.
@@ -99,6 +102,7 @@ export function startTray(): void {
         { label: s("home"), onSelect: () => showMain("home") },
         { label: s("devices"), onSelect: () => showMain("devices") },
         { label: s("settings"), onSelect: () => showMain("settings") },
+        { label: s("about"), onSelect: () => showMain("about") },
         { type: "separator" },
         { label: said, disabled: true },
         { label: s("refresh"), onSelect: () => void refreshDevices() },

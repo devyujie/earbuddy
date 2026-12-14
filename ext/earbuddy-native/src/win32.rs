@@ -1,8 +1,8 @@
 //! The Win32 calls the monitor makes, declared here so the crate needs no
 //! Windows bindings: SetupAPI, which lists the devices and the properties
 //! Windows keeps for them, the registry, for the desktop's appearance and
-//! the taskbar's icons, and the opening of a file, to ask whether it could
-//! be renamed.
+//! the taskbar's icons, the opening of a file, to ask whether it could be
+//! renamed, and COM, through which the sound endpoints are read.
 
 #![allow(non_snake_case)]
 
@@ -304,6 +304,49 @@ unsafe extern "system" {
     pub unsafe fn SetupDiDestroyDeviceInfoList(device_info_set: HDEVINFO) -> i32;
 }
 
+// What Windows tells of its devices as they come, start and go: `cfgmgr32.h`.
+
+/// `CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE` (a filter by a device instance) and `CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES` (for every device there is).
+pub const CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE: i32 = 2;
+pub const CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES: DWORD = 0x0000_0002;
+/// `CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED`, `…_DEVICEINSTANCESTARTED` and `…_DEVICEINSTANCEREMOVED`: what a filter of that type is told.
+pub const CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED: i32 = 0x0000_0007;
+pub const CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED: i32 = 0x0000_0008;
+pub const CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED: i32 = 0x0000_0009;
+/// `CR_SUCCESS`, what `CM_Register_Notification` returns when it is asked, and `ERROR_SUCCESS`, what its callback is to return.
+pub const CR_SUCCESS: DWORD = 0x0000_0000;
+pub const ERROR_SUCCESS: DWORD = 0x0000_0000;
+/// `MAX_DEVICE_ID_LEN`, as the filter names it: `General size definitions`.
+pub const MAX_DEVICE_ID_LEN: usize = 200;
+
+/// `CM_NOTIFY_FILTER`: its size, its flags, the type it filters by, and what that type goes by, in one place: a GUID, a handle, or an instance id, which is the widest. (Where every device is asked after, the instance id is to be an empty string.)
+#[repr(C)]
+pub struct CM_NOTIFY_FILTER {
+    pub cbSize: DWORD,
+    pub Flags: DWORD,
+    pub FilterType: i32,
+    pub Reserved: DWORD,
+    pub u: [u16; MAX_DEVICE_ID_LEN],
+}
+
+/// `CM_NOTIFY_EVENT_DATA`: the type the filter had, a word kept back, and in a union what is told (a GUID with a symbolic link, a handle's event, or an instance id). What the union holds is read from the bytes an event's size bounds: the id is as long as it says, not as this one unit.
+#[repr(C)]
+pub struct CM_NOTIFY_EVENT_DATA {
+    pub FilterType: i32,
+    pub Reserved: DWORD,
+    pub u: [u16; 1],
+}
+#[link(name = "cfgmgr32")]
+unsafe extern "system" {
+    /// Asks to be told of the PnP events the filter names. The callback is to return at once with `ERROR_SUCCESS`, starting a thread for anything that may block; `CR_SUCCESS` says it is asked. It is called on a thread of Windows' own with the registration, nothing or the context given, the action, the data and that data's size.
+    pub unsafe fn CM_Register_Notification(
+        pFilter: *mut CM_NOTIFY_FILTER,
+        pContext: *mut c_void,
+        pCallback: Option<unsafe extern "system" fn(hNotify: HANDLE, Context: *mut c_void, Action: i32, EventData: *mut CM_NOTIFY_EVENT_DATA, EventDataSize: DWORD) -> DWORD>,
+        pNotifyContext: *mut HANDLE,
+    ) -> DWORD;
+}
+
 #[link(name = "user32")]
 unsafe extern "system" {
     pub unsafe fn GetDpiForSystem() -> u32;
@@ -362,6 +405,70 @@ struct OSVERSIONINFOW {
 #[link(name = "ntdll")]
 unsafe extern "system" {
     fn RtlGetVersion(info: *mut OSVERSIONINFOW) -> i32;
+}
+
+pub type HRESULT = i32;
+pub type BOOL = i32;
+
+/// `COINIT_MULTITHREADED` (`objbase.h`): `COINITBASE_MULTITHREADED`, which is 0 (`combaseapi.h`).
+pub const COINIT_MULTITHREADED: DWORD = 0;
+/// `CLSCTX_ALL` (`combaseapi.h`): `CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER | CLSCTX_LOCAL_SERVER | CLSCTX_REMOTE_SERVER`, as `wtypesbase.idl` values them (1, 2, 4 and 16).
+pub const CLSCTX_ALL: DWORD = 0x1 | 0x2 | 0x4 | 0x10;
+/// `eRender` (`EDataFlow`, `mmdeviceapi.h`): an endpoint that plays; one that records says `eCapture`, 1.
+pub const E_RENDER: u32 = 0;
+/// `DEVICE_STATE_ACTIVE` (`mmdeviceapi.h`): the endpoint is on the machine.
+pub const DEVICE_STATE_ACTIVE: DWORD = 0x0000_0001;
+
+#[link(name = "ole32")]
+unsafe extern "system" {
+    pub unsafe fn CoInitializeEx(reserved: *mut c_void, co_init: DWORD) -> HRESULT;
+    pub unsafe fn CoCreateInstance(class: *const GUID, outer: *mut c_void, context: DWORD, interface: *const GUID, out: *mut *mut c_void) -> HRESULT;
+    /// Gives back what an interface's call made for the caller (`combaseapi.h`): the format an endpoint tells its sound by.
+    pub unsafe fn CoTaskMemFree(made: *mut c_void);
+}
+
+/// The three ways every COM object answers (`unknwn.h`), which are the first three of every interface's table.
+#[repr(C)]
+pub struct IUnknownVtbl {
+    pub QueryInterface: unsafe extern "system" fn(This: *mut c_void, interface: *const GUID, out: *mut *mut c_void) -> HRESULT,
+    pub AddRef: unsafe extern "system" fn(This: *mut c_void) -> u32,
+    pub Release: unsafe extern "system" fn(This: *mut c_void) -> u32,
+}
+
+/// A COM object: the object, and the table of its ways. It is let go, the once, on the thread that made it, when this is.
+pub struct Com {
+    pub(crate) object: *mut c_void,
+    pub(crate) table: *const IUnknownVtbl,
+}
+
+impl Com {
+    /// Takes the object a call made, where the call made one.
+    ///
+    /// # Safety
+    ///
+    /// `object` is a live COM object whose reference the caller hands over here.
+    pub(crate) unsafe fn take(object: *mut c_void) -> Option<Com> {
+        if object.is_null() {
+            return None;
+        }
+        // A COM object is a pointer to the pointer to its table.
+        // SAFETY: as just said, and the table lives as long as the object.
+        let table = unsafe { *(object as *const *const IUnknownVtbl) };
+        Some(Com { object, table })
+    }
+
+    /// Its table as that of another interface: every interface's table starts with IUnknown's three ways.
+    pub(crate) fn table<V>(&self) -> &V {
+        // SAFETY: the table is as long as the interface's that `V` is, and lives as long as the object.
+        unsafe { &*self.table.cast::<V>() }
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        // SAFETY: the object is alive until this releases it, the once.
+        unsafe { ((*self.table).Release)(self.object) };
+    }
 }
 
 /// What `RtlGetVersion` says of this Windows: unlike other calls, the build

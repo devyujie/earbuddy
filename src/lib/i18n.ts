@@ -41,8 +41,11 @@ export const strings = {
   home: w("首页", "Home", "ホーム", "홈"),
   devices: w("设备", "Devices", "デバイス", "기기"),
   settings: w("设置", "Settings", "設定", "설정"),
-  // The sidebar's three pages, as one list for screen readers.
+  // The sidebar's pages, as one list for screen readers.
   nav: w("页面", "Pages", "ページ", "페이지"),
+  // The about page: its name in the sidebar, and the one line said of the app, as each README says it too.
+  about: w("关于", "About", "アプリについて", "정보"),
+  tagline: w("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance.", "イヤホンのバッテリー残量を、ひと目で。", "이어폰 배터리를 한눈에."),
   // The search over the settings, at the top of the settings page.
   searchSettings: w("搜索设置", "Search settings", "設定を検색", "설정 검색"),
   searchPlaceholder: w("搜索…", "Search…", "検索…", "검색…"),
@@ -55,7 +58,6 @@ export const strings = {
   disconnected: w("未连接", "Not connected", "未接続", "연결 안 됨"),
   noBattery: w("未上报电量", "No battery reported", "残量の報告なし", "잔량이 보고되지 않음"),
   noDevices: w("没有已配对的蓝牙耳机", "No paired Bluetooth devices", "ペアリング済みの Bluetooth デバイスはありません", "페어링된 Bluetooth 기기가 없습니다"),
-  noDevicesHint: w("在 Windows 设置里配对耳机后，它会出现在这里。", "Pair a device in Windows settings and it shows up here.", "Windows の設定でイヤホンをペアリングすると、ここに表示されます。", "Windows 설정에서 기기를 페어링하면 여기에 표시됩니다."),
   noBluetooth: w("此电脑的蓝牙不可用或已关闭", "Bluetooth is off or not available on this computer", "この PC では Bluetooth がオフか、利用できません", "이 PC에서 Bluetooth가 꺼져 있거나 사용할 수 없습니다"),
   reading: w("正在读取设备…", "Reading devices…", "デバイスを読み込み中…", "기기를 읽는 중…"),
   left: w("左耳", "Left", "左", "왼쪽"),
@@ -72,9 +74,6 @@ export const strings = {
   percent: w("百分比", "Percent", "数字", "백분율"),
   bar: w("电量条", "Bar", "バー", "막대"),
   signal: w("信号塔", "Signal", "電波", "신호"),
-  whichBattery: w("显示哪个电量", "Which charge", "表示する残量", "표시할 잔량"),
-  average: w("平均", "Average", "平均", "평균"),
-  eachEar: w("最低", "Lowest", "最低", "최저"),
   followDevice: w("显示哪台设备的电量", "Which device's charge", "どのデバイスの残量を表示するか", "어느 기기의 잔량을 표시할지"),
   automaticDevice: w("自动", "Automatic", "自動", "자동"),
   readSection: w("读取", "Reading", "読み取り", "읽기"),
@@ -130,20 +129,10 @@ export const strings = {
   waitingShort: w("等待电量", "Waiting for charge", "残量を待っています", "잔량 대기"),
   sideEmpty: w("在 Windows 里配对耳机后，它会出现在这里。", "Pair earbuds in Windows and they show up here.", "Windows でイヤホンをペアリングすると、ここに表示されます。", "Windows 설정에서 이어폰을 페어링하면 여기에 표시됩니다."),
   noReadingShort: w("还没有读到电量。把耳机放回充电盒再取出，通常会读到。", "No charge read yet. Putting the earbuds back in the case and out again usually does it.", "まだ残量を読み取っていません。ケースに戻してから取り出すと、たいてい読み取れます。", "아직 잔량을 읽지 못했습니다. 충전 케이스에 넣었다가 다시 꺼내면 대개 읽힙니다."),
-  // Home.
-  noEarbuds: w("还没有耳机", "No earbuds yet", "イヤホンがまだありません", "아직 이어폰이 없음"),
-  noEarbudsLede: w("在 Windows 里配对耳机并连上，它就会出现在这里，电量每 {n} 秒读一次。", "Pair earbuds in Windows and connect them, and they show up here; the charge is read every {n} s.", "Windows でイヤホンをペアリングして接続すると、ここに表示されます。残量は {n} 秒ごとに読み込みます。", "Windows에서 이어폰을 페어링해 연결하면 여기에 표시됩니다. 잔량은 {n}초마다 읽습니다."),
-  pairedNote: w("配对过但暂时没连着的耳机，会列在“设备”里。", "Earbuds that are paired and away for now are listed under Devices.", "ペアリング済みで今は接続していないイヤホンは、「デバイス」に表示されます。", "페어링되었지만 지금 연결되지 않은 이어폰은 '기기'에 표시됩니다."),
+  // Home. With nothing paired, the one sentence on the page; it said too how often the charge is read until 2026-12-11.
+  noEarbudsLede: w("在 Windows 里配对耳机并连上，它就会出现在这里。", "Pair earbuds in Windows and connect them, and they show up here.", "Windows でイヤホンをペアリングして接続すると、ここに表示されます。", "Windows에서 이어폰을 페어링해 연결하면 여기에 표시됩니다."),
   rescan: w("重新扫描", "Rescan", "再スキャン", "다시 검색"),
   readDone: w("已读取", "Read", "読み込み済み", "읽음"),
-  whatItReads: w("EarBuddy 读的是什么", "What EarBuddy reads", "EarBuddy が読むもの", "EarBuddy가 읽는 것"),
-  wherePair: w("在哪里配对", "Where to pair", "ペアリングの場所", "페어링 위치"),
-  wherePairText: w("Windows 设置里的“蓝牙和其他设备”。", "Bluetooth and devices, in Windows Settings.", "Windows の設定の「Bluetooth とデバイス」。", "Windows 설정의 'Bluetooth 및 디바이스'."),
-  readWhere: w("读哪里", "What is read", "読むもの", "읽을 대상"),
-  readWhereText: w("Windows 自己记下的电量，不向耳机发送指令。", "The charge Windows keeps itself; no command goes to the earbuds.", "Windows が自分で記録した残量です。イヤホンにコマンドは送りません。", "Windows가 직접 기록한 잔량입니다. 이어폰에 명령을 보내지 않습니다."),
-  readHowOftenText: w("每 {n} 秒一次，耳机休眠时也不去打扰它。", "Every {n} s, and a sleeping earbud is left alone.", "{n} 秒ごとです。スリープ中のイヤホンはそのままにします。", "{n}초마다 읽으며, 자고 있는 이어폰은 건드리지 않습니다."),
-  supported: w("支持哪些", "What is supported", "対応する機種", "지원 대상"),
-  supportedText: w("会上报电量的蓝牙耳机，经典蓝牙和低功耗蓝牙都行。", "Bluetooth earbuds that report a charge, over Classic and LE alike.", "残量を報告する Bluetooth イヤホンです。Classic も LE も対応します。", "잔량을 보고하는 Bluetooth 이어폰으로, Classic과 LE 모두 지원합니다."),
   batteryHint: w("只有耳机已连接并且向 Windows 上报电量时才会显示百分比。", "A percentage shows only while a device is connected and reports its battery to Windows.", "接続中で、Windows に残量を報告しているときだけパーセントが表示されます。", "연결되어 있고 Windows에 잔량을 보고할 때만 백분율이 표시됩니다."),
   notNotedYet: w("通常要连上并播放几秒声音后才会出现；把耳机放回充电盒再取出，有时也有用。", "It usually appears after a few seconds of sound; putting the earbuds back in their case and out again can help too.", "接続して数秒間音を再生すると表示されるのが普通です。イヤホンをケースに戻してからもう一度取り出すと表示されることもあります。", "보통 연결 뒤 몇 초간 소리를 재생하면 나타납니다. 이어폰을 충전 케이스에 넣었다가 다시 꺼내면 나타나기도 합니다."),
   ledeWaiting: w("耳机连着，但 Windows 还没有记下它的电量。把耳机放回充电盒再取出，或者播放几秒声音，通常就会读到。", "The earbuds are connected, but Windows has not noted a charge yet. Putting them back in the case and out again, or playing a few seconds of sound, usually does it.", "イヤホンは接続されていますが、Windows はまだ残量を記録していません。ケースに戻してから取り出すか、数秒間音を再生すると、たいてい読み取れます。", "이어폰이 연결되어 있지만 Windows가 아직 잔량을 기록하지 않았습니다. 충전 케이스에 넣었다가 다시 꺼내거나 몇 초간 소리를 재생하면 대개 읽힙니다."),
@@ -155,22 +144,15 @@ export const strings = {
   ledeLow: w("{charge}，电量偏低，可以充电了。", "{charge}: the charge is low; time to charge.", "{charge}。残量が少なくなっています。そろそろ充電してください。", "{charge}. 잔량이 부족합니다. 충전하시는 게 좋습니다."),
   ledeBelow: w("{charge}，已经低于 {threshold}%，该充电了。", "{charge}: under the line of {threshold}%; charge now.", "{charge}。{threshold}% を下回りました。充電してください。", "{charge}. {threshold}% 미만입니다. 충전해 주세요."),
   ledeAway: w("耳机现在没有连着。上次连接 {time}。", "The earbuds are not connected now. Last connected: {time}.", "イヤホンは今接続されていません。最終接続は {time} です。", "이어폰이 지금 연결되어 있지 않습니다. 마지막 연결: {time}."),
-  // Devices.
+  // Devices. With nothing paired, the one line on the page.
   pairedCount: w("配对过 {n} 台", "{n} paired", "{n} 台とペアリング済み", "{n}대 페어링됨"),
+  noConnectedDevices: w("暂无连接设备", "No devices connected yet", "接続中のデバイスはまだありません", "아직 연결된 기기가 없습니다"),
   pairedEarbuds: w("这台电脑配对过的耳机", "Earbuds paired with this computer", "この PC とペアリングしたイヤホン", "이 PC와 페어링한 이어폰"),
-  details: w("查看详情", "Details", "詳細", "자세히"),
-  deviceDetails: w("设备详情", "Device details", "デバイスの詳細", "기기 상세"),
-  thisReading: w("这次读到的", "What was read", "読み取った内容", "읽은 내용"),
-  readingKept: w("Windows 把它的电量记在{where}，每 {n} 秒读一次。", "Windows keeps its charge in {where} and it is read every {n} s.", "Windows は残量を{where}に記録します。{n} 秒ごとに読み込みます。", "Windows가 잔량을 {where}에 기록하며, {n}초마다 읽습니다."),
   now: w("现在", "Now", "現在", "지금"),
-  keptIn: w("电量记在", "Charge kept in", "残量の記録先", "잔량 기록 위치"),
-  services: w("有的服务", "Its services", "サービス", "서비스"),
-  instance: w("设备节点", "Device node", "デバイス ノード", "기기 노드"),
   reportsWhenConnected: w("连接并上报电量后显示在这里", "Shows once connected and reporting a charge", "接続して残量を報告すると表示されます", "연결되고 잔량을 보고하면 표시됩니다"),
   colDevice: w("设备", "Device", "デバイス", "기기"),
   colState: w("状态", "State", "状態", "상태"),
   colCharge: w("电量", "Charge", "残量", "잔량"),
-  howTold: w("怎么判断已连接", "How a connection is told", "接続の判定方法", "연결 판정 방법"),
   address: w("设备地址", "Device address", "デバイスのアドレス", "기기 주소"),
   lastConnected: w("上次连接", "Last connected", "最終接続", "마지막 연결"),
   // As the sidebar card says it, with the moment: a label and its value in Chinese; a colon before it elsewhere, where the moment may begin with "Yesterday,".
@@ -215,11 +197,15 @@ export const strings = {
   themeOrange: w("橙", "Orange", "オレンジ", "주황"),
   themePurple: w("紫", "Purple", "紫", "보라"),
   themeRed: w("红", "Red", "赤", "빨강"),
-  // The licences the settings page ends in.
+  // The licences, as the about page's link names them. What each work is used for is said in THIRD_PARTY_NOTICES.json, beside the work.
   licences: w("开源许可", "Open-source licences", "オープンソース ライセンス", "오픈소스 라이선스"),
-  licencesCode: w("本项目的代码", "This app's code", "このアプリのコード", "이 앱의 코드"),
-  licencesIcons: w("界面图标", "Interface icons", "インターフェースのアイコン", "인터페이스 아이콘"),
-  // Updates: the settings page's rows, and the sidebar's block above what the tray follows.
+  // The earbuds' sound, as the home page's meter shows it.
+  sound: w("耳机音量", "Earbud volume", "イヤホンの音量", "이어폰 음량"),
+  decibel: w("分贝", "dB", "dB", "dB"),
+  soundQuiet: w("安静", "Quiet", "静か", "조용"),
+  soundOk: w("正常", "Normal", "正常", "정상"),
+  soundLoud: w("偏高", "Loud", "大きめ", "약간 큼"),
+  // Updates: the about page's button and what came of a look, the settings page's row, and the sidebar's block above what the tray follows.
   updateSection: w("更新", "Updates", "更新", "업데이트"),
   checkUpdates: w("启动时检查更新", "Check for updates at startup", "起動時に更新を確認", "시작 시 업데이트 확인"),
   updateVersion: w("当前版本 {version}", "Version {version}", "現在のバージョン {version}", "현재 버전 {version}"),
@@ -233,11 +219,13 @@ export const strings = {
   updateReadyShort: w("新版本 {version} 已下载", "Version {version} is downloaded", "新しいバージョン {version} をダウンロード済み", "새 버전 {version} 내려받음"),
   updateManual: w("有新版本 {version}，请到 GitHub 下载。", "Version {version} is out; get it on GitHub.", "新しいバージョン {version} があります。GitHub からダウンロードしてください。", "새 버전 {version}이 있습니다. GitHub에서 내려받아 주세요."),
   updateManualShort: w("有新版本 {version}", "Version {version} is out", "新しいバージョン {version}", "새 버전 {version}"),
+  // One word for a look that did not go through, whether the source was not reached or refused: it is the look that failed, and one thing is to be done about it.
   updateCheckFailed: w("检查更新失败，稍后再试。", "The check failed. Try again later.", "確認できませんでした。あとでもう一度お試しください。", "확인하지 못했습니다. 나중에 다시 시도하세요."),
-  updateUnreached: w("连不上 GitHub，请检查网络或代理后重试。", "GitHub could not be reached. Check the network or proxy and try again.", "GitHub に接続できません。ネットワークやプロキシを確認して、もう一度お試しください。", "GitHub에 연결할 수 없습니다. 네트워크나 프록시를 확인한 뒤 다시 시도하세요."),
   updateDownloadFailed: w("新版本没能下载完。", "The update did not finish downloading.", "ダウンロードが最後まで完了しませんでした。", "내려받기를 끝내지 못했습니다."),
   updateInstallFailed: w("新版本没能装上，请到 GitHub 下载安装包。", "The update could not be put in place; get the installer on GitHub.", "新しいバージョンに切り替えられませんでした。GitHub からインストーラーをダウンロードしてください。", "새 버전으로 바꾸지 못했습니다. GitHub에서 설치 파일을 내려받으세요."),
   updateRestart: w("重新启动", "Restart", "再起動", "다시 시작"),
+  // While the restart that was asked for is waited for: something may still hold the files for a moment.
+  updateRestarting: w("正在重新启动…", "Restarting…", "再起動しています…", "다시 시작하는 중…"),
   updateRestartVersion: w("重启并更新到 {version}", "Restart to update to {version}", "再起動して {version} に更新", "다시 시작해 {version}(으)로 업데이트"),
   updateGet: w("去 GitHub 下载", "Get it on GitHub", "GitHub でダウンロード", "GitHub에서 내려받기"),
   retry: w("重试", "Retry", "再試行", "다시 시도"),
