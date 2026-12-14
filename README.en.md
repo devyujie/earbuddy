@@ -52,7 +52,6 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 ## Devices
 
 - **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected (by the clock of the system).
-- **For the detail, press “Details”.** A dialog lists where Windows keeps its charge, how a connection is told, and its device node.
 - **With nothing paired, one line.** “No devices connected yet” stands in the middle of the Devices page; the home page keeps one sentence and Rescan alone.
 
 ## Settings

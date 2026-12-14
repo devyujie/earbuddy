@@ -548,27 +548,6 @@ test("the ring says what is read and stands empty when the earbuds go, and the r
   await until(() => (JSON.parse(app.storage()["earbuddy.usage.v1"] ?? "{}")["2026-12-07"] ?? 0) >= 60);
 });
 
-test("a device's details open in a dialog from its row, and the dialog's close button puts them away", async () => {
-  reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
-  const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ checkUpdates: false }), modules: devices });
-  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
-  await app.press(word("设备", "Devices"));
-  await until(() => app.texts().includes(word("查看详情", "Details")));
-  // The row says the state, the charge and when it last connected; how they were told is the dialog's.
-  const told = word("怎么判断已连接", "How a connection is told");
-  expect(app.texts()).not.toContain(told);
-  expect(app.texts()).not.toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
-
-  await app.press("id:device-details-open");
-  expect(app.texts()).toContain(told);
-  expect(app.texts()).toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
-  expect(app.texts()).toContain(word("有的服务", "Its services"));
-
-  await app.press("id:device-details-close");
-  await until(() => !app.texts().includes(told));
-  expect(app.texts()).not.toContain("BTHENUM\\DEV_AABBCCDDEEFF\\7&1");
-});
-
 test("without an earbud connected the record still changes day at midnight", async () => {
   // Ten seconds to midnight by the clock of the system. The earbuds are paired and away, so none is connected: with nothing paired the home page shows no record since 2026-12-11, only its one sentence and the way to read again.
   const start = new Date(2026, 11, 7, 23, 59, 50).getTime();
@@ -695,7 +674,9 @@ test("with nothing paired the devices page shows one line that says so, in the m
   reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: 1_793_990_000 })], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
   await app.wait(1000);
   await app.press("id:device-refresh");
-  await until(() => app.texts().includes(word("查看详情", "Details")));
+  // The row takes the whole height of the line: the device, its state, its charge and when it last connected, and no way into more (the "Details" dialog stood at the end of the row until 2026-12-14).
+  await until(() => app.texts().includes("Soundbuds"));
+  expect(cameWith([], app.texts()).some((text) => text.includes(word("详情", "Details")))).toBe(false);
   expect(app.layout("id:devices-empty")).toBeNull();
   expect(app.texts()).toContain(word("配对过 1 台", "1 paired"));
 });

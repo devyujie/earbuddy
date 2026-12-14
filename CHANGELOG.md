@@ -84,7 +84,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - 设置页的搜索打开时，后面的页面被模糊并压暗，搜索框和页面不再混在一起。
 - README 顶部的标签：星标数、最新版本、CI 的状态、支持的系统。四种语言的 README 各用自己的文字。
-- 设备页每一行的“查看详情”打开一个弹窗：Windows 把它的电量记在了哪里、靠什么判断已连接、设备节点是什么，都列在里面。以后 EarBuddy 的弹窗都是这个样子。
 - 界面新增日语和韩语，可以跟随系统，也可以自选；日语、韩语的 README 换成各自语言的截图。
 - 设置里新增“时间格式”：跟随系统、12 小时制、24 小时制。
 
@@ -96,10 +95,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 使用记录跟着连接实时走：耳机连着时每到一分钟，今天的时间和格子就更新；断开时当场结算；没人连着也照样在零点换到新的一天。鼠标在格子上移动时，气泡跟着指针走，日期和时长是指的那一天此刻的值。
 - 检查更新下载时，侧栏从一开始就显示进度条：文件大小还不知道时一条来回扫动，知道后按比例填满并在右边显示百分比。去掉了只有文字的阶段，也不再显示“已下载多少 MB”。
 - 首页右上角不再显示“状态记于几点”：它是上一次发现设备变化的时刻，容易看成当前时间。
-- 时刻按系统的时钟来写：系统的时区，系统的 12 或 24 小时制。今天和昨天的只写“今天 16:48”“昨天 21:14”，更早的写“12月5日 21:14”，不是今年的才带年份；英文是 “Today, 4:48 PM”“Dec 5, 4:48 PM”。首页、侧栏、设备页和详情弹窗用的是同一套写法。
+- 时刻按系统的时钟来写：系统的时区，系统的 12 或 24 小时制。今天和昨天的只写“今天 16:48”“昨天 21:14”，更早的写“12月5日 21:14”，不是今年的才带年份；英文是 “Today, 4:48 PM”“Dec 5, 4:48 PM”。首页、侧栏和设备页用的是同一套写法。
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
-- 开源许可、设备详情、复制诊断信息三个弹窗背后，页面和设置搜索一样模糊并压暗。
+- 开源许可、复制诊断信息两个弹窗背后，页面和设置搜索一样模糊并压暗。
 - “开源许可”弹窗放大，列表可以滚动；每一行只有名称和许可，作者只在该许可要求署名时出现。
 - 设置页行与行之间的分割线是直的，不带圆角。
 - 设置页各部分的标题放大，和下面的每一行分得开；标题下面留出一截，滚动的内容不再贴着它。
@@ -147,7 +146,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - With the settings page's search open, the page behind it is blurred and dimmed, so the search no longer runs into it.
 - Badges at the top of the README: the stars, the newest version, the state of CI, and the systems supported. Each of the four READMEs says them in its own language.
-- “Details” on a row of the devices page opens a dialog with all that was read of the device: where Windows keeps its charge, how the connection is told, and its device node. Every dialog of EarBuddy looks like this one from now on.
 - The interface is in Japanese and Korean too, following the system or as chosen; the Japanese and Korean READMEs have screenshots in their own languages.
 - A “Time format” setting: as the system counts the hours, 12-hour or 24-hour.
 
@@ -159,10 +157,10 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The usage record keeps up with the connection: while the earbuds are connected, today's time and its square change as each minute of use ends; when they go it is settled at once; and with none connected it still changes to the new day at midnight. As the pointer moves over the squares the tooltip follows it, with the date and the duration of the day under it as they are.
 - While an update downloads, the sidebar shows its progress bar from the start: a sweep going across and back until the file's size is known, then the bar filling in proportion with the percent at its right. The text-only phase is gone, and “x MB downloaded” is not shown.
 - The home page's title no longer says when the state was noted: it was the moment of the last change, and read as the time now.
-- A moment is written by the clock of the system: its time zone, and 12 or 24 hours as the system counts them. Today's and yesterday's are their time alone (“今天 16:48”, “昨天 21:14”), an earlier one its date (“12月5日 21:14”), with the year where it is not this one's; in English “Today, 4:48 PM” and “Dec 5, 4:48 PM”. The home page, the sidebar, the devices page and the details dialog all write it the same way.
+- A moment is written by the clock of the system: its time zone, and 12 or 24 hours as the system counts them. Today's and yesterday's are their time alone (“今天 16:48”, “昨天 21:14”), an earlier one its date (“12月5日 21:14”), with the year where it is not this one's; in English “Today, 4:48 PM” and “Dec 5, 4:48 PM”. The home page, the sidebar and the devices page all write it the same way.
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
-- Behind the “Open-source licences”, “Device details” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
+- Behind the “Open-source licences” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.
 - The “Open-source licences” dialog is larger and its list scrolls; a line has a name and a licence, and a maker only where the licence asks for one.
 - The lines between the rows of the settings page are straight, with no rounded ends.
 - The titles of the settings page's parts are larger, apart from the rows under them, and there is room under the page's title, so that what scrolls no longer lies against it.
