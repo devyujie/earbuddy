@@ -4,7 +4,7 @@ import { s } from "../lib/i18n";
 import { mainShown } from "../state/app";
 import { motion } from "../state/appearance";
 import { FIELD_CLASS, fieldStyle } from "./glass";
-import { BEHIND, Icon } from "./kit";
+import { Icon, dialogSurfaceStyle, useDialogPresence } from "./kit";
 import { locate, releaseSearch, searching, settings } from "./settingsIndex";
 
 /**
@@ -48,6 +48,7 @@ export function SearchField() {
 /** The search itself, over the window: a field to type in, the settings that match under their sections, and the keys at the foot. */
 export function SettingsSearch() {
   cleanup(() => releaseSearch());
+  const { mounted, backdropStyle, motionStyle } = useDialogPresence(searching, { duration: 170, travel: 8 });
   return (
     <Dialog
       open={searching()}
@@ -55,13 +56,12 @@ export function SettingsSearch() {
       accessibilityLabel={s("searchSettings")}
       onOpenChange={(event) => show(event.open)}
       testID="settings-search-dialog"
-      // What is behind is blurred and dimmed, as behind every dialog of the app.
-      backdropStyle={BEHIND}
+      backdropStyle={backdropStyle()}
       class="m-auto w-[560px] max-w-[92%] flex-col"
-      style={{ borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040`, overflow: "hidden" }}
+      style={dialogSurfaceStyle({ overflow: "hidden", ...motionStyle() })}
     >
-      {/* Mount the command palette lazily only while the dialog is open, keeping SettingsPage startup light. */}
-      <If when={searching()}>
+      {/* Keep the command palette mounted through the exit fade, then release once closed. */}
+      <If when={mounted()}>
         {() => (
           <Command
             items={settings()}

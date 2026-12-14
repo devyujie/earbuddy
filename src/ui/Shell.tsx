@@ -356,8 +356,8 @@ function Paper() {
 
 /**
  * One page's layer. Switching crossfades on compositor-only properties (`opacity` and `translate`):
- * the leaving page fades out briskly (`FADE_OUT_MS`), while the destination enters immediately
- * from a 4 pt vertical offset (`FADE_IN_MS`) with no blank pause in between.
+ * the leaving page fades out in place (`FADE_OUT_MS`), while the destination glides up smoothly
+ * from a 14 pt vertical offset (`FADE_IN_MS`) so the motion reads as an intentional float rather than jitter.
  */
 function Layer(props: { of: Page; leaving: Accessor<Page | null> }) {
   const shown = () => page() === props.of;
@@ -369,7 +369,7 @@ function Layer(props: { of: Page; leaving: Accessor<Page | null> }) {
       class="absolute bottom-0 left-0 right-0 top-0 flex-col"
       style={{
         opacity: shown() ? 1 : 0,
-        translate: shown() || !moving() ? "0px 0px" : fading() ? "0px 0px" : "0px 4px",
+        translate: shown() || !moving() ? "0px 0px" : fading() ? "0px 0px" : "0px 14px",
         transitionProperty: "opacity, translate",
         transitionDuration: !moving() || (!shown() && !fading()) ? 0 : shown() ? FADE_IN_MS : FADE_OUT_MS,
         transitionTimingFunction: CURVES.out,

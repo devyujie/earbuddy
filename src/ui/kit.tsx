@@ -257,20 +257,98 @@ export function DropDown(props: { label: string; items: SelectItem[]; value: Acc
 // ============ Dialogs ============
 
 /**
- * What a dialog leaves of the page behind it: blurred and dimmed, so that
- * the page's own words do not run into the dialog's. Every dialog of the
- * app has this behind it: `Card` here, and the search over the settings.
+ * The scrim behind every dialog: a clean, theme-adaptive dark veil without
+ * per-frame full-window blur. Full-window `backdropFilter: blur()` over the
+ * frosted window stalled the opening frame and snapped to full blur at once
+ * during fade, making the veil look pasted on; a plain scrim composites at
+ * full refresh rate and lets the page read naturally underneath.
  */
-export const BEHIND: ViewStyle = { backgroundColor: "#00000066", backdropFilter: "blur(8px)" };
+export function dialogBackdropStyle(): ViewStyle {
+  return { backgroundColor: token("scrim") };
+}
+
+/** Crisp elevated surface for dialogs: subtle top rim, hairline edge, and layered ambient shadow. */
+export function dialogSurfaceStyle(extra: ViewStyle = {}): ViewStyle {
+  return {
+    borderRadius: 14,
+    backgroundColor: token("popover"),
+    boxShadow: `inset 0 0.5px 0 ${token("rim")}, 0 0 0 0.5px ${token("edge-strong")}, 0 24px 60px #00000038, 0 4px 14px #00000018`,
+    ...extra,
+  };
+}
+
+/** Dialog entrance easing: swift lift-off, soft settling landing. */
+const DIALOG_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const DIALOG_IN_MS = 200;
+const DIALOG_OUT_MS = 140;
+/** Delay before releasing lazy dialog contents after close so the exit fade never flashes an empty shell. */
+const DIALOG_UNMOUNT_MS = 220;
 
 /**
- * A dialog with one card in the middle of the window, over the page blurred
- * and dimmed behind it: `nsh/base`'s `Dialog`, which takes Escape, a press
- * beside the card and the window's keys itself. Its title and a round close
- * button stand first; `width` is the card's. Every dialog of the app is this
- * one.
+ * Coordinates a dialog's native UI-thread entrance (`backdrop` fade + card `opacity`/`scale`/`translateY`)
+ * and deferred content unmount: contents mount lazily on first open, stay alive
+ * throughout the exit fade, and release cleanly once closed.
+ */
+export function useDialogPresence(shown: Accessor<boolean>, options: { duration?: number; travel?: number } = {}) {
+  const duration = options.duration ?? DIALOG_IN_MS;
+  const travel = options.travel ?? 10;
+  const mounted = signal(untracked(() => shown()));
+  const progress = createAnimatedValue(untracked(() => (shown() || !motion() ? 1 : 0)));
+  const scale = progress.mul(0.04).add(0.96);
+  const translateY = progress.mul(-travel).add(travel);
+  let release: ReturnType<typeof setTimeout> | undefined;
+
+  cleanup(() => {
+    if (release !== undefined) clearTimeout(release);
+    void progress.stop();
+  });
+
+  effect(() => {
+    const open = shown();
+    untracked(() => {
+      if (release !== undefined) {
+        clearTimeout(release);
+        release = undefined;
+      }
+      const moving = motion();
+      if (open) {
+        mounted.set(true);
+        if (!moving) {
+          progress.set(1);
+        } else {
+          void progress.stop();
+          progress.set(0);
+          void progress.timing(1, { duration, easing: DIALOG_EASE });
+        }
+      } else {
+        if (!moving) {
+          progress.set(0);
+          mounted.set(false);
+        } else {
+          void progress.timing(0, { duration: DIALOG_OUT_MS, easing: DIALOG_EASE });
+          release = setTimeout(() => {
+            release = undefined;
+            if (!shown()) mounted.set(false);
+          }, DIALOG_UNMOUNT_MS);
+        }
+      }
+    });
+  });
+
+  return {
+    mounted,
+    backdropStyle: (): ViewStyle => ({ ...dialogBackdropStyle(), opacity: progress }),
+    motionStyle: (): ViewStyle => ({ opacity: progress, transform: [{ translateY }, { scale }] }),
+  };
+}
+
+/**
+ * A dialog with one card in the middle of the window, over a clean dimmed
+ * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press and focus, while
+ * native animated values fade the scrim and lift/scale the card smoothly into place.
  */
 export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
+  const { mounted, backdropStyle, motionStyle } = useDialogPresence(props.shown);
   return (
     <Dialog
       open={props.shown()}
@@ -279,19 +357,25 @@ export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => 
       onOpenChange={(event) => {
         if (!event.open) props.hide();
       }}
-      // The layer fills the window: the card centres itself in it, over the page behind.
-      backdropStyle={BEHIND}
+      // The layer fills the window: the card centres itself in it, over the dimmed page behind.
+      backdropStyle={backdropStyle()}
       class="m-auto flex-col p-5"
-      style={{ width: props.width ?? 520, borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040` }}
+      style={dialogSurfaceStyle({ width: props.width ?? 520, ...motionStyle() })}
       testID={`${props.id}-dialog`}
     >
-      <View class="flex-row items-center justify-between">
-        <Text class={`${ROLE.heading} min-w-0 truncate`}>{props.title()}</Text>
-        <Pressable onPress={props.hide} testID={`${props.id}-close`} accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:opacity-70">
-          <Icon name="close" color={token("muted-foreground")} size={15} />
-        </Pressable>
-      </View>
-      {props.children}
+      <If when={mounted()}>
+        {() => (
+          <View class="flex-col">
+            <View class="flex-row items-center justify-between">
+              <Text class={`${ROLE.heading} min-w-0 truncate`}>{props.title()}</Text>
+              <Pressable onPress={props.hide} testID={`${props.id}-close`} accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:scale-95 active:opacity-70">
+                <Icon name="close" color={token("muted-foreground")} size={15} />
+              </Pressable>
+            </View>
+            {props.children}
+          </View>
+        )}
+      </If>
     </Dialog>
   );
 }

@@ -20,6 +20,6 @@ export const CURVES = {
   out: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-/** Fast crossfade timings: the leaving page clears promptly while the destination arrives without a blank pause. */
-export const FADE_OUT_MS = 70;
-export const FADE_IN_MS = 140;
+/** Smooth crossfade timings: the leaving page clears cleanly while the destination rises into place without feeling jittery. */
+export const FADE_OUT_MS = 100;
+export const FADE_IN_MS = 200;
