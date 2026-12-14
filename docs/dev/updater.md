@@ -6,8 +6,8 @@
 
 代码在 [`src/state/updater.ts`](../../src/state/updater.ts)，界面在 [`src/ui/Update.tsx`](../../src/ui/Update.tsx)。流程走一个可替换的 `runtime` 端口（`check`、`download`、`installOnQuit`、`restart`、`held`，代码包另有 `checkPackage`、`downloadPackage`、`restartInto`），单元测试换掉它。
 
-1. 设置里“启动检查更新”开着时，启动 2 秒后查一次，之后每 6 小时一次。源是 `nsh.json` 的 `updater.github`，应用读 `releases/latest/download/latest.json`。草稿和预发布读不到。
-2. 没拿到答复（连不上源）时，下一次的间隔是上一次的四倍，最长 6 小时。开机后网络可能还没起来。
+1. 设置里“启动检查更新”开着时，启动 2 秒后查一次，之后每 3 小时一次。源是 `nsh.json` 的 `updater.github`，应用读 `releases/latest/download/latest.json`。草稿和预发布读不到。
+2. 没拿到答复（连不上源）时，下一次的间隔是上一次的四倍，最长 3 小时。开机后网络可能还没起来。
 3. 先找整个应用的新版本。有，而且能从这里装，就下载，进度最多每 100 毫秒告诉界面一次，最后一个字节一定告诉。
 4. 下载完调 `installOnQuit()`：解包并校验，放在应用目录旁边的 `.nsh-updater-staged-<pid>-<应用目录名>\`。`canInstall` 为 false（目录没有写权限）时不下载，改为给出下载地址。
 5. 窗口收着：等文件没人占用就 `Application.restart()`，退出那一刻 nsh 换上文件。窗口开着：显示“重新启动”，等人点。
