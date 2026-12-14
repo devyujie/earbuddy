@@ -313,8 +313,12 @@ function DeviceCard() {
  * first time is built as the change is made, in the same step, before it
  * comes in; after that no change of page builds anything.
  */
+/** Where a change of page stands: the one left going out (`going`), the one come to coming in (`coming`), or nowhere (`there`). */
+type Stage = "going" | "coming" | "there";
+
 function Paper() {
   const leaving = signal<Page | null>(null);
+  const stage = signal<Stage>("there");
   let current: Page = page();
   let gone: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => {
@@ -330,14 +334,20 @@ function Paper() {
       // Where nothing moves, the page changes at once.
       if (!motion()) {
         leaving.set(null);
+        stage.set("there");
         return;
       }
-      // Crossfade immediately without a blank delay: the previous page exits quickly while the new one enters smoothly.
+      // The page left fades out in place first; then the page come to fades in cleanly, with no shift or overlap.
       leaving.set(from);
+      stage.set("going");
       gone = setTimeout(() => {
-        gone = undefined;
         leaving.set(null);
-      }, FADE_OUT_MS + 20);
+        stage.set("coming");
+        gone = setTimeout(() => {
+          gone = undefined;
+          stage.set("there");
+        }, FADE_IN_MS + 40);
+      }, FADE_OUT_MS);
     });
   });
   const paperStyle = () =>
@@ -348,30 +358,36 @@ function Paper() {
   return (
     <View class="relative min-w-0 flex-1 overflow-hidden" style={paperStyle()}>
       {NAV.map(([name]) => (
-        <Layer of={name} leaving={leaving} />
+        <Layer of={name} leaving={leaving} stage={stage} />
       ))}
     </View>
   );
 }
 
 /**
- * One page's layer. Switching crossfades on compositor-only properties (`opacity` and `translate`):
- * the leaving page fades out in place (`FADE_OUT_MS`), while the destination glides up smoothly
- * from a 14 pt vertical offset (`FADE_IN_MS`) so the motion reads as an intentional float rather than jitter.
+ * One page's layer. While its page is shown it is seen, except while the
+ * page before it fades out; a page left fades out cleanly in place, and then
+ * the destination fades in from nothing on compositor-only `opacity`, so the
+ * two never overlap and nothing shifts vertically.
  */
-function Layer(props: { of: Page; leaving: Accessor<Page | null> }) {
+function Layer(props: { of: Page; leaving: Accessor<Page | null>; stage: Accessor<Stage> }) {
   const shown = () => page() === props.of;
   const fading = () => props.leaving() === props.of;
-  const moving = () => motion();
+  const seen = () => shown() && props.stage() !== "going";
+  const duration = () => {
+    if (!motion()) return 0;
+    if (fading()) return FADE_OUT_MS;
+    if (shown() && props.stage() !== "going") return FADE_IN_MS;
+    return 0;
+  };
   return (
     <View
       testID={`page-${props.of}`}
       class="absolute bottom-0 left-0 right-0 top-0 flex-col"
       style={{
-        opacity: shown() ? 1 : 0,
-        translate: shown() || !moving() ? "0px 0px" : fading() ? "0px 0px" : "0px 14px",
-        transitionProperty: "opacity, translate",
-        transitionDuration: !moving() || (!shown() && !fading()) ? 0 : shown() ? FADE_IN_MS : FADE_OUT_MS,
+        opacity: seen() ? 1 : 0,
+        transitionProperty: "opacity",
+        transitionDuration: duration(),
         transitionTimingFunction: CURVES.out,
         pointerEvents: (shown() ? "auto" : "none") as "auto" | "none",
       }}
