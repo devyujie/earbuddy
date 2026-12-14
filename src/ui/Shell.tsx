@@ -132,8 +132,8 @@ function Caption(props: { control: WindowControl; label: string; glyph: IconName
   );
 }
 
-/** How long the light of a row of the sidebar takes to come or to go, in milliseconds: over before the page come to has come in. */
-const LIT_MS = 120;
+/** How long the light of a row of the sidebar takes to come or to go, in milliseconds: aligned with the brisk page fade. */
+const LIT_MS = 85;
 
 /**
  * The sidebar: the four pages as a tab list, each with a light of its own
@@ -346,7 +346,7 @@ function Paper() {
         gone = setTimeout(() => {
           gone = undefined;
           stage.set("there");
-        }, FADE_IN_MS + 40);
+        }, FADE_IN_MS + 20);
       }, FADE_OUT_MS);
     });
   });
