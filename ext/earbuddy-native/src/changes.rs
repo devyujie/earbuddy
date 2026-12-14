@@ -139,6 +139,14 @@ impl Future for Until {
 mod tests {
     use super::*;
 
+    /// The watch keeps one memory for everything that waits on it, and the tests run each on a thread of their own: this holds back a test that touches that memory until the one before it is done. Run side by side, each took the other's event for its own and both failed (16 runs in 600 on 2026-12-14, and the one CI made).
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    /// Held for as long as a test touches the watch's memory.
+    fn alone() -> std::sync::MutexGuard<'static, ()> {
+        ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// An event as Windows hands it over: the data's head (the filter's type and a word kept back, four UTF-16 units), then the instance id in UTF-16 ending in a NUL. Given to the callback; whether it woke the watch.
     fn told_of(action: i32, id: &str) -> bool {
         let mut data = vec![0u16; std::mem::offset_of!(CM_NOTIFY_EVENT_DATA, u) / 2];
@@ -153,6 +161,7 @@ mod tests {
     /// The callback wakes the watch for a Bluetooth device's node and a sound endpoint coming, starting or going, and for nothing else: not for other kinds of event, not for other devices. What it is given is as the header says.
     #[test]
     fn wakes_for_the_nodes_a_reading_looks_at_and_no_others() {
+        let _alone = alone();
         let node = "BTHENUM\\DEV_AABBCCDDEEFF\\7&1A2B3C4D&0&0000110B0000&00000000000000000000";
         for action in [CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED, CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED, CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED] {
             assert!(told_of(action, node), "the node, action {action}");
@@ -251,6 +260,7 @@ mod tests {
     /// What Windows does, from a thread of its own, the waiting task takes as it should: woken by an event a reading looks at, and not by another. (Windows itself is not asked here: the callback is called as it would be, so that no device has to come or go. A timer that never ends stands in for the engine's, …)
     #[test]
     fn the_wait_is_woken_from_another_thread_by_an_event_and_only_by_one() {
+        let _alone = alone();
         const NODE: &str = "BTHLEDEVICE\\DEV_AABBCCDDEEFF\\7&1A2B3C4D&0&0000180F-0000-1000-8000-00805F9B34FB";
         // Polling as an engine does, without napping: an event of another device changes nothing in the wait.
         let still_waiting = {
@@ -280,6 +290,7 @@ mod tests {
     #[test]
     #[ignore]
     fn windows_takes_the_ask_and_tells() {
+        let _alone = alone();
         EVERY_NODE.store(std::env::var_os("EARBUDDY_EVERY_NODE").is_some(), Ordering::Relaxed);
         let answer = listen();
         println!("CM_Register_Notification answered {answer:#x} (0 is CR_SUCCESS)");
