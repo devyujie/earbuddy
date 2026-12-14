@@ -3,6 +3,7 @@
 //! generated from these types into `.nsh/types/earbuddy-native.d.ts`.
 
 mod appearance;
+mod changes;
 mod devkeys;
 mod model;
 mod meter;
@@ -48,8 +49,10 @@ pub struct Bluetooth;
 #[module]
 impl Bluetooth {
     /// Every paired device with its batteries, read again every few seconds
-    /// while the app runs. Resolves with what TSX reads, which reads again
-    /// when a reading finds the devices different from the time before.
+    /// while the app runs, and at once as Windows says a device came or went
+    /// (whatever the interval: 2026-12-14). Resolves with what TSX reads,
+    /// which reads again when a reading finds the devices different from the
+    /// time before.
     ///
     /// # Rust
     ///
@@ -152,14 +155,44 @@ impl System {
     }
 }
 
-/// Reads the devices every interval, from now, for as long as the app runs.
-/// It is a task of the engine's own thread, so between two readings nothing
-/// waits on a thread of its own: the engine wakes when the interval is up and
-/// sleeps again.
+/// The least time between two readings where events bring them: Windows tells of a device as several nodes, one after another, and they are one reading's news, not one each's.
+const AFTER_EVENT: Duration = Duration::from_millis(300);
+/// When two readings more follow an event. The first reading comes as soon as the first node is there, and finds the earbuds connected but, as often as not, before their sound endpoints are and before Windows has noted their charge: so one reading a moment later, and one more after that.
+const SETTLED: Duration = Duration::from_millis(1500);
+const LATE: Duration = Duration::from_secs(6);
+
+/// Reads the devices every interval, from now, for as long as the app runs,
+/// and sooner as Windows says a device came, started or went (`changes`):
+/// earbuds that connect or disconnect show so at once, whatever the interval
+/// is (until 2026-12-14 they showed as they stood at the last reading, until
+/// the next one). It is a task of the engine's own thread, so between two
+/// readings nothing waits on a thread of its own: the engine wakes when the
+/// interval is up or an event comes, and sleeps again.
 async fn watch() {
+    changes::listen();
+    // The two readings more that follow an event, as moments not yet passed; none until one comes.
+    let mut again: Vec<std::time::Instant> = Vec::new();
     loop {
         read().await;
-        timer(interval().max(Duration::from_millis(500))).await;
+        let read_at = std::time::Instant::now();
+        let due = read_at + interval().max(Duration::from_millis(500));
+        // Waits for the interval's reading, or for one an event brings: which of them comes.
+        let event = loop {
+            let now = std::time::Instant::now();
+            again.retain(|at| *at > now);
+            let when = again.iter().copied().min().unwrap_or(due);
+            match changes::wait(when.saturating_duration_since(now)).await {
+                changes::Came::Time => break false,
+                changes::Came::Device => break true,
+            }
+        };
+        if event {
+            again = vec![std::time::Instant::now() + SETTLED, std::time::Instant::now() + LATE];
+            let since = read_at.elapsed();
+            if since < AFTER_EVENT {
+                timer(AFTER_EVENT - since).await;
+            }
+        }
     }
 }
 

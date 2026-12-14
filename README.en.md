@@ -34,7 +34,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 - **The icon follows the reading.** Three styles: percent, battery bar, signal bars, in the taskbar's own color It turns red under the warning line, and can post a Windows notification.
 - **Which device, your choice.** Automatic is what is connected and reports a charge; one can be pinned instead, and the icon goes faint while it is away.
-- **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected.
+- **Connected with nothing to read is told apart.** The icon is a green earbud then; a faint one while nothing is connected. As earbuds connect or disconnect the icon changes at once, not at the next reading.
 
 ## Home: the ring, the volume and the record
 
