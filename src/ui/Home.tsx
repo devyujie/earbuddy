@@ -72,7 +72,7 @@ function Waiting() {
  * record of use stood here too until 2026-12-11, and the sentence said as
  * well how often the charge is read: on a first install the page is to say
  * one thing and no more. What is read of a device is on the "Devices" page,
- * one at a time, under its "Details".
+ * one row for each.
  */
 function NoEarbuds() {
   return (

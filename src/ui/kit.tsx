@@ -562,30 +562,6 @@ export function NameCell(props: { name: string; address: string }) {
   );
 }
 
-/**
- * A label and its value, in two lanes: what something is read from or kept
- * in. The value has a color of its own, so that it follows the appearance
- * wherever the list stands. The rows are kept by their label, and each
- * value is read where it shows: the list is made again as any setting
- * changes, and what it holds is not drawn again for that.
- */
-export function Facts(props: { rows: readonly (readonly [string, Accessor<string>] | readonly [string, Accessor<string>, "mono"])[] }) {
-  return (
-    <View class="flex-col gap-2">
-      <Each of={props.rows} key={(row) => row[0]}>
-        {(row) => {
-          const [, , mono] = row();
-          return (
-            <View class="flex-row gap-6">
-              <Text class="w-[136px] shrink-0 text-[13px] leading-5 text-muted-foreground">{row()[0]}</Text>
-              <Text class={`min-w-0 flex-1 text-sm leading-5 text-foreground ${mono === "mono" ? ROLE.mono.replace("text-[13px] leading-[18px]", "text-[13px]") : ""}`}>{row()[1]()}</Text>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
-  );
-}
 
 /** What a page offers at its end: a note, then what it does. */
 export function ActionRow(props: { note?: string; children?: JSX.Element; flush?: boolean }) {

@@ -60,8 +60,6 @@ export function serviceName(kind: string): string {
 
 /** The words of a list as the language joins them: ",", "、", " · ". */
 export const listJoin = (): string => t("、", ", ", "、", ", ");
-/** The word for nothing in a list. */
-export const noneOf = (): string => t("无", "none", "なし", "없음");
 
 /** What a reading says of one device, in a sentence or two: for the person whose device shows no charge, or who wonders what became of it. */
 export function explain(device: Device): string {
