@@ -20,6 +20,6 @@ export const CURVES = {
   out: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
 
-/** The page left fades out first, in a blink; then the one come to fades in from nothing. */
-export const FADE_OUT_MS = 90;
-export const FADE_IN_MS = 150;
+/** Fast crossfade timings: the leaving page clears promptly while the destination arrives without a blank pause. */
+export const FADE_OUT_MS = 70;
+export const FADE_IN_MS = 140;

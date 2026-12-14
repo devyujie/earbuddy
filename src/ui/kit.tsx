@@ -127,8 +127,13 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
-      style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
+      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 active:scale-[0.97] active:opacity-85 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      style={{
+        ...(props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()),
+        transitionProperty: "transform, opacity, background-color",
+        transitionDuration: motion() ? 140 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
       <Text class="whitespace-nowrap text-[13px] font-medium leading-[18px]" style={{ color: ink() }}>
@@ -537,10 +542,22 @@ export function TableHead(props: { head: readonly string[] }) {
   );
 }
 
-/** A table's row: one cell per column, a hairline under it; what a cell holds stands at the middle of the row, a cell of one line and one of two alike. */
+/** A table's row: one cell per column, a hairline under it; what a cell holds stands at the middle of the row, with subtle hover highlighting for quick scanning. */
 export function Tr(props: { cells: readonly JSX.Element[] }) {
+  const hovered = signal(false);
   return (
-    <View class="flex-row items-center gap-4 border-b border-border py-2.5">
+    <View
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      class="-mx-2 flex-row items-center gap-4 border-b border-border px-2 py-2.5"
+      style={{
+        borderRadius: 6,
+        backgroundColor: hovered() ? token("group") : undefined,
+        transitionProperty: "background-color",
+        transitionDuration: motion() ? 100 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
+    >
       <Each of={props.cells} key="index">
         {(cell, at) => (
           <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>
