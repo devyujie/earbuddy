@@ -8,7 +8,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -47,6 +47,20 @@ fn capital(unit: u16) -> Option<u8> {
     u8::try_from(unit).ok().filter(u8::is_ascii).map(|byte| byte.to_ascii_uppercase())
 }
 
+/// Incremented whenever Windows reports a Bluetooth or audio endpoint node arrival, start, or removal.
+/// Lets periodic `pnp::scan()` reuse the cached device topology and only refresh live properties via `cfgmgr32`.
+static TOPOLOGY_EPOCH: AtomicU64 = AtomicU64::new(1);
+
+/// Current Bluetooth/audio topology generation.
+pub fn epoch() -> u64 {
+    TOPOLOGY_EPOCH.load(Ordering::Acquire)
+}
+
+/// Whether Windows PnP notifications are active on this process.
+pub fn is_listening() -> bool {
+    HEARD.asked.load(Ordering::Acquire)
+}
+
 /// Whether an event came since the watch last looked, how to wake it, and whether Windows was asked to tell.
 struct Heard {
     came: AtomicBool,
@@ -76,6 +90,7 @@ unsafe extern "system" fn told(_notification: HANDLE, _context: *mut core::ffi::
     if !came {
         return ERROR_SUCCESS;
     }
+    TOPOLOGY_EPOCH.fetch_add(1, Ordering::AcqRel);
     HEARD.came.store(true, Ordering::SeqCst);
     // The waker is let go of before it is woken: waking may come to poll here, which takes the lock again.
     let waker = HEARD.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();

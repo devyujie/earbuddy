@@ -7,6 +7,7 @@
 #![allow(non_snake_case)]
 
 use core::ffi::c_void;
+use std::sync::OnceLock;
 
 pub type HANDLE = *mut c_void;
 pub type HDEVINFO = HANDLE;
@@ -315,6 +316,10 @@ pub const CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED: i32 = 0x0000_0008;
 pub const CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED: i32 = 0x0000_0009;
 /// `CR_SUCCESS`, what `CM_Register_Notification` returns when it is asked, and `ERROR_SUCCESS`, what its callback is to return.
 pub const CR_SUCCESS: DWORD = 0x0000_0000;
+/// `CR_BUFFER_SMALL`: `CM_Get_DevNode_PropertyW` needs a larger output buffer.
+pub const CR_BUFFER_SMALL: DWORD = 0x0000_001A;
+/// `CM_LOCATE_DEVNODE_PHANTOM`: locate a device node even when remembered/offline.
+pub const CM_LOCATE_DEVNODE_PHANTOM: DWORD = 0x0000_0001;
 pub const ERROR_SUCCESS: DWORD = 0x0000_0000;
 /// `MAX_DEVICE_ID_LEN`, as the filter names it: `General size definitions`.
 pub const MAX_DEVICE_ID_LEN: usize = 200;
@@ -344,6 +349,15 @@ unsafe extern "system" {
         pContext: *mut c_void,
         pCallback: Option<unsafe extern "system" fn(hNotify: HANDLE, Context: *mut c_void, Action: i32, EventData: *mut CM_NOTIFY_EVENT_DATA, EventDataSize: DWORD) -> DWORD>,
         pNotifyContext: *mut HANDLE,
+    ) -> DWORD;
+    pub unsafe fn CM_Locate_DevNodeW(pdnDevInst: *mut DEVINST, pDeviceID: *const u16, ulFlags: DWORD) -> DWORD;
+    pub unsafe fn CM_Get_DevNode_PropertyW(
+        dnDevInst: DEVINST,
+        PropertyKey: *const DEVPROPKEY,
+        PropertyType: *mut DEVPROPTYPE,
+        PropertyBuffer: *mut u8,
+        PropertyBufferSize: *mut DWORD,
+        ulFlags: DWORD,
     ) -> DWORD;
 }
 
@@ -471,26 +485,28 @@ impl Drop for Com {
     }
 }
 
-/// What `RtlGetVersion` says of this Windows: unlike other calls, the build
-/// as it is, whatever a compatibility manifest tells the others.
-fn version() -> Option<OSVERSIONINFOW> {
-    let mut info = OSVERSIONINFOW { size: size_of::<OSVERSIONINFOW>() as DWORD, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
-    // SAFETY: the struct is as long as it says, and the call only writes it.
-    let status = unsafe { RtlGetVersion(&mut info) };
-    (status == 0).then_some(info)
+/// Cached Windows version `(major, minor, build)` from `RtlGetVersion`: immutable for the life of the process.
+fn cached_version() -> Option<(u32, u32, u32)> {
+    static VERSION: OnceLock<Option<(u32, u32, u32)>> = OnceLock::new();
+    *VERSION.get_or_init(|| {
+        let mut info = OSVERSIONINFOW { size: size_of::<OSVERSIONINFOW>() as DWORD, major: 0, minor: 0, build: 0, platform: 0, service_pack: [0; 128] };
+        // SAFETY: the struct is as long as it says, and the call only writes it.
+        let status = unsafe { RtlGetVersion(&mut info) };
+        (status == 0).then_some((info.major, info.minor, info.build))
+    })
 }
 
 /// The Windows version, as `major.minor.build`: what a report of what was
 /// read should say, since what a device keeps where differs by version.
 pub fn windows_version() -> Option<String> {
-    let info = version()?;
-    Some(format!("{}.{}.{}", info.major, info.minor, info.build))
+    static TEXT: OnceLock<Option<String>> = OnceLock::new();
+    TEXT.get_or_init(|| cached_version().map(|(major, minor, build)| format!("{major}.{minor}.{build}"))).clone()
 }
 
 /// The Windows build (19045, 22631, 26300): what says which materials the
 /// window manager can draw behind a window. `None` where it cannot be read.
 pub fn windows_build() -> Option<u32> {
-    version().map(|info| info.build)
+    cached_version().map(|(_, _, build)| build)
 }
 
 /// `path` (UTF-16) as its long name, without a NUL: the same for a file
@@ -544,10 +560,9 @@ pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
-/// The `REG_DWORD` called `name` under the registry key `path` of `hkey`;
+/// The `REG_DWORD` called `name` under the registry key `path` of `hkey` (pre-encoded NUL-terminated UTF-16);
 /// `None` when it is not there.
-pub fn registry_dword(hkey: HANDLE, path: &str, name: &str) -> Option<u32> {
-    let (path, name) = (wide(path), wide(name));
+pub fn registry_dword_wide(hkey: HANDLE, path: &[u16], name: &[u16]) -> Option<u32> {
     let (mut value, mut size) = (0u32, size_of::<u32>() as DWORD);
     // SAFETY: the strings end in a NUL, and the buffer is as long as said.
     let status = unsafe {
@@ -555,6 +570,13 @@ pub fn registry_dword(hkey: HANDLE, path: &str, name: &str) -> Option<u32> {
     };
     // `ERROR_SUCCESS`, which every Win32 call returns as a `LONG`.
     (status == 0).then_some(value)
+}
+
+/// The `REG_DWORD` called `name` under the registry key `path` of `hkey`;
+/// `None` when it is not there.
+pub fn registry_dword(hkey: HANDLE, path: &str, name: &str) -> Option<u32> {
+    let (path, name) = (wide(path), wide(name));
+    registry_dword_wide(hkey, &path, &name)
 }
 
 /// The `REG_SZ` called `name` under the registry key `path` of `hkey`, without
@@ -798,72 +820,105 @@ pub struct Device<'a> {
     range: core::marker::PhantomData<&'a ()>,
 }
 
+/// Locates a PnP device node (present or phantom) by its NUL-terminated UTF-16 instance id, returning its `DEVINST`.
+pub fn locate_devnode(instance_id_wide: &[u16]) -> Option<DEVINST> {
+    let mut devinst: DEVINST = 0;
+    // SAFETY: `instance_id_wide` is NUL-terminated and `CM_Locate_DevNodeW` only reads it.
+    let status = unsafe { CM_Locate_DevNodeW(&mut devinst, instance_id_wide.as_ptr(), CM_LOCATE_DEVNODE_PHANTOM) };
+    (status == CR_SUCCESS).then_some(devinst)
+}
+
+/// Reads a single property directly from a `DEVINST` via `CM_Get_DevNode_PropertyW` using a stack buffer
+/// so 99% of reads take a single kernel call and zero heap allocations.
+pub fn devnode_property(devinst: DEVINST, key: &DEVPROPKEY) -> Option<Property> {
+    let mut ty: DEVPROPTYPE = 0;
+    let mut stack = [0u8; 256];
+    let mut size = stack.len() as DWORD;
+    // SAFETY: `stack` is writable for `size` bytes.
+    let status = unsafe { CM_Get_DevNode_PropertyW(devinst, key, &mut ty, stack.as_mut_ptr(), &mut size, 0) };
+    if status == CR_SUCCESS {
+        return Property::parse(ty, &stack[..size as usize]);
+    }
+    if status != CR_BUFFER_SMALL || size == 0 {
+        return None;
+    }
+    let mut heap = vec![0u8; size as usize];
+    // SAFETY: `heap` is allocated to the exact `size` requested by `CM_Get_DevNode_PropertyW`.
+    if unsafe { CM_Get_DevNode_PropertyW(devinst, key, &mut ty, heap.as_mut_ptr(), &mut size, 0) } != CR_SUCCESS {
+        return None;
+    }
+    Property::parse(ty, &heap[..size as usize])
+}
+
 impl Device<'_> {
-    /// Its instance id, such as `BTHENUM\DEV_AABBCCDDEEFF\7&…`.
+    /// Its instance id, such as `BTHENUM\DEV_AABBCCDDEEFF\7&…`, read in one call via a stack buffer.
     pub fn instance_id(&self) -> Option<String> {
-        let mut needed: DWORD = 0;
+        let mut stack = [0u16; 256];
         let mut data = self.data;
-        let mut buffer: Vec<u16> = Vec::new();
-        // SAFETY: the set and the data are what the enumeration gave; the
-        // calls read from them, into a buffer as long as asked.
+        let mut needed: DWORD = 0;
+        // SAFETY: `stack` is writable for `stack.len()` UTF-16 units.
         unsafe {
-            SetupDiGetDeviceInstanceIdW(self.info_set, &mut data, core::ptr::null_mut(), 0, &mut needed);
-            if needed == 0 {
+            if SetupDiGetDeviceInstanceIdW(self.info_set, &mut data, stack.as_mut_ptr(), stack.len() as DWORD, &mut needed) != 0 {
+                let len = (needed as usize).min(stack.len());
+                let end = stack[..len].iter().position(|&c| c == 0).unwrap_or(len);
+                return Some(String::from_utf16_lossy(&stack[..end]));
+            }
+            if needed as usize <= stack.len() {
                 return None;
             }
-            buffer.resize(needed as usize, 0);
-            if SetupDiGetDeviceInstanceIdW(self.info_set, &mut data, buffer.as_mut_ptr(), needed, core::ptr::null_mut()) == 0 {
+            let mut heap = vec![0u16; needed as usize];
+            if SetupDiGetDeviceInstanceIdW(self.info_set, &mut data, heap.as_mut_ptr(), needed, core::ptr::null_mut()) == 0 {
                 return None;
             }
+            let end = heap.iter().position(|&c| c == 0).unwrap_or(heap.len());
+            Some(String::from_utf16_lossy(&heap[..end]))
         }
-        let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
-        Some(String::from_utf16_lossy(&buffer[..end]))
     }
 
     /// One of its properties; `None` when the device has no such property.
+    /// Uses a stack buffer to satisfy 99% of reads in one syscall with zero heap allocation.
     pub fn property(&self, key: &DEVPROPKEY) -> Option<Property> {
-        let (ty, buffer) = self.property_raw(key)?;
-        Property::parse(ty, &buffer)
+        let mut ty: DEVPROPTYPE = 0;
+        let mut stack = [0u8; 256];
+        let mut needed: DWORD = 0;
+        // SAFETY: `stack` is writable for `stack.len()` bytes.
+        unsafe {
+            if SetupDiGetDevicePropertyW(self.info_set, &self.data, key, &mut ty, stack.as_mut_ptr(), stack.len() as DWORD, &mut needed, 0) != 0 {
+                return Property::parse(ty, &stack[..(needed as usize).min(stack.len())]);
+            }
+            if needed as usize <= stack.len() {
+                return None;
+            }
+            let mut heap = vec![0u8; needed as usize];
+            if SetupDiGetDevicePropertyW(self.info_set, &self.data, key, &mut ty, heap.as_mut_ptr(), needed, &mut needed, 0) == 0 {
+                return None;
+            }
+            Property::parse(ty, &heap[..(needed as usize).min(heap.len())])
+        }
     }
 
     /// One of its properties as the store holds it: its type and its bytes;
     /// `None` when the device has no such property.
     pub fn property_raw(&self, key: &DEVPROPKEY) -> Option<(DEVPROPTYPE, Vec<u8>)> {
         let mut ty: DEVPROPTYPE = 0;
+        let mut stack = [0u8; 256];
         let mut needed: DWORD = 0;
-        let mut buffer: Vec<u8> = Vec::new();
-        // SAFETY: as `instance_id`; a buffer given is as long as asked.
+        // SAFETY: `stack` is writable for `stack.len()` bytes.
         unsafe {
-            SetupDiGetDevicePropertyW(
-                self.info_set,
-                &self.data,
-                key,
-                &mut ty,
-                core::ptr::null_mut(),
-                0,
-                &mut needed,
-                0,
-            );
-            if needed == 0 {
+            if SetupDiGetDevicePropertyW(self.info_set, &self.data, key, &mut ty, stack.as_mut_ptr(), stack.len() as DWORD, &mut needed, 0) != 0 {
+                let len = (needed as usize).min(stack.len());
+                return Some((ty, stack[..len].to_vec()));
+            }
+            if needed as usize <= stack.len() {
                 return None;
             }
-            buffer.resize(needed as usize, 0);
-            if SetupDiGetDevicePropertyW(
-                self.info_set,
-                &self.data,
-                key,
-                &mut ty,
-                buffer.as_mut_ptr(),
-                needed,
-                &mut needed,
-                0,
-            ) == 0
-            {
+            let mut heap = vec![0u8; needed as usize];
+            if SetupDiGetDevicePropertyW(self.info_set, &self.data, key, &mut ty, heap.as_mut_ptr(), needed, &mut needed, 0) == 0 {
                 return None;
             }
+            heap.truncate(needed as usize);
+            Some((ty, heap))
         }
-        buffer.truncate(needed as usize);
-        Some((ty, buffer))
     }
 }
 

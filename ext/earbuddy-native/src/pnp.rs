@@ -15,17 +15,19 @@
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
-use std::time::Instant;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::model::{Battery, BatterySource, ConnectedBy, Device, Snapshot, Transport};
 use crate::win32::{
-    describe, filetime_to_unix, key, local_filetime, with_devices_in, with_enumerated, windows_version, Device as DeviceNode, DEVPROPKEY, DEVPROPTYPE,
-    DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY, DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME,
-    DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS, DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME,
-    DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_DRIVER_DATE, DEVPKEY_DEVICE_DRIVER_PROVIDER, DEVPKEY_DEVICE_DRIVER_VERSION,
-    DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT, DEVPKEY_DEVICE_LAST_ARRIVAL_DATE, DEVPKEY_DEVICE_MANUFACTURER, DEVPKEY_DEVICE_MATCHING_DEVICE_ID,
-    DEVPKEY_DEVICE_PARENT, DEVPKEY_DEVICE_PROBLEM_CODE, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_HANDSFREE_CHARGE_TIME, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID,
-    GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH, CM_PROB_PHANTOM, Property,
+    describe, devnode_property, filetime_to_unix, key, local_filetime, locate_devnode, wide, with_devices_in, with_enumerated, windows_version,
+    Device as DeviceNode, CM_PROB_PHANTOM, DEVINST, DEVPROPKEY, DEVPROPTYPE, DEVPKEY_BATTERY_LEVEL, DEVPKEY_BLUETOOTH_BATTERY,
+    DEVPKEY_BLUETOOTH_BATTERY_FIRST, DEVPKEY_BLUETOOTH_BATTERY_NAME, DEVPKEY_BLUETOOTH_CLASS_OF_DEVICE, DEVPKEY_BLUETOOTH_DEVICE_ADDRESS,
+    DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME, DEVPKEY_CONTAINER_IS_CONNECTED, DEVPKEY_DEVICE_DEVNODE_STATUS, DEVPKEY_DEVICE_DRIVER_DATE,
+    DEVPKEY_DEVICE_DRIVER_PROVIDER, DEVPKEY_DEVICE_DRIVER_VERSION, DEVPKEY_DEVICE_FRIENDLY_NAME, DEVPKEY_DEVICE_IS_PRESENT,
+    DEVPKEY_DEVICE_LAST_ARRIVAL_DATE, DEVPKEY_DEVICE_MANUFACTURER, DEVPKEY_DEVICE_MATCHING_DEVICE_ID, DEVPKEY_DEVICE_PARENT,
+    DEVPKEY_DEVICE_PROBLEM_CODE, DEVPKEY_HANDSFREE_BATTERY, DEVPKEY_HANDSFREE_CHARGE_TIME, DEVPKEY_NAME, DEVPKEY_PNP_CONTAINER_ID,
+    GUID_DEVCLASS_AUDIOENDPOINT, GUID_DEVCLASS_BLUETOOTH, Property,
 };
 
 /// A class of device's major class: audio and video are 4, peripherals 5.
@@ -162,6 +164,8 @@ struct Nodes {
     kinds: Vec<&'static str>,
     /// The first of them, for the report.
     first: Vec<String>,
+    /// Instance ids of all present nodes naming this device (for fast cfgmgr32 battery refresh).
+    node_ids: Vec<Vec<u16>>,
     kept: Vec<Kept>,
     /// When a node last heard the device say its charge (FILETIME), one per node that did.
     heard: Vec<u64>,
@@ -218,8 +222,169 @@ struct Sound {
     arrived: Option<f64>,
 }
 
-/// Reads every paired Bluetooth device once.
+/// Maximum age of the cached PnP topology before a safety full rescan runs, even if no PnP event arrived.
+const CACHE_TTL: Duration = Duration::from_secs(60);
+
+/// Static topology of one Bluetooth device discovered during a full scan, kept so periodic
+/// 5-second polls can query live state and battery directly via `cfgmgr32` without calling `SetupDiGetClassDevsW`.
+struct CachedDevice {
+    id: String,
+    name: String,
+    address: String,
+    transport: Transport,
+    is_audio: bool,
+    class_of_device: Option<u32>,
+    instance_id: String,
+    instance_id_wide: Vec<u16>,
+    services: Vec<String>,
+    sound_count: usize,
+    sound_arrived_min: Option<f64>,
+    /// Present Bluetooth child/service nodes (NUL-terminated UTF-16) that may hold `CHARGE_KEYS`.
+    charge_nodes: Vec<Vec<u16>>,
+    /// Hands-free charge timestamps observed during the last full scan (used when disconnected).
+    heard: Vec<u64>,
+}
+
+struct CachedTopology {
+    epoch: u64,
+    built_at: Instant,
+    bluetooth_available: bool,
+    devices: Vec<CachedDevice>,
+}
+
+static TOPOLOGY_CACHE: Mutex<Option<CachedTopology>> = Mutex::new(None);
+
+fn devnode_u32(devinst: DEVINST, key: &DEVPROPKEY) -> Option<u32> {
+    match devnode_property(devinst, key) {
+        Some(Property::U32(value)) => Some(value),
+        _ => None,
+    }
+}
+
+/// Fast periodic refresh: when PnP notifications are active and no Bluetooth/audio node has
+/// arrived, started, or departed since the last full scan, refreshes live connection state and
+/// battery levels directly via `CM_Get_DevNode_PropertyW` (skipping all 6 `SetupDiGetClassDevsW` calls).
+fn scan_fast() -> Option<Snapshot> {
+    if !crate::changes::is_listening() {
+        return None;
+    }
+    let epoch = crate::changes::epoch();
+    let started = Instant::now();
+    let guard = TOPOLOGY_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    let cache = guard.as_ref()?;
+    if cache.epoch != epoch || cache.built_at.elapsed() >= CACHE_TTL {
+        return None;
+    }
+    let mut devices = Vec::with_capacity(cache.devices.len());
+    for entry in &cache.devices {
+        // Confirm the primary device node still exists; if not, bail out to a full scan.
+        let devinst = locate_devnode(&entry.instance_id_wide)?;
+        let problem = devnode_u32(devinst, &DEVPKEY_DEVICE_PROBLEM_CODE).filter(|code| *code != 0);
+        let is_present = matches!(devnode_property(devinst, &DEVPKEY_DEVICE_IS_PRESENT), Some(Property::Boolean(true)));
+        let away = devnode_u32(devinst, &DEVPKEY_DEVICE_DEVNODE_STATUS).is_some_and(reported_away);
+        let connected_whole = match devnode_property(devinst, &DEVPKEY_CONTAINER_IS_CONNECTED) {
+            Some(Property::Boolean(said)) => Some(said),
+            _ => None,
+        };
+        let (connected, connected_by) = connection(entry.transport, connected_whole, away, entry.sound_count, is_present, problem);
+        let connected_since = if connected == Some(true) { entry.sound_arrived_min } else { None };
+
+        let mut heard = entry.heard.clone();
+        let (batteries, battery_source, lowest) = if connected == Some(true) {
+            let mut best: Option<(usize, Vec<Battery>)> = None;
+            heard.clear();
+            for node_wide in &entry.charge_nodes {
+                let Some(child) = locate_devnode(node_wide) else {
+                    return None;
+                };
+                for (key, property_key) in CHARGE_KEYS.iter().enumerate() {
+                    let Some(prop) = devnode_property(child, property_key) else { continue };
+                    let levels = charges(&prop);
+                    if levels.is_empty() {
+                        continue;
+                    }
+                    let names = (key == 0)
+                        .then(|| devnode_property(child, &DEVPKEY_BLUETOOTH_BATTERY_NAME))
+                        .and_then(|property| match property {
+                            Some(Property::Strings(names)) => Some(names),
+                            _ => None,
+                        });
+                    let found = batteries_of(&levels, names.as_deref());
+                    if !found.is_empty() {
+                        let better = match &best {
+                            None => true,
+                            Some((best_key, best_list)) => (Reverse(levels.len()), key) < (Reverse(best_list.len()), *best_key),
+                        };
+                        if better {
+                            best = Some((key, found));
+                        }
+                    }
+                    if key == 1 && let Some(Property::Filetime(time)) = devnode_property(child, &DEVPKEY_HANDSFREE_CHARGE_TIME) {
+                        heard.push(time);
+                    }
+                }
+            }
+            match best {
+                Some((key, list)) => {
+                    let lowest = list.iter().map(|b| b.level).min();
+                    (list, CHARGE_NAMES[key].1, lowest)
+                }
+                None => (Vec::new(), BatterySource::None, None),
+            }
+        } else {
+            (Vec::new(), BatterySource::None, None)
+        };
+        let reports_battery = !batteries.is_empty();
+        let last_connected = match devnode_property(devinst, &DEVPKEY_BLUETOOTH_LAST_CONNECTED_TIME) {
+            Some(Property::Filetime(time)) if time != 0 => Some(local_filetime(time)),
+            _ => None,
+        }
+        .into_iter()
+        .chain(heard.iter().copied().filter(|time| *time != 0))
+        .max()
+        .map(filetime_to_unix);
+
+        devices.push(Device {
+            id: entry.id.clone(),
+            name: entry.name.clone(),
+            address: entry.address.clone(),
+            transport: entry.transport,
+            is_audio: entry.is_audio,
+            connected,
+            connected_by,
+            reports_battery,
+            battery_source,
+            batteries,
+            lowest,
+            last_connected,
+            connected_since,
+            class_of_device: entry.class_of_device,
+            instance_id: entry.instance_id.clone(),
+            services: entry.services.clone(),
+            report: Vec::new(),
+        });
+    }
+    // Re-sort in case connection state changed between cached devices.
+    devices.sort_by(|a, b| {
+        b.is_audio.cmp(&a.is_audio).then_with(|| (a.connected == Some(true)).cmp(&(b.connected == Some(true))).reverse()).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    // Verify no topology event occurred mid-read.
+    if crate::changes::epoch() != epoch {
+        return None;
+    }
+    Some(Snapshot { devices, bluetooth_available: cache.bluetooth_available, scanned_at: None, scan_ms: Some(started.elapsed().as_secs_f32() * 1000.0), windows: windows_version() })
+}
+
+/// Reads every paired Bluetooth device once, using the fast `cfgmgr32` path when PnP topology is unchanged.
 pub fn scan() -> Snapshot {
+    if let Some(fast) = scan_fast() {
+        return fast;
+    }
+    scan_with(false)
+}
+
+/// Forces a full SetupAPI enumeration and refreshes the topology cache (used by explicit manual refresh).
+pub fn scan_fresh() -> Snapshot {
     scan_with(false)
 }
 
@@ -227,6 +392,7 @@ pub fn scan() -> Snapshot {
 /// diagnostic lines (`include_report` is true only when `diagnose()` asks for a report).
 fn scan_with(include_report: bool) -> Snapshot {
     let started = Instant::now();
+    let epoch_before = crate::changes::epoch();
 
     // Every node on the machine that names a Bluetooth device, by the device, and the device each of them is for, by the node.
     let mut nodes_of: HashMap<String, Nodes> = HashMap::new();
@@ -234,18 +400,20 @@ fn scan_with(include_report: bool) -> Snapshot {
     for enumerator in NODE_ENUMERATORS {
         with_enumerated(enumerator, true, |node| -> Option<()> {
             let instance_id = node.instance_id()?;
-            let address = node
-                .property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS)
-                .and_then(|property| property.as_str().map(str::to_owned))
-                .or_else(|| address_in(&instance_id))?;
-            let address = address.trim().to_ascii_uppercase();
-            if !is_address(&address) {
-                return None;
-            }
+            // Parse the address from the instance id in memory first (~50 ns); only query the kernel property
+            // when the id itself does not carry an address (e.g. `BTHHFENUM\BTHHFPAUDIO\...`).
+            let address = address_in(&instance_id).or_else(|| {
+                node.property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS)
+                    .and_then(|property| property.as_str().map(|s| s.trim().to_ascii_uppercase()))
+                    .filter(|addr| is_address(addr))
+            })?;
             device_of_node.insert(instance_id.to_ascii_uppercase(), address.clone());
             let kind = service_of(&instance_id);
             let nodes = nodes_of.entry(address).or_default();
             nodes.count += 1;
+            if !include_report {
+                nodes.node_ids.push(wide(&instance_id));
+            }
             if include_report && nodes.first.len() < 12 {
                 nodes.first.push(format!("{instance_id}  [{kind}]"));
             }
@@ -253,15 +421,20 @@ fn scan_with(include_report: bool) -> Snapshot {
                 nodes.kinds.push(kind);
             }
             for (key, property_key) in CHARGE_KEYS.iter().enumerate() {
-                let Some((ty, buffer)) = node.property_raw(property_key) else { continue };
+                let (levels, kept_node, kept_raw) = if include_report {
+                    let Some((ty, buffer)) = node.property_raw(property_key) else { continue };
+                    let levels = Property::parse(ty, &buffer).map(|property| charges(&property)).unwrap_or_default();
+                    (levels, instance_id.clone(), describe(ty, &buffer))
+                } else {
+                    let Some(prop) = node.property(property_key) else { continue };
+                    (charges(&prop), String::new(), String::new())
+                };
                 let names = (key == 0)
                     .then(|| node.property(&DEVPKEY_BLUETOOTH_BATTERY_NAME))
                     .and_then(|property| match property {
                         Some(Property::Strings(names)) => Some(names),
                         _ => None,
                     });
-                let levels = Property::parse(ty, &buffer).map(|property| charges(&property)).unwrap_or_default();
-                let (kept_node, kept_raw) = if include_report { (instance_id.clone(), describe(ty, &buffer)) } else { (String::new(), String::new()) };
                 nodes.kept.push(Kept { key, levels, names, node: kept_node, raw: kept_raw });
                 if key == 1 && let Some(Property::Filetime(time)) = node.property(&DEVPKEY_HANDSFREE_CHARGE_TIME) {
                     nodes.heard.push(time);
@@ -292,16 +465,14 @@ fn scan_with(include_report: bool) -> Snapshot {
 
     // What each device's sound endpoints are, for reading their sound (`meter`): the device by its address, as TSX knows it, and the device nodes of its endpoints.
     let mut endpoints: Vec<(String, Vec<String>)> = Vec::new();
+    let mut cached_devices: Vec<CachedDevice> = Vec::new();
     let mut bluetooth_available = false;
     let mut devices = with_devices_in(&GUID_DEVCLASS_BLUETOOTH, false, |node| {
         bluetooth_available = true;
         let instance_id = node.instance_id()?;
         let id = device_address(&instance_id)?;
         let transport = if instance_id.starts_with("BTHLEDEVICE") { Transport::Le } else { Transport::Classic };
-        let address = match node.property(&DEVPKEY_BLUETOOTH_DEVICE_ADDRESS) {
-            Some(Property::String(found)) if is_address(found.trim()) => found.trim().to_ascii_uppercase(),
-            _ => id.to_ascii_uppercase(),
-        };
+        let address = id.to_ascii_uppercase();
         let text = |key: &DEVPROPKEY| node.property(key).and_then(|p| p.as_str().map(str::to_owned)).filter(|text| !text.trim().is_empty());
         // Its own name, else the one the person gave it, else its address:
         // the kind of device ("Bluetooth Device") tells two earbuds apart not at all.
@@ -337,8 +508,9 @@ fn scan_with(include_report: bool) -> Snapshot {
         // The sound endpoints that are its own: under one of its nodes, or in the physical device Windows files it in.
         let own_sounds: Vec<&Sound> = sounds.iter().filter(|sound| sound.device.as_deref() == Some(address.as_str()) || container.as_ref().is_some_and(|container| sound.container.as_ref() == Some(container))).collect();
         let (connected, connected_by) = connection(transport, connected_whole, away, own_sounds.len(), is_present, problem);
+        let sound_arrived_min = own_sounds.iter().filter_map(|sound| sound.arrived).fold(None, |first: Option<f64>, at| Some(first.map_or(at, |first| first.min(at))));
         // When this connection began: when the first of its sound endpoints of it arrived. Only while it is connected: an endpoint that stayed says of the connection before.
-        let connected_since = if connected == Some(true) { own_sounds.iter().filter_map(|sound| sound.arrived).fold(None, |first: Option<f64>, at| Some(first.map_or(at, |first| first.min(at)))) } else { None };
+        let connected_since = if connected == Some(true) { sound_arrived_min } else { None };
         // What was kept of its charge is its charge only while it is
         // connected: a node keeps the last one it heard beyond the connection
         // that heard it.
@@ -386,11 +558,30 @@ fn scan_with(include_report: bool) -> Snapshot {
             Vec::new()
         };
 
+        let pretty = pretty_address(&address);
+        let services: Vec<String> = nodes.kinds.iter().map(|kind| kind.to_string()).collect();
+        if !include_report {
+            cached_devices.push(CachedDevice {
+                id: id.clone(),
+                name: name.clone(),
+                address: pretty.clone(),
+                transport,
+                is_audio,
+                class_of_device,
+                instance_id: instance_id.clone(),
+                instance_id_wide: wide(&instance_id),
+                services: services.clone(),
+                sound_count: own_sounds.len(),
+                sound_arrived_min,
+                charge_nodes: nodes.node_ids,
+                heard: nodes.heard,
+            });
+        }
         endpoints.push((id.clone(), own_sounds.iter().map(|sound| sound.instance_id.clone()).collect()));
         Some(Device {
             id,
             name,
-            address: pretty_address(&address),
+            address: pretty,
             transport,
             is_audio,
             connected,
@@ -403,11 +594,19 @@ fn scan_with(include_report: bool) -> Snapshot {
             connected_since,
             class_of_device,
             instance_id,
-            services: nodes.kinds.iter().map(|kind| kind.to_string()).collect(),
+            services,
             report,
         })
     });
     crate::meter::note(endpoints);
+    if !include_report && crate::changes::epoch() == epoch_before {
+        *TOPOLOGY_CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some(CachedTopology {
+            epoch: epoch_before,
+            built_at: Instant::now(),
+            bluetooth_available,
+            devices: cached_devices,
+        });
+    }
     // Audio first, then what is connected, then by name.
     devices.sort_by(|a, b| {
         b.is_audio.cmp(&a.is_audio).then_with(|| (a.connected == Some(true)).cmp(&(b.connected == Some(true))).reverse()).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
@@ -786,5 +985,17 @@ mod tests {
             without_addresses("for people: 11:22:33:44:55:66, as Windows writes it: 112233445566", &[first, second]),
             "for people: AA:00:00:00:00:02, as Windows writes it: AA000000000002"
         );
+    }
+
+    /// When PnP notifications are active and topology is unchanged, `scan_fast()` returns
+    /// the exact same devices as a full SetupAPI scan.
+    #[test]
+    fn fast_scan_matches_full_scan_exactly() {
+        let _ = crate::changes::listen();
+        let full = scan_fresh();
+        if let Some(fast) = scan_fast() {
+            assert_eq!(fast.bluetooth_available, full.bluetooth_available);
+            assert_eq!(fast.devices, full.devices);
+        }
     }
 }

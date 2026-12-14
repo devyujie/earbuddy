@@ -73,10 +73,9 @@ impl Bluetooth {
         *INTERVAL.lock().unwrap_or_else(PoisonError::into_inner) = Duration::from_secs(u64::from(seconds));
     }
 
-    /// Reads every device again now and resolves with what it read: the same
-    /// reading the periodic ones make.
+    /// Reads every device again now and resolves with what it read: always forces a full SetupAPI rescan.
     pub async fn refresh() -> Snapshot {
-        read().await;
+        read_with(true).await;
         global::<Snapshot>().get_untracked()
     }
 
@@ -201,7 +200,11 @@ async fn watch() {
 /// shares what it read when it differs from what it shared before: a reading
 /// that found the same devices wakes nothing.
 async fn read() {
-    let Ok((snapshot, desktop)) = blocking(|| (pnp::scan(), appearance::read())).await else {
+    read_with(false).await;
+}
+
+async fn read_with(fresh: bool) {
+    let Ok((snapshot, desktop)) = blocking(move || (if fresh { pnp::scan_fresh() } else { pnp::scan() }, appearance::read())).await else {
         return;
     };
     let scanned_at = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|since| since.as_secs_f64());
@@ -312,13 +315,25 @@ mod tests {
     #[test]
     #[ignore]
     fn times_a_reading() {
-        pnp::scan();
+        let _ = changes::listen();
+        let _ = pnp::scan_fresh();
         const READINGS: u32 = 50;
-        let mut most = 0.0f32;
-        let started = Instant::now();
+        let mut most_full = 0.0f32;
+        let started_full = Instant::now();
         for _ in 0..READINGS {
-            most = most.max(pnp::scan().scan_ms.unwrap_or(0.0));
+            most_full = most_full.max(pnp::scan_fresh().scan_ms.unwrap_or(0.0));
         }
-        println!("a reading: {:.3} ms on the average over {READINGS}, {most:.3} ms at the most", started.elapsed().as_secs_f32() * 1000.0 / READINGS as f32);
+        let avg_full = started_full.elapsed().as_secs_f32() * 1000.0 / READINGS as f32;
+
+        let mut most_fast = 0.0f32;
+        let started_fast = Instant::now();
+        for _ in 0..READINGS {
+            most_fast = most_fast.max(pnp::scan().scan_ms.unwrap_or(0.0));
+        }
+        let avg_fast = started_fast.elapsed().as_secs_f32() * 1000.0 / READINGS as f32;
+        println!(
+            "full scan: {avg_full:.3} ms avg (max {most_full:.3} ms) | fast cfgmgr32 scan: {avg_fast:.3} ms avg (max {most_fast:.3} ms) | speedup: {:.1}x",
+            avg_full / avg_fast.max(0.001)
+        );
     }
 }

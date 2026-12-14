@@ -20,8 +20,7 @@
 #![allow(non_snake_case)]
 
 use core::ffi::c_void;
-use std::sync::mpsc;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{mpsc, Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use crate::spectrum::{Analyser, BANDS, Shape};
@@ -206,23 +205,35 @@ pub fn endpoint_id(instance_id: &str) -> Option<&str> {
     last.starts_with('{').then_some(last)
 }
 
-/// The sound endpoints of each device, by the device's address, as the last reading of the devices found them.
-static ENDPOINTS: Mutex<Vec<(String, Vec<String>)>> = Mutex::new(Vec::new());
+/// The sound endpoints of each device, by the device's address, pre-converted to audio endpoint ids and wrapped in `Arc<[String]>` so 25 Hz polling allocates nothing.
+static ENDPOINTS: Mutex<Vec<(String, Arc<[String]>)>> = Mutex::new(Vec::new());
+
+fn empty_endpoints() -> Arc<[String]> {
+    static EMPTY: OnceLock<Arc<[String]>> = OnceLock::new();
+    Arc::clone(EMPTY.get_or_init(|| Arc::from(Vec::<String>::new())))
+}
 
 /// Notes what a reading found of every device: for each, the ids of the device nodes that are its sound endpoints. Which of them plays and which records is asked of the endpoint when it is opened, not read of its node.
 pub(crate) fn note(found: Vec<(String, Vec<String>)>) {
-    *ENDPOINTS.lock().unwrap_or_else(PoisonError::into_inner) = found;
+    let converted = found
+        .into_iter()
+        .map(|(address, nodes)| {
+            let ids: Vec<String> = nodes.iter().filter_map(|node| endpoint_id(node).map(str::to_owned)).collect();
+            (address, Arc::<[String]>::from(ids))
+        })
+        .collect();
+    *ENDPOINTS.lock().unwrap_or_else(PoisonError::into_inner) = converted;
 }
 
-/// The endpoints of the device with this address, by their ids as the audio interfaces name them, as the last reading found them.
-pub fn endpoints_of(address: &str) -> Vec<String> {
+/// The endpoints of the device with this address, by their ids as the audio interfaces name them, as the last reading found them. Zero-allocation `Arc` clone on every 40 ms poll.
+pub fn endpoints_of(address: &str) -> Arc<[String]> {
     ENDPOINTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .find(|(of, _)| of == address)
-        .map(|(_, found)| found.iter().filter_map(|node| endpoint_id(node).map(str::to_owned)).collect())
-        .unwrap_or_default()
+        .map(|(_, found)| Arc::clone(found))
+        .unwrap_or_else(empty_endpoints)
 }
 
 /// What one moment of sound was, from which a loudness is made: the sound before the volume, the volume as it is set, and of what the sound is made.
@@ -527,8 +538,8 @@ impl Open {
 
 /// The way to the thread that reads: what it is asked by, and what it answers by.
 struct Line {
-    /// Takes the ids of one ask; one is kept while it waits, and a second is not (who asks holds the way, and one at a time).
-    asked: mpsc::SyncSender<Vec<String>>,
+    /// Takes the ids of one ask as a shared `Arc<[String]>`, eliminating per-moment `Vec`/`String` cloning.
+    asked: mpsc::SyncSender<Arc<[String]>>,
     answered: mpsc::Receiver<Option<Heard>>,
 }
 
@@ -540,7 +551,7 @@ const IDLE: Duration = Duration::from_secs(2);
 
 /// Makes the thread that reads, and the way to it: `None` where the thread is not made.
 fn reader() -> Option<Line> {
-    let (asked, asks) = mpsc::sync_channel::<Vec<String>>(1);
+    let (asked, asks) = mpsc::sync_channel::<Arc<[String]>>(1);
     let (answer, answered) = mpsc::channel::<Option<Heard>>();
     std::thread::Builder::new()
         .name("earbuddy-sound".into())
@@ -559,12 +570,12 @@ fn reader() -> Option<Line> {
 }
 
 /// Reads one moment of what the endpoints with these ids play, as the thread that reads them does it, and says it as it was: the sound before the volume, the volume, and of what the sound is made. `None` where none of them is on the machine now. Named nothing, everything the thread has open is let go at the end of the moment. Thread-safe: the way to the thread is held by one ask at a time.
-pub fn sound(ids: &[String]) -> Option<Heard> {
+pub fn sound(ids: &Arc<[String]>) -> Option<Heard> {
     let mut way = READER.lock().unwrap_or_else(PoisonError::into_inner);
     // Closing when no reader thread is alive needs no thread to be spawned.
     if ids.is_empty() {
         if let Some(line) = way.take() {
-            if line.asked.send(Vec::new()).is_ok() {
+            if line.asked.send(empty_endpoints()).is_ok() {
                 let _ = line.answered.recv();
             }
         }
@@ -579,7 +590,7 @@ pub fn sound(ids: &[String]) -> Option<Heard> {
         let Some(line) = way.as_ref() else {
             return None;
         };
-        if line.asked.send(ids.to_vec()).is_ok() {
+        if line.asked.send(Arc::clone(ids)).is_ok() {
             if let Ok(answer) = line.answered.recv() {
                 return answer;
             }
@@ -587,6 +598,11 @@ pub fn sound(ids: &[String]) -> Option<Heard> {
         *way = None;
     }
     None
+}
+
+/// Releases any open audio endpoints without allocating.
+pub fn close_sound() {
+    let _ = sound(&empty_endpoints());
 }
 
 /// The sound of the moment as the home page's meter shows it: of what it is made, as the bands of its frequencies (`spectrum`; until 2026-12-14 a place for each of the last two seconds' moments, there being one loudness a moment); the level of the whole of it, followed up at once and let down slowly; and the volume as it was last read. How loud a band is taken to be is `loudness_of` with the volume of now, so that a turn of the knob or the mute moves the columns all together (until 2026-12-14 each moment carried the volume of its own time, read a sixteenth of the moments: the knob came in steps, and a mute went out of the columns one by one).
@@ -822,16 +838,17 @@ mod tests {
     /// Empty endpoint asks never spawn a reader thread, and missing endpoints reuse the existing thread instead of respawning.
     #[test]
     fn empty_or_missing_endpoints_do_not_spawn_extra_threads() {
-        assert!(sound(&[]).is_none());
+        let empty = empty_endpoints();
+        assert!(sound(&empty).is_none());
         assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_none());
         // Asking for a nonexistent endpoint creates one reader thread and keeps reusing it.
-        let fake = vec!["{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}".to_owned()];
+        let fake: Arc<[String]> = Arc::from(vec!["{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}".to_owned()]);
         assert!(sound(&fake).is_none());
         assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_some());
         assert!(sound(&fake).is_none());
         assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_some());
         // Closing tears down the reader cleanly.
-        assert!(sound(&[]).is_none());
+        close_sound();
         assert!(READER.lock().unwrap_or_else(PoisonError::into_inner).is_none());
     }
 
@@ -840,7 +857,7 @@ mod tests {
     #[test]
     #[ignore]
     fn reads_its_endpoints() {
-        let ids: Vec<String> = std::env::args().skip(1).filter_map(|node| endpoint_id(&node).map(str::to_owned)).collect();
+        let ids: Arc<[String]> = Arc::from(std::env::args().skip(1).filter_map(|node| endpoint_id(&node).map(str::to_owned)).collect::<Vec<_>>());
         let mut followed = Followed::new();
         let (mut taken, mut most) = (0u128, 0u128);
         for at in 0..250 {

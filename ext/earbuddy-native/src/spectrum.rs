@@ -104,15 +104,112 @@ impl Shape {
     }
 }
 
-/// What the transform is by: the order the samples are read in, and the turns each stage takes.
+/// Half the window size: a 2048-point real FFT is computed via a 1024-point complex FFT plus O(N/2) real unpack.
+const HALF: usize = WINDOW / 2;
+
+/// Precomputed bit-reversal and twiddle tables for the half-size complex FFT (`M = WINDOW / 2`)
+/// and the real-to-complex unpack stage (`k = 0..M`).
+struct RealTables {
+    /// Bit-reversal permutation for size `M = HALF`.
+    rev: Box<[usize]>,
+    /// Stage-contiguous twiddle factors for the size-`M` complex FFT (contiguous per butterfly stage for L1 cache locality).
+    stage_cos: Box<[f32]>,
+    stage_sin: Box<[f32]>,
+    /// Unpack twiddle factors `cos(-2*pi*k/WINDOW)` and `sin(-2*pi*k/WINDOW)` for `k = 0..HALF`.
+    unpack_cos: Box<[f32]>,
+    unpack_sin: Box<[f32]>,
+}
+
+impl RealTables {
+    fn of_window() -> RealTables {
+        let m = HALF;
+        let bits = m.trailing_zeros();
+        let rev: Vec<usize> = (0..m)
+            .map(|at| {
+                let mut flipped = 0;
+                for bit in 0..bits {
+                    flipped |= ((at >> bit) & 1) << (bits - 1 - bit);
+                }
+                flipped
+            })
+            .collect();
+        let mut stage_cos = Vec::with_capacity(m - 1);
+        let mut stage_sin = Vec::with_capacity(m - 1);
+        let mut len = 2usize;
+        while len <= m {
+            let half = len >> 1;
+            let step = -2.0 * std::f64::consts::PI / len as f64;
+            for k in 0..half {
+                let angle = step * k as f64;
+                stage_cos.push(angle.cos() as f32);
+                stage_sin.push(angle.sin() as f32);
+            }
+            len <<= 1;
+        }
+        let unpack_step = -2.0 * std::f64::consts::PI / WINDOW as f64;
+        let unpack_cos: Vec<f32> = (0..m).map(|k| (unpack_step * k as f64).cos() as f32).collect();
+        let unpack_sin: Vec<f32> = (0..m).map(|k| (unpack_step * k as f64).sin() as f32).collect();
+        RealTables {
+            rev: rev.into_boxed_slice(),
+            stage_cos: stage_cos.into_boxed_slice(),
+            stage_sin: stage_sin.into_boxed_slice(),
+            unpack_cos: unpack_cos.into_boxed_slice(),
+            unpack_sin: unpack_sin.into_boxed_slice(),
+        }
+    }
+}
+
+/// The half-size real FFT tables: made once.
+static REAL_TABLES: OnceLock<RealTables> = OnceLock::new();
+
+/// In-place complex FFT of length `HALF` using stage-contiguous twiddles for maximum cache locality.
+fn transform_half(re: &mut [f32; HALF], im: &mut [f32; HALF], tables: &RealTables) {
+    for (at, &to) in tables.rev.iter().enumerate() {
+        if to > at {
+            re.swap(at, to);
+            im.swap(at, to);
+        }
+    }
+    let mut tw_base = 0usize;
+    let mut len = 2usize;
+    while len <= HALF {
+        let half = len >> 1;
+        let cos = &tables.stage_cos[tw_base..tw_base + half];
+        let sin = &tables.stage_sin[tw_base..tw_base + half];
+        tw_base += half;
+        let mut start = 0usize;
+        while start < HALF {
+            let (re_lo, re_hi) = re[start..start + len].split_at_mut(half);
+            let (im_lo, im_hi) = im[start..start + len].split_at_mut(half);
+            for k in 0..half {
+                let wr = cos[k];
+                let wi = sin[k];
+                let rj = re_hi[k];
+                let ij = im_hi[k];
+                let xr = rj * wr - ij * wi;
+                let xi = rj * wi + ij * wr;
+                let ri = re_lo[k];
+                let ii = im_lo[k];
+                re_hi[k] = ri - xr;
+                im_hi[k] = ii - xi;
+                re_lo[k] = ri + xr;
+                im_lo[k] = ii + xi;
+            }
+            start += len;
+        }
+        len <<= 1;
+    }
+}
+
+/// Reference general-length complex FFT tables (kept for unit tests).
+#[cfg(test)]
 struct Tables {
-    /// For each place, the place whose bits are the reverse of its own.
     rev: Vec<usize>,
-    /// The cosine and the sine of `place` turns of the circle's `n`th part, for each place.
     cos: Vec<f32>,
     sin: Vec<f32>,
 }
 
+#[cfg(test)]
 impl Tables {
     fn of(n: usize) -> Tables {
         let bits = n.trailing_zeros();
@@ -130,10 +227,7 @@ impl Tables {
     }
 }
 
-/// The tables of the window: made once.
-static TABLES: OnceLock<Tables> = OnceLock::new();
-
-/// The Fourier transform of as many samples as the tables are of, in place, real and imaginary part apart: samples in, frequencies out, each a complex number in the order of its frequency.
+#[cfg(test)]
 fn transform(re: &mut [f32], im: &mut [f32], tables: &Tables) {
     let n = re.len();
     for (at, &to) in tables.rev.iter().enumerate() {
@@ -144,7 +238,6 @@ fn transform(re: &mut [f32], im: &mut [f32], tables: &Tables) {
     }
     let cos = &tables.cos;
     let sin = &tables.sin;
-    // Each stage joins what the one before it made, in pairs as long as the stage's half.
     let mut len = 2;
     while len <= n {
         let half = len >> 1;
@@ -196,9 +289,9 @@ pub struct Analyser {
     taper: Box<[f32]>,
     /// `(2.0 / spread)^2`, precomputed so each band computes `10 * log10(max_sq * inv_spread_sq)` without per-bin `sqrt`.
     inv_spread_sq: f32,
-    /// The transform's two parts, made once.
-    real: Box<[f32]>,
-    imaginary: Box<[f32]>,
+    /// Half-size complex FFT working buffers (`HALF = 1024`, fits cleanly in L1 cache).
+    real: Box<[f32; HALF]>,
+    imaginary: Box<[f32; HALF]>,
     /// For the developer only (the probe in `meter`): the last window's bands before they are followed.
     #[cfg(test)]
     raw: Box<[f32]>,
@@ -231,8 +324,8 @@ impl Analyser {
             bands: vec![0.0; BANDS].into_boxed_slice(),
             taper: taper.into_boxed_slice(),
             inv_spread_sq: inv_spread * inv_spread,
-            real: vec![0.0; WINDOW].into_boxed_slice(),
-            imaginary: vec![0.0; WINDOW].into_boxed_slice(),
+            real: Box::new([0.0; HALF]),
+            imaginary: Box::new([0.0; HALF]),
             #[cfg(test)]
             raw: vec![0.0; BANDS].into_boxed_slice(),
         }
@@ -413,27 +506,70 @@ impl Analyser {
             self.bands_quiet = !still_active;
             return;
         }
-        let tables = TABLES.get_or_init(|| Tables::of(WINDOW));
-        // Copy the ring buffer in two contiguous slices to avoid per-sample modulo.
-        let tail = WINDOW - self.at;
-        for (dst, (&sample, &taper)) in self.real[..tail].iter_mut().zip(self.samples[self.at..].iter().zip(self.taper[..tail].iter())) {
-            *dst = sample * taper;
+        let tables = REAL_TABLES.get_or_init(RealTables::of_window);
+        // Pack 2048 Hann-windowed real samples as 1024 complex pairs: `z[m] = x[2m] + i*x[2m+1]`.
+        let samples = &*self.samples;
+        let taper = &*self.taper;
+        let at = self.at;
+        const MASK: usize = WINDOW - 1;
+        if at & 1 == 0 {
+            // Even offset: both segments align on pairs so we avoid per-sample modulo completely.
+            let tail_pairs = (WINDOW - at) >> 1;
+            for m in 0..tail_pairs {
+                let s = at + (m << 1);
+                let t = m << 1;
+                self.real[m] = samples[s] * taper[t];
+                self.imaginary[m] = samples[s + 1] * taper[t + 1];
+            }
+            let head_pairs = at >> 1;
+            for m in 0..head_pairs {
+                let s = m << 1;
+                let t = (tail_pairs + m) << 1;
+                self.real[tail_pairs + m] = samples[s] * taper[t];
+                self.imaginary[tail_pairs + m] = samples[s + 1] * taper[t + 1];
+            }
+        } else {
+            for m in 0..HALF {
+                let t = m << 1;
+                let s0 = (at + t) & MASK;
+                let s1 = (s0 + 1) & MASK;
+                self.real[m] = samples[s0] * taper[t];
+                self.imaginary[m] = samples[s1] * taper[t + 1];
+            }
         }
-        for (dst, (&sample, &taper)) in self.real[tail..].iter_mut().zip(self.samples[..self.at].iter().zip(self.taper[tail..].iter())) {
-            *dst = sample * taper;
-        }
-        self.imaginary.fill(0.0);
-        transform(&mut self.real, &mut self.imaginary, tables);
+        transform_half(&mut self.real, &mut self.imaginary, tables);
         let inv_spread_sq = self.inv_spread_sq;
+        let re = &*self.real;
+        let im = &*self.imaginary;
+        let ucos = &*tables.unpack_cos;
+        let usin = &*tables.unpack_sin;
         let mut still_active = false;
         for band in 0..BANDS {
             let start = self.edges[band];
             let end = self.edges[band + 1];
             let mut max_sq = 0.0f32;
             for k in start..end {
-                let r = self.real[k];
-                let im = self.imaginary[k];
-                let mag_sq = r * r + im * im;
+                let mag_sq = if k < HALF {
+                    // Unpack exact bin `k` of the 2048-point real FFT in registers without storing a 2048-element output buffer.
+                    let c = HALF - k;
+                    let rk = re[k];
+                    let ik = im[k];
+                    let rc = re[c];
+                    let ic = im[c];
+                    let er = 0.5 * (rk + rc);
+                    let ei = 0.5 * (ik - ic);
+                    let or = 0.5 * (ik + ic);
+                    let oi = 0.5 * (rc - rk);
+                    let wr = ucos[k];
+                    let wi = usin[k];
+                    let xr = er + (or * wr - oi * wi);
+                    let xi = ei + (or * wi + oi * wr);
+                    xr * xr + xi * xi
+                } else {
+                    // Nyquist bin (`k == HALF`).
+                    let nyq = re[0] - im[0];
+                    nyq * nyq
+                };
                 if mag_sq > max_sq {
                     max_sq = mag_sq;
                 }
@@ -659,5 +795,40 @@ mod tests {
         batched.analyze();
         assert!(!batched.bands_quiet);
         assert!(batched.bands().unwrap()[band_of(1_000.0)] > 85.0);
+    }
+
+    #[test]
+    fn half_size_real_fft_matches_full_complex_fft_across_all_bins() {
+        let samples: Vec<f32> = (0..WINDOW).map(|i| (((i * 13 + 5) % 29) as f32 - 14.0) / 14.0).collect();
+        // Full 2048-point complex FFT reference.
+        let full_tables = Tables::of(WINDOW);
+        let mut full_re = samples.clone();
+        let mut full_im = vec![0.0f32; WINDOW];
+        transform(&mut full_re, &mut full_im, &full_tables);
+
+        // Half-size 1024-point real-to-complex FFT + unpack.
+        let real_tables = RealTables::of_window();
+        let mut re = Box::new([0.0f32; HALF]);
+        let mut im = Box::new([0.0f32; HALF]);
+        for m in 0..HALF {
+            re[m] = samples[m * 2];
+            im[m] = samples[m * 2 + 1];
+        }
+        transform_half(&mut re, &mut im, &real_tables);
+        for k in 1..HALF {
+            let c = HALF - k;
+            let er = 0.5 * (re[k] + re[c]);
+            let ei = 0.5 * (im[k] - im[c]);
+            let or = 0.5 * (im[k] + im[c]);
+            let oi = 0.5 * (re[c] - re[k]);
+            let wr = real_tables.unpack_cos[k];
+            let wi = real_tables.unpack_sin[k];
+            let xr = er + (or * wr - oi * wi);
+            let xi = ei + (or * wi + oi * wr);
+            assert!((xr - full_re[k]).abs() < 0.01 && (xi - full_im[k]).abs() < 0.01, "bin {k}: ({xr}, {xi}) vs ({}, {})", full_re[k], full_im[k]);
+        }
+        // Nyquist bin.
+        let nyq = re[0] - im[0];
+        assert!((nyq - full_re[HALF]).abs() < 0.01 && full_im[HALF].abs() < 0.01, "nyquist: {nyq} vs ({}, {})", full_re[HALF], full_im[HALF]);
     }
 }
