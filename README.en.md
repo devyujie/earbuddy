@@ -80,7 +80,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## It updates itself
 
-- **A look when it starts and every six hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. To look yourself, press “Check now” on the About page.
+- **A look when it starts and every three hours while it runs.** A newer version is downloaded in the background, with its progress bar at the foot of the sidebar from the start on. Once it is in, the app restarts into it when its window is away, or waits for Restart when the window is open. To look yourself, press “Check now” on the About page.
 - **A look the app makes on its own disturbs no one.** Window shown or away, it shows no word and sends no notice; only when there is an update does the card come up at the foot of the sidebar.
 - **A version that changes the interface alone comes as an OTA update.** The new code is a signed package of a few hundred kilobytes that the next start runs, with nothing installed; should the new code fail as it starts, the app goes back to what it ran before.
 - **A proxy first, straight out where it does not answer.** Where Windows names a proxy, the update is fetched through it; where it does not answer, straight out.

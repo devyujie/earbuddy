@@ -97,6 +97,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 首页右上角不再显示“状态记于几点”：它是上一次发现设备变化的时刻，容易看成当前时间。
 - 时刻按系统的时钟来写：系统的时区，系统的 12 或 24 小时制。今天和昨天的只写“今天 16:48”“昨天 21:14”，更早的写“12月5日 21:14”，不是今年的才带年份；英文是 “Today, 4:48 PM”“Dec 5, 4:48 PM”。首页、侧栏和设备页用的是同一套写法。
 - 耳机连上或断开当场反映出来，不再等下一次读取：读取间隔设成 30 秒、1 分钟时，托盘、首页和侧栏也马上跟着变。
+- 自动检查更新从运行期间每 6 小时一次改成每 3 小时一次。
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、复制诊断信息两个弹窗背后，页面和设置搜索一样模糊并压暗。
@@ -160,6 +161,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 - The home page's title no longer says when the state was noted: it was the moment of the last change, and read as the time now.
 - A moment is written by the clock of the system: its time zone, and 12 or 24 hours as the system counts them. Today's and yesterday's are their time alone (“今天 16:48”, “昨天 21:14”), an earlier one its date (“12月5日 21:14”), with the year where it is not this one's; in English “Today, 4:48 PM” and “Dec 5, 4:48 PM”. The home page, the sidebar and the devices page all write it the same way.
 - As earbuds connect or disconnect that shows at once, not at the next reading: with the interval at 30 seconds or at a minute, the tray, the home page and the sidebar change with them.
+- The automatic look for an update comes every three hours while the app runs, where it came every six.
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.

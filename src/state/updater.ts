@@ -108,8 +108,8 @@ const START_DELAY_MS = 2000;
 /** Milliseconds at the least between two words of a download's progress. */
 const PROGRESS_MS = 100;
 
-/** Milliseconds between two looks while the app runs. */
-const AGAIN_MS = 6 * 60 * 60 * 1000;
+/** Milliseconds between two looks while the app runs: three hours (until 2026-12-14 six). */
+const AGAIN_MS = 3 * 60 * 60 * 1000;
 
 /** Whether the setting has the app look for an update. */
 const looking = computed(() => settings().checkUpdates);
