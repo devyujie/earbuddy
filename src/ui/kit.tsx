@@ -515,8 +515,21 @@ interface Column {
   width?: number;
 }
 
-/** The four columns of a device table: the device and the charge share what is left (the charge takes more, for a sentence), the state and the date are fixed. The state's is wide enough for its longest short word, "Waiting for charge". */
-const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 132 }, { grow: 4 }, { width: 136 }];
+/**
+ * The four columns of a device table: the device and the charge share what is
+ * left, the charge a little more, for three charges and their names; the state
+ * and the date keep widths of their own. The state's is wide enough for its
+ * longest short word, "Waiting for charge". The date's is wide enough for a
+ * moment as long as the page writes one, on one line: in English and in Korean,
+ * by twelves, the date of another year with its time is 151 to 158 points (read
+ * on 2026-12-14), where 129 and fewer in Chinese and Japanese. (Until then the
+ * date had 136 points, and the longer ones went on to a second line; and the
+ * charge took more of what was left, for a sentence said where no charge was
+ * read. The owner had the sentence be a stroke, that the date might have the
+ * room. A column as wide as what each row holds was tried first and was wrong:
+ * the rows' columns then began at different places.)
+ */
+const COLUMNS: readonly Column[] = [{ grow: 4 }, { width: 132 }, { grow: 5 }, { width: 160 }];
 const column = (at: number): ViewStyle => {
   const spec = COLUMNS[at];
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };

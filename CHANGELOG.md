@@ -4,6 +4,20 @@
 
 Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+<!-- zh -->
+
+### 体验优化
+
+- 设备页里没连接的耳机，电量一栏写一个“-”，原来是一句“连接并上报电量后显示在这里”。上次连接一栏加宽了，较早的日期和时间写在同一行里，不再折到第二行。
+
+<!-- en -->
+
+### Improvements
+
+- On the Devices page an earbud that is away has a stroke where its charge will be, where a sentence stood before. When it was last connected is wider now, so the date of an earlier day and its time stay on one line.
+
 ## [1.3.0] - 2026-12-14
 
 <!-- zh -->
