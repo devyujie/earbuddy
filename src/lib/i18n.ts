@@ -1,4 +1,4 @@
-import { locale } from "nsh";
+import { computed, locale } from "nsh";
 import { chosen } from "../state/settings";
 
 /**
@@ -14,21 +14,30 @@ export type Tongue = "zh" | "en" | "ja" | "ko";
 const tongueOf = (tag: string): Tongue => (/^zh/i.test(tag) ? "zh" : /^ja/i.test(tag) ? "ja" : /^ko/i.test(tag) ? "ko" : "en");
 
 /**
- * The language the app is shown in. It follows that setting alone, not the
- * settings as one record: every line of the app's words is read again as
- * the language changes, and none of them is when another setting does.
+ * The language the app is shown in. Memoized as a `computed` so hundreds of
+ * `s()` calls per render share a single locale lookup and regex check, and
+ * recompute only when `chosen.language()` or the system `locale()` changes.
  */
-export const tongue = (): Tongue => {
+export const tongue = computed<Tongue>(() => {
   const language = chosen.language();
   return language === "system" ? tongueOf(locale()) : language;
-};
+});
 
 /** Whether the app is shown in Chinese: where, in English, a comma goes between a date and a time, and "Today" is capitalized. */
 export const zh = (): boolean => tongue() === "zh";
 
-/** The same words in the four languages, in the one shown. */
+/** The same words in the four languages, in the one shown (zero temporary object allocation). */
 export function t(zhText: string, enText: string, jaText: string, koText: string): string {
-  return { zh: zhText, en: enText, ja: jaText, ko: koText }[tongue()];
+  switch (tongue()) {
+    case "zh":
+      return zhText;
+    case "ja":
+      return jaText;
+    case "ko":
+      return koText;
+    default:
+      return enText;
+  }
 }
 
 /** A line of the app's words: Chinese, English, Japanese, Korean. */
@@ -254,8 +263,8 @@ export const WEEKDAYS: Record<Tongue, readonly string[]> = {
 
 /** `strings[key]` in the app's language, `{n}` and the other names filled in from `values`. */
 export function s(key: keyof typeof strings, values?: Record<string, string | number>): string {
-  const entry = strings[key];
-  let text: string = entry[tongue()];
-  for (const [name, value] of Object.entries(values ?? {})) text = text.replaceAll(`{${name}}`, String(value));
+  let text: string = strings[key][tongue()];
+  if (values === undefined) return text;
+  for (const name in values) text = text.replaceAll(`{${name}}`, String(values[name]));
   return text;
 }
