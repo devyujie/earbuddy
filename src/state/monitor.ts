@@ -216,7 +216,7 @@ export async function refreshDevices(): Promise<void> {
 }
 
 /** The loudness of the earbuds' sound as last read: nothing at all, until Rust read it. */
-const NOTHING_PLAYED: Loudness = { moments: [], level: 0 };
+const NOTHING_PLAYED: Loudness = { bands: [], gainDb: 0, muted: false, level: 0 };
 let put: Accessor<Loudness> = () => NOTHING_PLAYED;
 
 /** What the followed earbuds put out, moment by moment, for the home page's meter (`SoundMeter`): empty while no device is followed. */

@@ -10,6 +10,7 @@ mod meter;
 mod net;
 mod output;
 mod pnp;
+mod spectrum;
 mod tray;
 mod update;
 mod win32;
@@ -297,7 +298,9 @@ mod tests {
             let cost = read.elapsed();
             followed.push(heard);
             if at % 10 == 0 {
-                println!("{:5.1} dB ({:4} µs)  {}", followed.level(), cost.as_micros(), followed.moments().rev().take(24).map(|moment| moment.map(|moment| format!("{moment:4.0}")).unwrap_or_else(|| "   .".into())).collect::<Vec<_>>().join(" "));
+                // Each band from the lowest as a bar as long as it is loud, of the fullest's fifty.
+                let bars = followed.bands().iter().map(|loud| format!("|{}", "#".repeat((loud / 2.0) as usize))).collect::<String>();
+                println!("{:5.1} dB ({:4} µs)  {}", followed.level(), cost.as_micros(), bars);
             }
             std::thread::sleep(meter::MOMENT.saturating_sub(read.elapsed()));
         }

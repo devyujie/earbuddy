@@ -1,33 +1,51 @@
-import { Text, View, createAnimatedValue, cleanup, effect, lifecycle, token, untracked, Easing, type Accessor } from "nsh";
-import { Bar, Grid, Plot } from "nsh/base/plot";
+import { Text, View, createAnimatedValue, cleanup, effect, lifecycle, signal, token, untracked, windowSize, Easing, type Accessor, type AnimatedValue, type Signal } from "nsh";
 import { s } from "../lib/i18n";
 import { motion } from "../state/appearance";
-import { page } from "../state/app";
 import { followOutput, monitor, output } from "../state/monitor";
+import { SIDE } from "./charge";
 import { Icon } from "./kit";
 
 /**
- * What the earbuds play, at the right of their ring on the home page: the
- * loudness of the last two seconds as fixed vertical columns that jump where
- * the sound takes them, the line over which they are taken to be loud, and
- * above it how it stands, a mark with a word, and the loudness of the moment
- * in decibels. It stands on the paper as it is, in no card (2026-12-12).
+ * What the earbuds play, at the right of their ring on the home page: what
+ * the sound of the moment is made of, as fixed vertical columns, one for each
+ * band of frequencies from the lowest at the left; the line over which the
+ * earbuds are taken to be loud; above them how it stands, a mark with a word,
+ * and the loudness of the moment in decibels. It stands on the paper as it
+ * is, in no card (2026-12-12).
  *
  * The loudness is an estimate Rust makes of what Windows says is being
  * played and how high the volume is (`meter.rs`); the computer has no ear.
- * It is read from the moment this is made, and only while it can be seen:
- * the home page, in a window that is on the screen, the earbuds connected.
- * As the meter goes (the window closed, or the earbuds gone), the reading
- * is let go of with it.
+ * The bands are of the sound itself, as the system mixes it for the earbuds
+ * (`spectrum.rs`: a stream Windows gives of what an endpoint that plays is
+ * sent, the microphone untouched), and a bass drum and a cymbal move
+ * different columns. Rust reads both while the window is open and the
+ * earbuds are connected, whatever page the window shows (`readOutput`).
  *
- * The columns are `nsh/base`'s plot: each shows a moment of the last two
- * seconds, drawn as a column from the scale's floor to its loudness; one
- * over the line takes the warning colour and the others the colour of what
- * is fine. Their places are fixed and only their heights change. (Until
- * 2026-12-12 they were the two seconds in order, moving on a step each time:
- * the owner had asked for bars that stand and jump, "固定条数，上下跳动",
- * not a line travelling left.) They are set 25 times a second, with every
- * reading, and only the plot is asked to draw again for them.
+ * How a column is placed (2026-12-14, on real sound: the owner's music as
+ * the probe in `meter.rs` read it, and his word on the first way, "感觉现在
+ * 波形跳的有点平稳了  没有看到类似音乐播放器那种跳动"). The loudest band's
+ * column stands at the meter's reading, the number; every other as far down
+ * as it is quieter than that band. So the columns are the shape of the
+ * sound, and each band's changes are seen whole: a band moves by 3 to 5
+ * decibels from one reading to the next, which is 2 or 3 points on the
+ * reading's own scale and a twelfth of the plot here. The reading is with
+ * the volume of now (`gainDb`, `muted`), so a turn of the knob and the mute
+ * move the columns all together, and the loudest column crosses the line
+ * just as the word says Loud. The warning colour is said of the sound as a
+ * whole, as the word and the number are, and the row takes it together.
+ * (Tried first: each band with the volume of now added, on the reading's
+ * scale. At a low volume it stood under a quarter of the plot, and the high
+ * bands, which are 30 decibels under the low ones, were not drawn at all.
+ * Until 2026-12-14 a column was how loud the sound was at one of the last
+ * two seconds' moments, so the differences between the columns were of when,
+ * not of what; the owner found them all alike, "各个声调的都一样".)
+ *
+ * The columns do not jump to what was read. Each is drawn its whole height
+ * and brought to its share of it by a spring the runtime plays frame by
+ * frame (a transform: no layout of it again, and nothing of the app's own
+ * per frame): up quickly, down more slowly, and out together where the sound
+ * is muted. Rust reads 25 times a second, and each reading only says where
+ * the columns are to go.
  *
  * It comes in from nothing as the earbuds connect, a little way up from
  * below, and goes out to nothing as they go; `fading` says it is going.
@@ -45,44 +63,82 @@ export const SOUND_OUT_MS = 150;
 /** The sound's way in: quick, then easing to a stop. */
 const COMING = Easing.bezier(0.22, 1, 0.36, 1);
 
+/**
+ * How many columns there are, a band of frequencies each, as Rust cuts the
+ * sound (`spectrum.rs`): from 50 Hz in the lowest to 16 kHz in the highest,
+ * each band as many times as wide as the one before it.
+ */
+const COLUMNS = 24;
+
 /** How the sound stands: nothing plays, it is fine, or it is over the line. */
 type Standing = "quiet" | "ok" | "loud";
 
-/** One moment of sound as the plot reads a row: its loudness (`null` where none was read), and whether it is over the line. */
-interface Moment {
-  moment: number | null;
-  over: boolean;
+/**
+ * How tall the block's head is (the title, the state under it), how far the
+ * columns stand below it, and so how tall the columns are: the whole block is
+ * as tall as the ring beside it (`SIDE`), its head at the ring's top and the
+ * columns' feet at the ring's bottom (2026-12-14: the owner asked for the two
+ * to be one height, "首页的耳机和波形图 高度对齐吧"; the block stood 156
+ * points, its head 10 below the ring's top and its feet 18 past its bottom).
+ * The ring's own line stands below it, and nothing stands below the columns.
+ */
+const HEAD = 40;
+const BETWEEN = 12;
+const PLOT = SIDE - HEAD - BETWEEN;
+/** The room the line's number takes beside the columns: the number's line is set down from the top as far as the line is. */
+const LABEL_ROOM = 16;
+/** Where the line stands from the top of the plot. */
+const LINE_AT = (PLOT * (FULLEST - LINE)) / (FULLEST - FLOOR);
+/** How wide the sound is in the window as it opens, and in one as wide as it goes: it stands at the right of the page, the ring at the left (`Home`). In one as it opens 390 (2026-12-12: stretched with the page it crowded it; 440 was too wide and 360 a touch too narrow, the owner said); in a wider window it grows with it, to 640 where the page's content is at its widest (2026-12-14: in a maximized window 390 left the half of the page empty, the owner said, "全屏时候更宽点"). */
+const WIDTH = 390;
+const WIDEST = 640;
+/** The window's width at which the sound is `WIDTH`. */
+const OPENED_AT = 1040;
+/** How wide the sound is for a window `opened` points wide. */
+const breadthAt = (opened: number): number => Math.max(WIDTH, Math.min(WIDEST, WIDTH + (opened - OPENED_AT) * 0.5));
+
+/** A column's share of the plot's height for the meter's reading: nothing under the floor, and the fullest the whole of it. Where the sound fades out, the last few decibels above the floor are nothing to see: a column that stood a few points high while the meter said Quiet looked wrong (2026-12-14), so under the floor and three more a column is not drawn. */
+const BARELY = 3;
+/** How the decibels above the floor spread over the plot's height: linear would keep real music low (as read on 2026-12-14 with the owner's: 41 to 63 decibels, which stood in the lower half, and he asked for more amplitude, "能幅度大一点吗"); to this power the middle of the scale stands higher, while nothing, the fullest, and the line's place are where they were. */
+const RAISED = 0.6;
+const share = (loudness: number): number => (loudness < FLOOR + BARELY ? 0 : Math.pow(Math.max(0, Math.min(1, (loudness - FLOOR) / (FULLEST - FLOOR))), RAISED));
+/** How far below the loudest band a band's column goes from the loudest's height to nothing, in decibels (real music: its high bands stand 25 to 40 under its low ones, as read on 2026-12-14; at 45 the lowest of them are still a sliver), and how that way curves: to 1.15, that the bands near the top are told apart more than those near the foot. */
+const SPAN = 45;
+const STEEP = 1.15;
+const below = (how: number): number => Math.pow(Math.max(0, Math.min(1, 1 + how / SPAN)), STEEP);
+
+/** How a column takes a new height: springs with no overshoot, as the runtime plays them. Up, it keeps up with the sound; down, it lets itself go a little more slowly, as a beat goes by; and where nothing is played or the sound is muted, it goes out with the others and at once, not one by one. A new height comes 25 times a second, and each one takes over from the last, keeping the column's speed. (2026-12-14, by the owner's eye: at 420 and 170 it lagged a beat; at 1500 and 340 he found it hard, "太硬"; 650 and 240 is between.) */
+const UP = { stiffness: 650, damping: 52 };
+const DOWN = { stiffness: 240, damping: 36 };
+const OUT = { stiffness: 800, damping: 58 };
+
+/** One column of the meter: which band it shows, what moves it, and the height it was last sent to. */
+interface Column {
+  at: number;
+  size: AnimatedValue;
+  wanted: number;
 }
 
-/** How tall the columns' plot is, in points, and the room its number takes beside it: the number's line is set down from the plot's top as far as the line is. A little shorter than the ring, so the whole block stands about as tall as the ring does. */
-const PLOT = 104;
-const LABEL_ROOM = 16;
-/** How wide the sound is at the most. It stands at the right of the page, the ring at the left (`Home`), and keeps its width and its columns' density wherever the window is wider (2026-12-12: stretched with the page it crowded it; 440 was too wide and 360 a touch too narrow, the owner said). */
-const WIDTH = 390;
+/** How much a loudness has to differ by for a column to be sent on again: a fiftieth of the plot, which no eye follows. */
+const STEP = 0.02;
 
 /**
- * Which moment of the last two seconds each column shows, the columns from
- * the left: how many readings back (Rust reads every 40 ms and keeps 48).
- * The columns keep these places; the moments are shuffled among them, and no
- * two of them are next to each other in time, so that each column jumps with
- * the sound and none hands its height on to the next, as a line moving left
- * would. There is one loudness a moment (the computer has no ear for
- * pitches), so the differences between the columns are of when, not of what.
+ * Has Rust read what the tray's earbuds play for as long as what calls it
+ * lives, which is the window: whatever page the window shows (2026-12-14:
+ * it was read on the home page alone, and coming back to the meter its
+ * columns stood up again one by one, which the owner did not care for). The
+ * window gone to the tray, or shown as none, and the earbuds gone, end it.
+ * Call once, inside the window.
  */
-const PAST = [13, 41, 3, 27, 47, 9, 33, 0, 21, 37, 15, 5, 29, 45, 19, 7, 43, 25, 11, 35, 17, 31, 23, 39];
-
-/** One row per column of the meter: the loudness of the moment it shows (`null` where none was read for it yet, or where there are fewer readings than it is back) and whether it is over the line. */
-const moments = (): Moment[] => {
-  const heard = output().moments;
-  const newest = heard.length - 1;
-  return PAST.map((back) => {
-    const moment = newest - back >= 0 ? heard[newest - back] : null;
-    return { moment, over: moment !== null && moment >= LINE };
+export function readOutput(): void {
+  effect(() => {
+    const now = lifecycle() !== "background" ? monitor.tray().device : null;
+    const followed = now !== null && now.id !== "" && now.connected === true ? now.id : "";
+    untracked(() => void followOutput(followed));
   });
-};
-
-/** The columns' colours by how their moment stands, in the appearance shown. */
-const colours = () => ({ type: "ordinal" as const, domain: ["ok", "loud"], range: [token("ok-mark"), token("warn-mark")] });
+  // The window gone takes its reading with it. The effect above asks only as it runs again, and with the window closed nothing runs it: the reading went on in the tray (2026-12-12).
+  cleanup(() => void followOutput(""));
+}
 
 /** The mark of each standing. */
 const MARK = (standing: Standing): { icon: "check-circle" | "warning"; tone: "ok-mark" | "warn-mark" } =>
@@ -91,14 +147,38 @@ const MARK = (standing: Standing): { icon: "check-circle" | "warning"; tone: "ok
 export function SoundMeter(props: { fading: Accessor<boolean> }) {
   const level = () => output().level;
   const standing = (): Standing => (level() >= LINE ? "loud" : level() < FLOOR ? "quiet" : "ok");
-  // Rust reads the outputs of the earbuds the tray follows from the moment this is made, and only while it can be seen: on another page, with the window away (in the tray), or the earbuds gone, nothing is read.
+  // Each reading says where the columns are to go: the shape of the sound as far up as the reading.
+  const columns: Column[] = Array.from({ length: COLUMNS }, (_, at) => ({ at, size: createAnimatedValue(0), wanted: 0 }));
+  // Whether the sound is over the line, said once of the whole of it: the columns take the warning colour together, as the word and the number do.
+  const over = signal(false);
+  // How wide the window is, brought to where the block's width is read.
+  const breadth = signal(breadthAt(windowSize().width));
   effect(() => {
-    const now = page() === "home" && lifecycle() !== "background" ? monitor.tray().device : null;
-    const followed = now !== null && now.id !== "" && now.connected === true ? now.id : "";
-    untracked(() => void followOutput(followed));
+    const now = breadthAt(windowSize().width);
+    untracked(() => breadth.set(now));
   });
-  // The meter gone takes its reading with it. The effect above asks only as it runs again, and with the window closed (the app in the tray alone) nothing runs it: the reading went on there, every moment, for as long as the earbuds stayed connected (2026-12-12).
-  cleanup(() => void followOutput(""));
+  effect(() => {
+    const now = output();
+    // Over the line is said of the moment's loudness, and left again a little under it: a sound that stands about the line does not change colour with each reading.
+    const loud = !now.muted && level() >= (over() ? LINE - 3 : LINE);
+    if (loud !== over()) over.set(loud);
+    // Rust's bands, or where there are none (the stream but just opened, or a sound of a shape it does not keep) the loudness of the whole in every column. The reading, which is with the volume of now, says how high the loudest column stands.
+    const bands = now.bands.length === COLUMNS;
+    const top = Math.max(...now.bands);
+    const utmost = share(level());
+    for (const column of columns) {
+      const loudness = !now.muted && utmost > 0 ? (bands ? utmost * below(now.bands[column.at] - top) : utmost) : 0;
+      if (Math.abs(loudness - column.wanted) < STEP) continue;
+      const to = loudness === 0 ? 0 : Math.round(loudness / STEP) * STEP;
+      const up = to > column.wanted;
+      column.wanted = to;
+      // Not waited for: the next reading takes over from this one where it has got to.
+      void column.size.spring(to, to === 0 ? OUT : up ? UP : DOWN);
+    }
+  });
+  cleanup(() => {
+    for (const column of columns) void column.size.stop();
+  });
   // While it goes out, the word of the moment before stays: the earbuds are away already, and to say so here for a blink would only flicker.
   let lastWord = "";
   let lastNumber = "";
@@ -128,7 +208,7 @@ export function SoundMeter(props: { fading: Accessor<boolean> }) {
   });
 
   return (
-    <View testID="sound" class="ml-14 min-w-0 flex-1" style={{ maxWidth: WIDTH, opacity: seen, transform: [{ translateY: rise }] }}>
+    <View testID="sound" class="ml-14 min-w-0 flex-1" style={{ maxWidth: breadth(), opacity: seen, transform: [{ translateY: rise }] }}>
       <View class="flex-row items-end justify-between" testID="sound-state">
         <View class="flex-col">
           <Text class="text-xs leading-4 text-muted-foreground">{s("sound")}</Text>
@@ -148,13 +228,21 @@ export function SoundMeter(props: { fading: Accessor<boolean> }) {
           </Text>
         </View>
       </View>
-      {/* The columns as wide as the room between them (the owner found them too close together, 2026-12-12), and the line's number at the line's end beside them; the line is grey, a rule of the scale and not a warning. On a light paper it is the darker of the two greys the theme keeps for such lines, that it may be seen. */}
-      <View class="mt-3 flex-row" style={{ height: PLOT }}>
-        <Plot data={moments()} xScale={{ type: "band", paddingInner: 0.5 }} yScale={{ type: "linear", domain: [FLOOR, FULLEST] }} colorScale={colours()} interactive={false} accessibilityLabel={s("sound")} class="min-w-0 flex-1" style={{ height: PLOT }}>
-          <Bar value="moment" base={FLOOR} cornerRadii={{ topLeft: 2, topRight: 2 }} color={(row: Moment) => (row.over ? "loud" : "ok")} />
-          <Grid y={[LINE]} style={{ stroke: token("ink-3"), strokeDasharray: "3 4" }} />
-        </Plot>
-        <View class="ml-2 w-5 shrink-0" style={{ paddingTop: (PLOT * (FULLEST - LINE)) / (FULLEST - FLOOR) - LABEL_ROOM / 2 }}>
+      {/* The columns, each its whole height and scaled to its share of it from its foot, and the line over them; the line is grey, a rule of the scale and not a warning. On a light paper it is the darker of the two greys the theme keeps for such lines, that it may be seen. The line's number stands at its end beside them. */}
+      <View class="flex-row" style={{ height: PLOT, marginTop: BETWEEN }}>
+        <View class="min-w-0 flex-1 flex-row items-end justify-between" testID="sound-plot" style={{ height: PLOT }}>
+          <View testID="sound-rule" class="absolute left-0 right-0" style={{ top: LINE_AT, borderTopWidth: 1, borderTopColor: token("ink-3"), borderStyle: "dashed" }} />
+          <Each of={columns} key={(column: Column) => column.at}>
+            {(column) => (
+              <View
+                testID="sound-column"
+                class="shrink-0"
+                style={{ width: "2%", height: PLOT, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: token(over() ? "warn-mark" : "ok-mark"), transform: [{ scaleY: column().size }], transformOrigin: "bottom" }}
+              />
+            )}
+          </Each>
+        </View>
+        <View class="ml-2 w-5 shrink-0" style={{ paddingTop: LINE_AT - LABEL_ROOM / 2 }}>
           <Text testID="sound-line" class="text-[11px] leading-4 tabular-nums text-muted-foreground">
             {LINE}
           </Text>

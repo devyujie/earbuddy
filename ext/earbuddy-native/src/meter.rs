@@ -1,23 +1,31 @@
 //! What a device's sound endpoints say of the sound in them: how they are
 //! told apart, opened and read, and how what they say becomes a loudness.
-//! `output.rs` reads them while the app shows the home page's sound meter.
+//! `output.rs` reads them while the app's window is open; `spectrum.rs`
+//! reads what the stream opened here takes, for its frequencies.
 //!
 //! Windows keeps a meter on each endpoint: the peak of the sound in it, as
 //! the volume mixer shows it. The meter reads the sound before the volume
 //! (seen on a machine: a peak of 0.23 with the volume at -15 dB, which after
 //! the volume could not pass 0.18), so a loudness is made of the two. A
-//! moment of sound is one call on the endpoint, and no stream is opened on
-//! it: nothing is kept awake for it.
+//! moment of sound is one call on the endpoint.
+//!
+//! Since 2026-12-14 a stream is opened on an endpoint as well: Windows'
+//! "loopback" capture, which is what the system mixes for the endpoint, on
+//! its way to the earbuds and before the volume (a microphone is not touched
+//! by it: the endpoint is one that plays). Its sound is read for its
+//! frequencies (`spectrum`), and they are what the home page's meter draws a
+//! column for, each. The stream is read a moment at a time with the meter,
+//! and goes with the endpoint when the reading ends.
 
 #![allow(non_snake_case)]
 
 use core::ffi::c_void;
-use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::sync::mpsc;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::win32::{guid, Com, BOOL, CLSCTX_ALL, CoCreateInstance, CoInitializeEx, DEVICE_STATE_ACTIVE, DWORD, E_RENDER, COINIT_MULTITHREADED, GUID, HRESULT, IUnknownVtbl};
+use crate::spectrum::{Analyser, BANDS, Shape};
+use crate::win32::{guid, Com, BOOL, CLSCTX_ALL, CoCreateInstance, CoInitializeEx, CoTaskMemFree, DEVICE_STATE_ACTIVE, DWORD, E_RENDER, COINIT_MULTITHREADED, GUID, HRESULT, IUnknownVtbl};
 
 // The class and the interfaces of the endpoints, as the SDK's headers write them (`mmdeviceapi.h`, `endpointvolume.h`).
 
@@ -31,6 +39,24 @@ const IID_IMM_ENDPOINT: GUID = guid(0x1BE0_9788, 0x6894, 0x4089, [0x85, 0x86, 0x
 const IID_IAUDIO_METER_INFORMATION: GUID = guid(0xC022_16F6, 0x8C67, 0x4B5B, [0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64]);
 /// `IID_IAudioEndpointVolume`.
 const IID_IAUDIO_ENDPOINT_VOLUME: GUID = guid(0x5CDF_2C82, 0x841E, 0x4546, [0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A]);
+/// `IID_IAudioClient`: the stream an endpoint is read by.
+const IID_IAUDIO_CLIENT: GUID = guid(0x1CB9_AD4C, 0xDBFA, 0x4C32, [0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2]);
+/// `IID_IAudioCaptureClient`: what the stream gives, packet by packet.
+const IID_IAUDIO_CAPTURE_CLIENT: GUID = guid(0xC8AD_BD64, 0xE71E, 0x48A0, [0xA4, 0xDE, 0x18, 0x5C, 0x39, 0x5C, 0xD3, 0x17]);
+
+/// `AUDCLNT_SHAREMODE_SHARED`, the first of the two in `audiosessiontypes.h`: the endpoint is mixed with the system's other sounds, not held alone.
+const AUDCLNT_SHAREMODE_SHARED: u32 = 0;
+/// `AUDCLNT_STREAMFLAGS_LOOPBACK` (`audiosessiontypes.h`): the stream of an endpoint that plays takes what it is sent, and asks nothing of a microphone.
+const AUDCLNT_STREAMFLAGS_LOOPBACK: DWORD = 0x0002_0000;
+/// `AUDCLNT_BUFFERFLAGS_SILENT` (`audioclient.h`): the packet's bytes are of no sound, whatever they are.
+const AUDCLNT_BUFFERFLAGS_SILENT: DWORD = 0x0000_0002;
+/// How much sound the stream keeps before it is read, in the units the interface counts time by (100 ns): 400 ms, that a moment's reading, which comes every 40, may come late and lose none of it.
+const BUFFER: i64 = 4_000_000;
+
+/// The tags of a format (`mmreg.h`): whole numbers, floating point, and the one that says of its kind by a GUID, which makes its GUID of a tag (`DEFINE_WAVEFORMATEX_GUID`). Only the two first are kinds kept here.
+const WAVE_FORMAT_PCM: u16 = 0x0001;
+const WAVE_FORMAT_IEEE_FLOAT: u16 = 0x0003;
+const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
 
 #[repr(C)]
 struct IMMDeviceEnumeratorVtbl {
@@ -89,12 +115,87 @@ struct IAudioEndpointVolumeVtbl {
     GetVolumeRange: *const c_void,
 }
 
-/// How long one moment of sound lasts (each of the last two seconds' moments is shown by one of the home page's meter's fixed columns), and how often the endpoints are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
+/// `WAVEFORMATEX` (`mmreg.h`): how the samples of a sound are written. The header packs it, in 18 bytes.
+#[derive(Clone, Copy)]
+#[repr(C, packed)]
+struct WAVEFORMATEX {
+    /// Which kind of format it is (`wFormatTag`).
+    tag: u16,
+    channels: u16,
+    rate: u32,
+    bytes: u32,
+    align: u16,
+    bits: u16,
+    /// How many bytes of the format's own follow it (`cbSize`).
+    extra: u16,
+}
+
+/// `WAVEFORMATEXTENSIBLE` (`mmreg.h`): a format that tells of its kind of sample by a GUID. The first, and 22 bytes more.
+#[derive(Clone, Copy)]
+#[repr(C, packed)]
+struct WAVEFORMATEXTENSIBLE {
+    format: WAVEFORMATEX,
+    samples: u16,
+    mask: u32,
+    /// Of what kind the samples are: a `WAVEFORMATEX` tag's own GUID, as the header makes it (`DEFINE_WAVEFORMATEX_GUID`).
+    sub: GUID,
+}
+
+/// The shape of the sound a format tells of, as the endpoint mixes it: `told` is the format the endpoint gave, in its own memory. `None` for a shape not kept here (`Shape::told`), and for the long form said to have less of it than the long form has.
+fn shape_of(told: *const WAVEFORMATEX) -> Option<Shape> {
+    // SAFETY: the format is the endpoint's own, and read while its pointer is good.
+    let format = unsafe { *told };
+    // The long form says of its kind by its GUID's first word alone, which is one of the two tags, and only in its 22 more bytes.
+    let kind = if format.tag == WAVE_FORMAT_EXTENSIBLE && format.extra >= 22 {
+        // SAFETY: as above, and the format has the long form's bytes, as it says.
+        let long: WAVEFORMATEXTENSIBLE = unsafe { *told.cast::<WAVEFORMATEXTENSIBLE>() };
+        // The word is copied out before it is read: the field of a packed struct is not to be borrowed.
+        let word = long.sub.Data1;
+        (word == u32::from(WAVE_FORMAT_PCM) || word == u32::from(WAVE_FORMAT_IEEE_FLOAT)).then_some(word)
+    } else {
+        None
+    };
+    Shape::told(format.tag, format.channels, format.rate, format.bits, kind)
+}
+
+#[repr(C)]
+struct IAudioClientVtbl {
+    unknown: IUnknownVtbl,
+    Initialize: unsafe extern "system" fn(This: *mut c_void, share: u32, flags: DWORD, buffer: i64, period: i64, format: *const WAVEFORMATEX, session: *const GUID) -> HRESULT,
+    GetBufferSize: *const c_void,
+    GetStreamLatency: *const c_void,
+    GetCurrentPadding: *const c_void,
+    IsFormatSupported: *const c_void,
+    GetMixFormat: unsafe extern "system" fn(This: *mut c_void, format: *mut *mut WAVEFORMATEX) -> HRESULT,
+    GetDevicePeriod: *const c_void,
+    Start: unsafe extern "system" fn(This: *mut c_void) -> HRESULT,
+    Stop: unsafe extern "system" fn(This: *mut c_void) -> HRESULT,
+    Reset: *const c_void,
+    SetEventHandle: *const c_void,
+    GetService: unsafe extern "system" fn(This: *mut c_void, interface: *const GUID, out: *mut *mut c_void) -> HRESULT,
+}
+
+#[repr(C)]
+struct IAudioCaptureClientVtbl {
+    unknown: IUnknownVtbl,
+    GetBuffer: unsafe extern "system" fn(This: *mut c_void, data: *mut *mut u8, frames: *mut u32, flags: *mut DWORD, device: *mut u64, clock: *mut u64) -> HRESULT,
+    ReleaseBuffer: unsafe extern "system" fn(This: *mut c_void, frames: u32) -> HRESULT,
+    GetNextPacketSize: unsafe extern "system" fn(This: *mut c_void, frames: *mut u32) -> HRESULT,
+}
+
+/// Makes on a device one of its interfaces: the object, or `None` where none was made.
+fn activated(device: &Com, interface: &GUID) -> Option<Com> {
+    let mut made: *mut c_void = core::ptr::null_mut();
+    // SAFETY: the device is alive, and the call writes one object.
+    let made_well = unsafe { (device.table::<IMMDeviceVtbl>().Activate)(device.object, interface, CLSCTX_ALL, core::ptr::null_mut(), &mut made) } >= 0;
+    // SAFETY: the object is the one the call made, where it made one.
+    made_well.then(|| unsafe { Com::take(made) }).flatten()
+}
+
+/// How long one moment of sound lasts, and how often the endpoints and their streams are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
 pub const MOMENT: Duration = Duration::from_millis(40);
-/// How many moments go by before the state and the volume of each endpoint are read again: they change when the person changes them.
+/// How many moments go by before the state of each endpoint is read again: it changes with the connection alone.
 const SLOW: usize = 16;
-/// How many moments are kept, the oldest let go as one comes: two seconds of sound.
-pub const MOMENTS: usize = 48;
 
 /// How loud the earbuds are taken to be when the sound is at its fullest and the volume is at the top, in decibels: what the estimate hangs on. The computer has no ear, so this is a guess that fits a pair of earbuds that plays neither softly nor loud; a pair that plays softly is quieter than it says, and one that plays loud is louder.
 pub const FULLEST: f32 = 100.0;
@@ -124,8 +225,8 @@ pub fn endpoints_of(address: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// What one moment of sound was, from which its loudness is made.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What one moment of sound was, from which a loudness is made: the sound before the volume, the volume as it is set, and of what the sound is made.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Heard {
     /// The square of the peak of the moment, 0 to 1: the sound before the volume, the stronger the nearer to 1 (loud music a hundredth or so, a whisper a millionth or so).
     pub power: f64,
@@ -133,14 +234,32 @@ pub struct Heard {
     pub gain_db: f32,
     /// The endpoint is muted.
     pub muted: bool,
+    /// How loud each band of the moment's frequencies is, the lowest first: the sound before the volume, on the loudness's scale (`spectrum`). `None` until the endpoint's stream has heard a window of sound, and where the endpoint's sound is of no shape kept here.
+    pub bands: Option<Vec<f32>>,
 }
 
-/// The loudness of a moment, in decibels; nothing played, or a mute, is 0. The decibels of the sound to full scale, the volume's own, and how loud full scale is taken to be, summed.
-pub fn decibels(heard: Heard) -> f32 {
-    if heard.muted || !(heard.power > 0.0) {
+impl Heard {
+    /// The sound of the moment before the volume, in decibels to full scale; nothing played is 0. The decibels of the sound to full scale and how loud full scale is taken to be, summed.
+    pub fn signal_db(&self) -> f32 {
+        if !(self.power > 0.0) {
+            return 0.0;
+        }
+        (10.0 * self.power.log10() as f32 + FULLEST).clamp(0.0, FULLEST)
+    }
+
+    /// How loud the moment is: the sound's own decibels and the volume's, one sum; nothing played and a mute are nothing. (The meter keeps the two apart and makes them one for each column with the volume of now: this is for the tests.)
+    #[cfg(test)]
+    pub fn decibels(&self) -> f32 {
+        loudness_of(self.signal_db(), self.gain_db, self.muted)
+    }
+}
+
+/// How loud a sound is: the decibels of its sound before the volume and the volume's own, one sum; a mute, or nothing played, is nothing. Never over the fullest, never under nothing. (The two are kept apart until here, as the home page's meter needs them: its columns are the sound of earlier moments, and the volume of now.)
+pub fn loudness_of(signal_db: f32, gain_db: f32, muted: bool) -> f32 {
+    if muted || signal_db <= 0.0 {
         return 0.0;
     }
-    (10.0 * heard.power.log10() as f32 + heard.gain_db + FULLEST).clamp(0.0, FULLEST)
+    (signal_db + gain_db).clamp(0.0, FULLEST)
 }
 
 /// What came of opening an endpoint that is named for a device.
@@ -153,15 +272,100 @@ enum Opened {
     Gone,
 }
 
-/// An endpoint that is being read: its device, its meter and its volume, and what was last read of the volume.
+/// An endpoint that is being read: its device, its meter and its volume, the stream that takes what it is sent, what was last read of the volume, and how many moments it has read.
 struct Endpoint {
     id: String,
     device: Com,
     meter: Com,
     volume: Com,
+    /// The reading of what the endpoint is sent, where Windows gives it in a shape kept here.
+    stream: Option<Stream>,
     gain_db: f32,
     muted: bool,
+    /// The moments read since it was opened.
+    read: usize,
 }
+
+/// A stream on an endpoint that takes what the endpoint is sent, as the system mixes it for it, and the reading of its last sound as bands (`spectrum`). It has one on an endpoint that plays: a recording one is never opened for its own sound.
+struct Stream {
+    client: Com,
+    capture: Com,
+    analyser: Analyser,
+    /// One moment of silence as the stream's shape writes it, for a moment in which the endpoint was sent nothing.
+    quiet: Vec<u8>,
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        // SAFETY: the client is alive until it is let go, after this; the call writes nothing.
+        unsafe { (self.client.table::<IAudioClientVtbl>().Stop)(self.client.object) };
+    }
+}
+
+impl Stream {
+    /// Opens the stream on an endpoint and starts it: what the system mixes for the endpoint, as the endpoint itself says its sound is shaped. `None` where Windows opens it not, or where it mixes the sound in a shape not kept here: the endpoint is then read for its loudness alone.
+    fn open(device: &Com) -> Option<Stream> {
+        let client = activated(device, &IID_IAUDIO_CLIENT)?;
+        let table = client.table::<IAudioClientVtbl>();
+        let mut told: *mut WAVEFORMATEX = core::ptr::null_mut();
+        // SAFETY: the client is alive, and the call writes one pointer: to the format the endpoint keeps, and gives back on request (`CoTaskMemFree`).
+        if unsafe { (table.GetMixFormat)(client.object, &mut told) } < 0 || told.is_null() {
+            return None;
+        }
+        let shape = shape_of(told);
+        // SAFETY: the client is alive, its format is the one it just gave, the call reads it, and the session may be none's.
+        let opened = unsafe { (table.Initialize)(client.object, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, BUFFER, 0, told, core::ptr::null()) };
+        // SAFETY: the pointer is the one the client's call made, and is given back the once.
+        unsafe { CoTaskMemFree(told.cast()) };
+        if opened < 0 {
+            return None;
+        }
+        let shape = shape?;
+        let mut made: *mut c_void = core::ptr::null_mut();
+        // SAFETY: the client is alive and opened, and the call writes one object.
+        let served = unsafe { (table.GetService)(client.object, &IID_IAUDIO_CAPTURE_CLIENT, &mut made) } >= 0;
+        // SAFETY: the object is the one the call made, where it made one.
+        let capture = served.then(|| unsafe { Com::take(made) }).flatten()?;
+        // SAFETY: the client is alive and opened; the call writes nothing.
+        if unsafe { (table.Start)(client.object) } < 0 {
+            return None;
+        }
+        let analyser = Analyser::new(shape);
+        let quiet = vec![0; analyser.frame() * (shape.rate() as usize * 40 / 1000)];
+        Some(Stream { client, capture, analyser, quiet })
+    }
+
+    /// Takes what the stream heard since the moment before and reads the bands again. Where it heard nothing, the endpoint was sent nothing (the system sends no packets of its own while nothing plays): a moment of silence is taken, that the bands go down with the sound and do not stand at what was last played.
+    fn listen(&mut self) {
+        let capture = self.capture.table::<IAudioCaptureClientVtbl>();
+        let mut came = false;
+        loop {
+            let mut packet = 0u32;
+            // SAFETY: the object is alive, and the call writes the one value it is given. It says 0, or a failure, when no packet waits.
+            if unsafe { (capture.GetNextPacketSize)(self.capture.object, &mut packet) } < 0 || packet == 0 {
+                break;
+            }
+            let (mut data, mut frames, mut flags) = (core::ptr::null_mut::<u8>(), 0u32, 0 as DWORD);
+            // SAFETY: the object is alive, a packet waits, and the call writes the three values and gives a pointer into the packet; where the two positions are not asked for.
+            if unsafe { (capture.GetBuffer)(self.capture.object, &mut data, &mut frames, &mut flags, core::ptr::null_mut(), core::ptr::null_mut()) } < 0 || data.is_null() || frames == 0 {
+                break;
+            }
+            let bytes = frames as usize * self.analyser.frame();
+            // SAFETY: the pointer is into the packet, which is the frames said of it and no less, and is good until the packet is let go below.
+            let sound = unsafe { core::slice::from_raw_parts(data, bytes) };
+            self.analyser.take(sound, flags & AUDCLNT_BUFFERFLAGS_SILENT != 0);
+            // SAFETY: the packet is the one got above, and let go with as many frames as it gave.
+            unsafe { (capture.ReleaseBuffer)(self.capture.object, frames) };
+            came = true;
+        }
+        if !came {
+            self.analyser.take(&self.quiet, true);
+        }
+    }
+}
+
+/// How many moments after an endpoint was opened are let go of: their peaks are not of a moment of the app's own. (As seen on 2026-12-14, where earbuds connect while music starts: the first few moments stood a little over the line, and the home page's meter showed columns in the warning colour for as long as it kept them.)
+const WARM_UP: usize = 6;
 
 impl Endpoint {
     /// Opens the endpoint with this id, and asks it whether it plays.
@@ -195,18 +399,12 @@ impl Endpoint {
         if flow != E_RENDER {
             return Opened::Recording;
         }
-        let table = device.table::<IMMDeviceVtbl>();
-        let activate = |interface: &GUID| -> Option<Com> {
-            let mut made: *mut c_void = core::ptr::null_mut();
-            // SAFETY: the device is alive, and the call writes one object.
-            let made_well = unsafe { (table.Activate)(device.object, interface, CLSCTX_ALL, core::ptr::null_mut(), &mut made) } >= 0;
-            // SAFETY: the object is the one the call made, where it made one.
-            made_well.then(|| unsafe { Com::take(made) }).flatten()
-        };
-        let (Some(meter), Some(volume)) = (activate(&IID_IAUDIO_METER_INFORMATION), activate(&IID_IAUDIO_ENDPOINT_VOLUME)) else {
+        let (Some(meter), Some(volume)) = (activated(&device, &IID_IAUDIO_METER_INFORMATION), activated(&device, &IID_IAUDIO_ENDPOINT_VOLUME)) else {
             return Opened::Gone;
         };
-        Opened::Playing(Endpoint { id: id.to_owned(), device, meter, volume, gain_db: 0.0, muted: false })
+        // The stream is a convenience: where Windows opens none, or mixes the sound in a shape not kept here, the endpoint is read for its loudness alone.
+        let stream = Stream::open(&device);
+        Opened::Playing(Endpoint { id: id.to_owned(), device, meter, volume, stream, gain_db: 0.0, muted: false, read: 0 })
     }
 
     /// Reads the endpoint for one moment. The state and the volume are read first where `again` says, and kept until it says again. `None` where it reads nothing: it went with its connection.
@@ -214,92 +412,157 @@ impl Endpoint {
         let device = self.device.table::<IMMDeviceVtbl>();
         let meter = self.meter.table::<IAudioMeterInformationVtbl>();
         let volume = self.volume.table::<IAudioEndpointVolumeVtbl>();
+        // The volume and the mute are read every moment: they change as the person turns the knob or presses the key, and the home page's meter follows them at once (read every sixteenth moment, as they were until 2026-12-14, they came in steps, and a column showed the volume of its own moment, not now's). The state, which changes with the connection, is read where `again` says.
+        let (mut gain_db, mut mute) = (0.0f32, 0 as BOOL);
+        // SAFETY: the objects are alive, and each call writes the one value it is given.
+        let turned = unsafe { (volume.GetMasterVolumeLevel)(self.volume.object, &mut gain_db) >= 0 && (volume.GetMute)(self.volume.object, &mut mute) >= 0 };
+        if !turned {
+            return None;
+        }
+        (self.gain_db, self.muted) = (gain_db, mute != 0);
+        // The stream is taken every moment, whatever is said of this one: it keeps only so much, and the bands are read off its last sound.
+        if let Some(stream) = &mut self.stream {
+            stream.listen();
+        }
+        let bands = self.stream.as_ref().and_then(|stream| stream.analyser.bands()).map(<[f32]>::to_vec);
+        // The first moments after the opening are not of a moment of their own: nothing is said of them, where they may stand above what is played.
+        self.read += 1;
+        if self.read <= WARM_UP {
+            return Some(Heard { power: 0.0, gain_db: self.gain_db, muted: self.muted, bands: None });
+        }
         if again {
-            let (mut state, mut gain_db, mut mute) = (0 as DWORD, 0.0f32, 0 as BOOL);
-            // SAFETY: the objects are alive, and each call writes the one value it is given.
-            let read = unsafe {
-                (device.GetState)(self.device.object, &mut state) >= 0 && state == DEVICE_STATE_ACTIVE && (volume.GetMasterVolumeLevel)(self.volume.object, &mut gain_db) >= 0 && (volume.GetMute)(self.volume.object, &mut mute) >= 0
-            };
-            if !read {
+            let mut state = 0 as DWORD;
+            // SAFETY: the object is alive, and the call writes the one value it is given.
+            if unsafe { (device.GetState)(self.device.object, &mut state) } < 0 || state != DEVICE_STATE_ACTIVE {
                 return None;
             }
-            (self.gain_db, self.muted) = (gain_db, mute != 0);
         }
         let mut peak = 0.0f32;
         // SAFETY: the object is alive, and the call writes one value.
         if unsafe { (meter.GetPeakValue)(self.meter.object, &mut peak) } < 0 || !(peak >= 0.0) {
             return None;
         }
-        Some(Heard { power: f64::from(peak) * f64::from(peak), gain_db: self.gain_db, muted: self.muted })
+        Some(Heard { power: f64::from(peak) * f64::from(peak), gain_db: self.gain_db, muted: self.muted, bands })
     }
 }
 
-/// What one thread holds from a moment to the next.
+/// What the thread that reads keeps open from a moment to the next.
 #[derive(Default)]
-struct Thread {
-    /// COM is entered on this thread.
-    entered: bool,
-    /// The endpoints it reads, which play: an interface is used on the thread that made it, and let go with the thread.
+struct Open {
+    /// The endpoints it reads, which play: an interface is used on the thread that made it, and let go there.
     playing: Vec<Endpoint>,
     /// The endpoints named that record: not opened again while they are named.
     recording: Vec<String>,
-    /// How many moments are left before the state and the volume are read again.
+    /// How many moments are left before the state of each endpoint is read again.
     until: usize,
 }
 
-thread_local! {
-    static THREAD: RefCell<Thread> = RefCell::new(Thread::default());
-}
-
-/// Reads, on the thread it runs on, one moment of what the endpoints with these ids play, opening each on the first moment that names it. `None`
-pub fn sound(ids: &[String]) -> Option<f32> {
-    let heard = THREAD.with_borrow_mut(|thread| {
-        // SAFETY: COM is entered on this thread the once, as on any thread that uses it. The apartment is free to be any, since none of these interfaces calls back.
-        if !thread.entered {
-            unsafe { CoInitializeEx(core::ptr::null_mut(), COINIT_MULTITHREADED) };
-            thread.entered = true;
-        }
+impl Open {
+    /// One moment of what the endpoints with these ids play: each named since is opened, each named no longer is let go, and the loudest is said as it was. `None` where none of them is on the machine now.
+    fn read(&mut self, ids: &[String]) -> Option<Heard> {
         // What is named no longer is let go; what is named since is opened.
-        thread.playing.retain(|endpoint| ids.contains(&endpoint.id));
-        thread.recording.retain(|id| ids.contains(id));
+        self.playing.retain(|endpoint| ids.contains(&endpoint.id));
+        self.recording.retain(|id| ids.contains(id));
         for id in ids {
-            if thread.playing.iter().any(|endpoint| &endpoint.id == id) || thread.recording.contains(id) {
+            if self.playing.iter().any(|endpoint| &endpoint.id == id) || self.recording.contains(id) {
                 continue;
             }
             match Endpoint::open(id) {
-                Opened::Playing(endpoint) => thread.playing.push(endpoint),
-                Opened::Recording => thread.recording.push(id.clone()),
+                Opened::Playing(endpoint) => self.playing.push(endpoint),
+                Opened::Recording => self.recording.push(id.clone()),
                 Opened::Gone => {}
             }
         }
-        let again = thread.until == 0;
-        thread.until = if again { SLOW - 1 } else { thread.until - 1 };
+        let again = self.until == 0;
+        // The state is asked again on the first moment of each sixteen.
+        self.until = if again { SLOW - 1 } else { self.until - 1 };
         // The loudest of the endpoints that play is the one in use: the earbuds' own stream, or the one a call comes by.
         let mut loudest: Option<Heard> = None;
         let mut at = 0;
-        while at < thread.playing.len() {
-            match thread.playing[at].hear(again) {
+        while at < self.playing.len() {
+            match self.playing[at].hear(again) {
                 Some(heard) => {
-                    if loudest.is_none_or(|until| heard.power > until.power) {
+                    if loudest.as_ref().is_none_or(|until| heard.power > until.power) {
                         loudest = Some(heard);
                     }
                     at += 1;
                 }
                 None => {
-                    thread.playing.swap_remove(at);
+                    self.playing.swap_remove(at);
                 }
             }
         }
         loudest
-    });
-    heard.map(decibels)
+    }
+
+    /// Lets every endpoint go, and its stream with it.
+    fn close(&mut self) {
+        self.playing.clear();
+        self.recording.clear();
+    }
 }
 
-/// The sound of the last two seconds as the home page's meter shows them: a place for each moment (kept from the first one on, so that the meter's columns each have a moment to show from then), and a level that follows the sound up at once and lets it down slowly. Which column shows which moment is the meter's own (`SoundMeter.tsx`).
+/// The way to the thread that reads: what it is asked by, and what it answers by.
+struct Line {
+    /// Takes the ids of one ask; one is kept while it waits, and a second is not (who asks holds the way, and one at a time).
+    asked: mpsc::SyncSender<Vec<String>>,
+    answered: mpsc::Receiver<Option<Heard>>,
+}
+
+/// The thread that reads the endpoints, the one there is. An interface is used on the thread that made it, and a stream is let go on it too (until 2026-12-14 each thread that came to read kept what it opened, and which thread came was not to be chosen: a stream opened so could stay open with no one reading it, and each time another thread came the endpoints were opened anew).
+static READER: Mutex<Option<Line>> = Mutex::new(None);
+
+/// How long the thread waits to be asked before it lets what it has open go and ends. The reading ends with the last ask: what the next asks for is opened again.
+const IDLE: Duration = Duration::from_secs(2);
+
+/// Makes the thread that reads, and the way to it: `None` where the thread is not made.
+fn reader() -> Option<Line> {
+    let (asked, asks) = mpsc::sync_channel::<Vec<String>>(1);
+    let (answer, answered) = mpsc::channel::<Option<Heard>>();
+    std::thread::Builder::new()
+        .name("earbuddy-sound".into())
+        .spawn(move || {
+            // SAFETY: COM is entered on this thread the once, as on any thread that uses it. The apartment is free to be any, since none of these interfaces calls back.
+            unsafe { CoInitializeEx(core::ptr::null_mut(), COINIT_MULTITHREADED) };
+            let mut open = Open::default();
+            while let Ok(ids) = asks.recv_timeout(IDLE) {
+                let _ = answer.send(open.read(&ids));
+            }
+            // Asked of nothing for a while (or the way to it let go): what is open is let go, on the thread that opened it.
+            open.close();
+        })
+        .ok()
+        .map(|_| Line { asked, answered })
+}
+
+/// Reads one moment of what the endpoints with these ids play, as the thread that reads them does it, and says it as it was: the sound before the volume, the volume, and of what the sound is made. `None` where none of them is on the machine now. Named nothing, everything the thread has open is let go at the end of the moment. Thread-safe: the way to the thread is held by one ask at a time.
+pub fn sound(ids: &[String]) -> Option<Heard> {
+    let mut way = READER.lock().unwrap_or_else(PoisonError::into_inner);
+    // Twice at the most: the thread may have ended, not having been asked for a while, as this ask came, and is made again.
+    for _ in 0..2 {
+        if way.is_none() {
+            *way = reader();
+        }
+        let Some(line) = way.as_ref() else {
+            return None;
+        };
+        // The ask is taken even where the thread is just ending: its answer never comes then, and the way is made anew.
+        let taken = line.asked.send(ids.to_vec()).is_ok();
+        let answer = line.answered.recv().ok().flatten();
+        if let (true, Some(answer)) = (taken, answer) {
+            return Some(answer);
+        }
+        *way = None;
+    }
+    None
+}
+
+/// The sound of the moment as the home page's meter shows it: of what it is made, as the bands of its frequencies (`spectrum`; until 2026-12-14 a place for each of the last two seconds' moments, there being one loudness a moment); the level of the whole of it, followed up at once and let down slowly; and the volume as it was last read. How loud a band is taken to be is `loudness_of` with the volume of now, so that a turn of the knob or the mute moves the columns all together (until 2026-12-14 each moment carried the volume of its own time, read a sixteenth of the moments: the knob came in steps, and a mute went out of the columns one by one).
 #[derive(Debug, PartialEq)]
 pub struct Followed {
-    moments: VecDeque<Option<f32>>,
-    level: f32,
+    bands: Vec<f32>,
+    followed: f32,
+    volume: (f32, bool),
 }
 
 /// How much of the way to the sound of the moment the level moves in one moment: a quarter up, so that a beat is with it in three, and a sixteenth down, so that it keeps between two beats and sinks to nothing over two seconds.
@@ -307,35 +570,43 @@ const RISE: f32 = 0.25;
 const FALL: f32 = 0.0625;
 
 impl Followed {
-    /// With a place for each of the meter's columns, none read yet.
+    /// With no band read yet.
     pub fn new() -> Followed {
-        Followed { moments: (0..MOMENTS).map(|_| None).collect(), level: 0.0 }
+        Followed { bands: Vec::new(), followed: 0.0, volume: (0.0, false) }
     }
 
-    /// Takes the sound of one moment, in decibels; `None`, or 0, where nothing is played or nothing could be read.
-    pub fn push(&mut self, read: Option<f32>) {
-        // A moment's loudness, in tenths: what its column shows. Nothing played, or nothing read, is no column.
-        let heard = read.filter(|now| *now > 0.0).map(|now| (now.clamp(0.0, FULLEST) * 10.0).round() / 10.0);
-        self.moments.push_back(heard);
-        while self.moments.len() > MOMENTS {
-            self.moments.pop_front();
+    /// Takes one moment as it was read; `None` where nothing could be read.
+    pub fn push(&mut self, read: Option<Heard>) {
+        // The bands are those of the last moment that had them, in tenths (as the level is): a moment without any (where the stream was but just opened, or is of a shape not kept here) leaves them as they were, and what changed by less than a tenth is no change.
+        // The volume is the one of now, whatever a moment's had: it is kept from the last moment that read it.
+        if let Some(heard) = read.as_ref() {
+            if let Some(bands) = heard.bands.as_ref().filter(|bands| bands.len() == BANDS) {
+                self.bands = bands.iter().map(|loud| (loud.clamp(0.0, FULLEST) * 10.0).round() / 10.0).collect();
+            }
+            self.volume = (heard.gain_db, heard.muted);
         }
-        let now = heard.unwrap_or(0.0);
-        self.level += (now - self.level) * if now >= self.level { RISE } else { FALL };
+        // The level is of the moment's whole sound.
+        let now = read.map(|read| read.signal_db()).unwrap_or(0.0);
+        self.followed += (now - self.followed) * if now >= self.followed { RISE } else { FALL };
         // What is let down lands at nothing: a level creeping to it by sixteenths would read as sound.
-        if self.level < 0.5 {
-            self.level = 0.0;
+        if self.followed < 0.5 {
+            self.followed = 0.0;
         }
     }
 
-    /// Each of the meter's columns, the oldest first; `None` where no moment was read for one.
-    pub fn moments(&self) -> impl DoubleEndedIterator<Item = Option<f32>> + '_ {
-        self.moments.iter().copied()
+    /// The bands of the last moment that had them, the lowest first; none until one did.
+    pub fn bands(&self) -> &[f32] {
+        &self.bands
     }
 
-    /// The sound of the moment followed closely, in decibels.
+    /// The volume of the endpoint, in decibels, and whether it is muted, as last read.
+    pub fn volume(&self) -> (f32, bool) {
+        self.volume
+    }
+
+    /// How loud the sound of the moment is with the volume as it is set now: the sound's own level, followed (the volume's own is not: a turn of the knob and the mute are the person's, and show at once). In decibels; a mute is nothing.
     pub fn level(&self) -> f32 {
-        (self.level * 10.0).round() / 10.0
+        (loudness_of(self.followed, self.volume.0, self.volume.1) * 10.0).round() / 10.0
     }
 }
 
@@ -357,8 +628,55 @@ mod tests {
         assert_eq!(digits(IID_IMM_ENDPOINT), "1be09788-6894-4089-8586-9a2a6c265ac5");
         assert_eq!(digits(IID_IAUDIO_METER_INFORMATION), "c02216f6-8c67-4b5b-9d00-d008e73e0064");
         assert_eq!(digits(IID_IAUDIO_ENDPOINT_VOLUME), "5cdf2c82-841e-4546-9722-0cf74078229a");
+        // The stream's (`audioclient.h`), and how it is asked for (`audiosessiontypes.h`, `audioclient.h`).
+        assert_eq!(digits(IID_IAUDIO_CLIENT), "1cb9ad4c-dbfa-4c32-b178-c2f568a703b2");
+        assert_eq!(digits(IID_IAUDIO_CAPTURE_CLIENT), "c8adbd64-e71e-48a0-a4de-185c395cd317");
+        assert_eq!((AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_BUFFERFLAGS_SILENT), (0, 0x0002_0000, 0x2));
+        assert_eq!((WAVE_FORMAT_PCM, WAVE_FORMAT_IEEE_FLOAT, WAVE_FORMAT_EXTENSIBLE), (1, 3, 0xFFFE));
+        // The two forms of a format as the header packs them (`mmreg.h`, under `pshpack1.h` by `mmsystem.h`): 18 bytes, and the long one with its 22 more, the GUID of the sample's kind at the 24th.
+        assert_eq!((core::mem::size_of::<WAVEFORMATEX>(), core::mem::size_of::<WAVEFORMATEXTENSIBLE>(), core::mem::offset_of!(WAVEFORMATEXTENSIBLE, sub)), (18, 40, 24));
         // `EDataFlow` (`mmdeviceapi.h`): `eRender` first, which is why an endpoint that says other than 0 records.
         assert_eq!(E_RENDER, 0);
+    }
+
+    /// A format as an endpoint hands it out: its tag, its channels, its rate, the bits a sample has, and where the tag is the long form's the word of its GUID that tells of the kind, and how many bytes of its own it says to have.
+    fn format(tag: u16, channels: u16, rate: u32, bits: u16, kind: u32, extra: u16) -> [u8; 40] {
+        let mut bytes = [0u8; 40];
+        bytes[0..2].copy_from_slice(&tag.to_le_bytes());
+        bytes[2..4].copy_from_slice(&channels.to_le_bytes());
+        bytes[4..8].copy_from_slice(&rate.to_le_bytes());
+        bytes[12..14].copy_from_slice(&(((channels as u32) * ((bits as u32 + 7) / 8)) as u16).to_le_bytes());
+        bytes[14..16].copy_from_slice(&bits.to_le_bytes());
+        bytes[16..18].copy_from_slice(&extra.to_le_bytes());
+        // The long form: the GUID of a kind is the format's own `{0000000x-0000-0010-8000-00aa00389b71}` (`DEFINE_WAVEFORMATEX_GUID`).
+        let kind = guid(kind, 0x0000, 0x0010, [0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71]);
+        let (data1, data2, data3, data4) = (kind.Data1.to_le_bytes(), kind.Data2.to_le_bytes(), kind.Data3.to_le_bytes(), kind.Data4);
+        bytes[24..28].copy_from_slice(&data1);
+        bytes[28..30].copy_from_slice(&data2);
+        bytes[30..32].copy_from_slice(&data3);
+        bytes[32..40].copy_from_slice(&data4);
+        bytes
+    }
+
+    /// The shape of the sound is read off a format as the endpoint writes it, and a shape not kept here is none: such an endpoint is read for its loudness alone.
+    #[test]
+    fn reads_the_shape_of_a_format_and_none_of_one_not_kept() {
+        let floating = format(WAVE_FORMAT_IEEE_FLOAT, 2, 48_000, 32, 0, 0);
+        assert_eq!(shape_of(floating.as_ptr().cast::<WAVEFORMATEX>()), Some(Shape::Float { channels: 2, rate: 48_000 }));
+        let whole = format(WAVE_FORMAT_PCM, 1, 16_000, 16, 0, 0);
+        assert_eq!(shape_of(whole.as_ptr().cast::<WAVEFORMATEX>()), Some(Shape::Sixteen { channels: 1, rate: 16_000 }));
+        // What a machine mixes in, as a rule: the long form of the floating point, stereo.
+        let long = format(WAVE_FORMAT_EXTENSIBLE, 2, 48_000, 32, WAVE_FORMAT_IEEE_FLOAT as u32, 22);
+        assert_eq!(shape_of(long.as_ptr().cast::<WAVEFORMATEX>()), Some(Shape::Float { channels: 2, rate: 48_000 }));
+        // The long form says its kind by its GUID alone: the tag of the whole numbers is it, here.
+        let long_whole = format(WAVE_FORMAT_EXTENSIBLE, 2, 44_100, 16, WAVE_FORMAT_PCM as u32, 22);
+        assert_eq!(shape_of(long_whole.as_ptr().cast::<WAVEFORMATEX>()), Some(Shape::Sixteen { channels: 2, rate: 44_100 }));
+        // The long form with less of it than it has is taken as the short one, which says by its tag: and the tag is none kept here.
+        let short = format(WAVE_FORMAT_EXTENSIBLE, 2, 48_000, 32, WAVE_FORMAT_IEEE_FLOAT as u32, 0);
+        assert_eq!(shape_of(short.as_ptr().cast::<WAVEFORMATEX>()), None);
+        // Twenty-four bits, and a kind the reading does not keep.
+        let deep = format(WAVE_FORMAT_EXTENSIBLE, 2, 48_000, 24, WAVE_FORMAT_PCM as u32, 22);
+        assert_eq!(shape_of(deep.as_ptr().cast::<WAVEFORMATEX>()), None);
     }
 
     #[test]
@@ -369,72 +687,151 @@ mod tests {
         assert_eq!(endpoint_id("BTHENUM\\DEV"), None);
     }
 
+    /// A moment whose sound before the volume is these decibels, the volume at the top, its bands not read.
+    fn signal(db: f32) -> Heard {
+        Heard { power: 10f64.powf(f64::from((db - FULLEST) / 10.0)), gain_db: 0.0, muted: false, bands: None }
+    }
+
+    /// A moment of a sound whose square of a peak it is, with the volume and the mute as said, its bands not read.
+    fn moment(power: f64, gain_db: f32, muted: bool) -> Heard {
+        Heard { power, gain_db, muted, bands: None }
+    }
+
     /// The sound's own decibels and the volume's are one sum; nothing played and a mute are nothing.
     #[test]
     fn adds_the_volume_to_the_sound() {
-        assert_eq!(decibels(Heard { power: 1.0, gain_db: 0.0, muted: false }), 100.0);
-        let full_at_half = decibels(Heard { power: 0.25, gain_db: 0.0, muted: false });
+        assert_eq!(moment(1.0, 0.0, false).decibels(), 100.0);
+        let full_at_half = moment(0.25, 0.0, false).decibels();
         assert!((full_at_half - 93.97).abs() < 0.01, "{full_at_half}");
         // As seen on a machine: a peak of 0.25 with the volume at -15.1 dB.
-        let heard = decibels(Heard { power: 0.0625, gain_db: -15.1, muted: false });
+        let heard = moment(0.0625, -15.1, false).decibels();
         assert!((heard - 72.9).abs() < 0.1, "{heard}");
         // A pause in loud music: a peak of a ten-thousandth.
-        let pause = decibels(Heard { power: 1e-8, gain_db: -15.1, muted: false });
+        let pause = moment(1e-8, -15.1, false).decibels();
         assert!((pause - 4.9).abs() < 0.1, "{pause}");
-        assert_eq!(decibels(Heard { power: 1.0, gain_db: 0.0, muted: true }), 0.0);
-        assert_eq!(decibels(Heard { power: 0.0, gain_db: 0.0, muted: false }), 0.0);
-        assert_eq!(decibels(Heard { power: f64::NAN, gain_db: 0.0, muted: false }), 0.0);
-        assert_eq!(decibels(Heard { power: -1.0, gain_db: 0.0, muted: false }), 0.0);
+        assert_eq!(moment(1.0, 0.0, true).decibels(), 0.0);
+        assert_eq!(moment(0.0, 0.0, false).decibels(), 0.0);
+        assert_eq!(moment(f64::NAN, 0.0, false).decibels(), 0.0);
+        assert_eq!(moment(-1.0, 0.0, false).decibels(), 0.0);
         // Never over the fullest, never under nothing.
-        assert_eq!(decibels(Heard { power: 4.0, gain_db: 6.0, muted: false }), 100.0);
-        assert_eq!(decibels(Heard { power: 1e-8, gain_db: -96.0, muted: false }), 0.0);
+        assert_eq!(moment(4.0, 6.0, false).decibels(), 100.0);
+        assert_eq!(moment(1e-8, -96.0, false).decibels(), 0.0);
+        // The sound and the volume are each kept, for the meter to make loudness of with the volume of now.
+        assert!((signal(60.0).signal_db() - 60.0).abs() < 0.001);
+        assert_eq!(loudness_of(60.0, -10.0, false), 50.0);
+        assert_eq!(loudness_of(60.0, -10.0, true), 0.0);
+        assert_eq!(loudness_of(0.0, 0.0, false), 0.0);
+        assert_eq!(loudness_of(60.0, 60.0, false), 100.0);
     }
 
+    /// A moment whose bands are these, the sound before the volume being what its loudest band says.
+    fn spectred(bands: Vec<f32>) -> Heard {
+        let loudest = bands.iter().copied().fold(0.0f32, f32::max);
+        Heard { bands: Some(bands), ..moment(10f64.powf(f64::from((loudest - FULLEST) / 10.0)), 0.0, false) }
+    }
+
+    /// The level follows the sound up at once and down slowly, and stands with the volume of now; the bands are those of the last moment that had them, in tenths.
     #[test]
-    fn follows_the_sound_up_at_once_and_down_slowly() {
+    fn follows_the_sound_up_at_once_and_down_slowly_and_keeps_the_bands() {
         let mut followed = Followed::new();
-        followed.push(Some(60.0));
+        followed.push(Some(signal(60.0)));
         assert_eq!(followed.level(), 15.0);
         for _ in 0..10 {
-            followed.push(Some(60.0));
+            followed.push(Some(signal(60.0)));
         }
         assert!((followed.level() - 57.5).abs() < 0.2, "{}", followed.level());
+        // The volume is now's, as soon as it is read. The mute is nothing at once, and unmuted the sound is back.
+        for _ in 0..10 {
+            followed.push(Some(Heard { gain_db: -10.0, ..signal(60.0) }));
+        }
+        assert_eq!(followed.volume(), (-10.0, false));
+        // Ten of so much: moved at once by the ten the knob turned.
+        assert!((followed.level() - 49.9).abs() < 0.1, "{}", followed.level());
+        followed.push(Some(Heard { gain_db: -10.0, muted: true, ..signal(60.0) }));
+        assert_eq!(followed.level(), 0.0);
+        followed.push(Some(signal(60.0)));
+        assert!((followed.level() - 59.9).abs() < 0.1, "{}", followed.level());
+        for _ in 0..10 {
+            followed.push(Some(signal(60.0)));
+        }
+        assert!((followed.level() - 60.0).abs() < 0.1, "{}", followed.level());
         let high = followed.level();
-        followed.push(Some(0.0));
+        followed.push(Some(signal(0.0)));
         assert!(followed.level() < high && followed.level() > high - 5.0, "{}", followed.level());
         for _ in 0..130 {
-            followed.push(Some(0.0));
+            followed.push(Some(signal(0.0)));
         }
         assert_eq!(followed.level(), 0.0);
-        assert_eq!(followed.moments().count(), MOMENTS);
-        // The oldest are let go as moments come: nothing of the sound is left.
-        assert_eq!(followed.moments().flatten().sum::<f32>(), 0.0);
-        // A place for each column from the first moment on, and the one read in the last of them.
-        let mut first = Followed::new();
-        first.push(Some(30.0));
-        assert_eq!(first.moments().count(), MOMENTS);
-        assert_eq!(first.moments().flatten().collect::<Vec<_>>(), [30.0]);
+        // Where no moment was read, the volume of the last that was read stands.
+        followed.push(None);
+        assert_eq!(followed.volume(), (0.0, false));
+
+        // The bands: none until a moment has them; then those of the last that did, in tenths; a moment with none (its stream but just opened, or a shape not kept here) and a moment read not at all leave them as they were; and a reading of other than all the bands is none.
+        let bands: Vec<f32> = (0..BANDS).map(|band| 20.0 + band as f32 * 2.44).collect();
+        let mut heard = Followed::new();
+        assert!(heard.bands().is_empty());
+        heard.push(Some(Heard { bands: Some(vec![50.0; BANDS - 1]), ..signal(60.0) }));
+        assert!(heard.bands().is_empty());
+        heard.push(Some(spectred(bands.clone())));
+        assert_eq!(heard.bands().len(), BANDS);
+        assert!((heard.bands()[0] - 20.0).abs() < 1e-5 && (heard.bands()[BANDS - 1] - 76.1).abs() < 1e-5, "{:?}", heard.bands());
+        for (band, (kept, read)) in heard.bands().iter().zip(bands.iter()).enumerate() {
+            assert!((kept - read).abs() < 0.051, "{band}: {kept} for {read}");
+        }
+        heard.push(None);
+        heard.push(Some(signal(50.0)));
+        assert!((heard.bands()[BANDS - 1] - 76.1).abs() < 1e-5);
+        // What is over the fullest is the fullest.
+        heard.push(Some(spectred(vec![120.0; BANDS])));
+        assert_eq!(heard.bands(), vec![FULLEST; BANDS].as_slice());
     }
 
-    /// Not a check: what the endpoints named on the command line read as, and what a reading costs, for the developer.
+    /// Not a check: what the endpoints named on the command line read as (the earbuds connected and playing), their bands from the lowest to the highest, and what a reading costs: for the developer.
     ///   cargo test reads_its_endpoints -- --ignored --nocapture
     #[test]
     #[ignore]
     fn reads_its_endpoints() {
         let ids: Vec<String> = std::env::args().skip(1).filter_map(|node| endpoint_id(&node).map(str::to_owned)).collect();
         let mut followed = Followed::new();
-        let mut taken = 0u128;
-        for at in 0..150 {
+        let (mut taken, mut most) = (0u128, 0u128);
+        for at in 0..250 {
             let started = Instant::now();
             let heard = sound(&ids);
             let cost = started.elapsed();
             if at > 0 {
                 taken += cost.as_micros();
+                most = most.max(cost.as_micros());
             }
             followed.push(heard);
-            println!("{:5.1} dB ({:4} µs)  {}", followed.level(), cost.as_micros(), followed.moments().rev().take(24).map(|moment| moment.map(|moment| format!("{moment:4.0}")).unwrap_or_else(|| "   .".into())).collect::<Vec<_>>().join(" "));
+            let (gain, muted) = followed.volume();
+            let bands = followed.bands().iter().map(|loud| format!(" {loud:5.1}")).collect::<String>();
+            println!("{:5.1} dB {}{}", followed.level(), followed.bands().iter().map(|loud| format!("|{}", "#".repeat((loud / 2.0) as usize))).collect::<String>(), if at % 25 == 4 { format!("  volume {gain:6.1} dB, muted {muted}:{bands}") } else { String::new() });
             std::thread::sleep(MOMENT.saturating_sub(started.elapsed()));
         }
-        println!("one moment's reading: {} µs", taken / 149);
+        println!("one moment's reading: {} µs, the most {} µs", taken / 249, most);
+    }
+
+    /// Not a check, for the developer only: what one endpoint's stream hears of its sound, band by band (each as the loudest of its frequencies says of it), as read and as followed, that the meter's way with it may be chosen from real sound. The endpoint's id is the first argument; it is to be playing.
+    ///   cargo test says_each_band -- --ignored --nocapture "<the endpoint's id>"
+    #[test]
+    #[ignore]
+    fn says_each_band() {
+        let Some(id) = std::env::args().skip(1).find_map(|node| endpoint_id(&node).map(str::to_owned)) else {
+            panic!("the id of an endpoint that plays, as the first argument");
+        };
+        // SAFETY: COM is entered on this thread the once, as on any thread that uses it.
+        unsafe { CoInitializeEx(core::ptr::null_mut(), COINIT_MULTITHREADED) };
+        let Opened::Playing(mut endpoint) = Endpoint::open(&id) else {
+            panic!("the endpoint is not one that plays now");
+        };
+        let row = |bands: &[f32]| bands.iter().map(|loud| format!(" {loud:5.1}")).collect::<Vec<_>>().join("");
+        for at in 0..300 {
+            let started = Instant::now();
+            let _ = endpoint.hear(at % 16 == 0);
+            if let Some(stream) = endpoint.stream.as_ref().filter(|stream| stream.analyser.bands().is_some()) {
+                println!("L{}\nF{}", row(stream.analyser.said()), row(stream.analyser.bands().unwrap_or(&[])));
+            }
+            std::thread::sleep(MOMENT.saturating_sub(started.elapsed()));
+        }
     }
 }

@@ -172,8 +172,8 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       <Lede>
         <Text class={ROLE.lede}>{lede()}</Text>
       </Lede>
-      {/* The ring in the middle of the page while the earbuds are away; connected, the ring at the left of the page and what they play at its right (2026-12-12: the owner asked for one at each side; side by side at the left left the page's right empty). */}
-      <View ref={(node) => (row = node)} testID="charge-row" class="mt-10 flex-row items-center" style={{ justifyContent: side() ? "space-between" : "center" }}>
+      {/* The ring in the middle of the page while the earbuds are away; connected, the ring at the left of the page and what they play at its right (2026-12-12: the owner asked for one at each side; side by side at the left left the page's right empty). Both stand at the top of the row, not about its middle: the block of sound is as tall as the ring (`SoundMeter`), so its head is at the ring's top and its columns' feet at the ring's bottom, while the ring's own line stands below them (2026-12-14: set about the middle, the block's head stood below the ring's top and its feet past its bottom; the owner asked for one height). */}
+      <View ref={(node) => (row = node)} testID="charge-row" class="mt-10 flex-row items-start" style={{ justifyContent: side() ? "space-between" : "center" }}>
         <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
         <If when={heard()}>{() => <SoundMeter fading={fading} />}</If>
       </View>

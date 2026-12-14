@@ -423,6 +423,8 @@ pub const DEVICE_STATE_ACTIVE: DWORD = 0x0000_0001;
 unsafe extern "system" {
     pub unsafe fn CoInitializeEx(reserved: *mut c_void, co_init: DWORD) -> HRESULT;
     pub unsafe fn CoCreateInstance(class: *const GUID, outer: *mut c_void, context: DWORD, interface: *const GUID, out: *mut *mut c_void) -> HRESULT;
+    /// Gives back what an interface's call made for the caller (`combaseapi.h`): the format an endpoint tells its sound by.
+    pub unsafe fn CoTaskMemFree(made: *mut c_void);
 }
 
 /// The three ways every COM object answers (`unknwn.h`), which are the first three of every interface's table.

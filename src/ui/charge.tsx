@@ -39,8 +39,8 @@ const SETTLE = Easing.bezier(0.215, 0.61, 0.355, 1);
 /** What stands in the ring for the earbuds: the pair, both earbuds. */
 const GLYPH: GlyphName = "buds";
 
-/** A ring's outside and how broad its band is. */
-const SIDE = 148;
+/** A ring's outside and how broad its band is. The block of sound beside it (`SoundMeter`) is as tall as the ring's outside: the owner asked for the two to be of one height (2026-12-14). */
+export const SIDE = 148;
 const BAND = 15;
 /** The square the earbuds' mark is drawn in, and how much further than that a drag starts. */
 const MARK = 74;
@@ -101,6 +101,8 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
   const y = createAnimatedValue(0);
   // Whether the mark is out of its ring: from the start of a drag until it has come home.
   const out = signal(false);
+  // Whether the pointer has the mark in its keeping: from a press on it until it is let go, dragged or not. The pointer is the hand over a mark that can be taken, and the four arrows of something being moved while it is held (2026-12-14, the owner: "鼠标移到 可拖拽的耳机上 变为拖拽小手。可拖拽才变哦。 抓住直到松手才变回来"). Windows has no cursors of a hand open and of one closed, and nsh shows its hand for `grab` and the four arrows for `grabbing`; the mark goes with the pointer all the while a drag lasts, so the pointer stays its own.
+  const held = signal(false);
   // The ring's centre where the overlay lays out (in the root view's coordinates), measured as the drag begins.
   const centre = signal<{ x: number; y: number } | null>(null);
   let ring: ViewRef | null = null;
@@ -109,14 +111,21 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
   const home = (velocity?: PanEvent): Promise<unknown> => Promise.all([x.spring(0, { velocity: velocity?.velocity.x, ...BOUNCY }), y.spring(0, { velocity: velocity?.velocity.y, ...BOUNCY })]);
   const begin = () => {
     const mine = ++grab;
+    held.set(true);
     out.set(true);
     void ring?.measure().then((at) => {
       if (mine === grab && at !== null) centre.set({ x: at.pagePosition.x + SIDE / 2, y: at.pagePosition.y + SIDE / 2 });
     });
   };
+  // Taken by a press: the press ends where it was let go, where the pointer was moved off, or where the drag took it from the press (the drag then ends it itself: the mark is out of its ring).
+  const take = () => held.set(true);
+  const letGo = () => {
+    if (!out()) held.set(false);
+  };
   // Let go: home, with the speed it was let go at, and into the ring again once there.
   const release = (event: PanEvent) => {
     const mine = grab;
+    held.set(false);
     void home(event).then(() => {
       if (mine === grab) out.set(false);
     });
@@ -128,6 +137,7 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
     void y.stop();
     x.set(0);
     y.set(0);
+    held.set(false);
     out.set(false);
   };
   // The page is left: the mark is put home, for no other page is to show it.
@@ -171,10 +181,12 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
             pan={props.away() ? undefined : { x, y }}
             onPanStart={props.away() ? undefined : begin}
             onPanEnd={props.away() ? undefined : release}
+            onPressDown={props.away() ? undefined : take}
+            onPressUp={props.away() ? undefined : letGo}
             hitSlop={REACH}
             testID={`ring-mark-${GLYPH}`}
             accessibilityLabel={props.label()}
-            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
+            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : held() ? "grabbing" : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
           >
             <Image src={markSrc()} style={{ width: MARK, height: MARK }} />
           </View>
