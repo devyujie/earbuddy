@@ -15,6 +15,7 @@ import { frost, paneEdge } from "./glass";
 import { Icon, PAGE_WIDTH, Status, type IconName } from "./kit";
 import { CURVES, FADE_IN_MS, FADE_OUT_MS, GLASS } from "./material";
 import { SettingsPage } from "./SettingsPage";
+import { readOutput } from "./SoundMeter";
 import { Toaster } from "./toast";
 import { UpdateCard } from "./Update";
 import { About } from "./About";
@@ -37,6 +38,8 @@ const ROW_RADIUS = 6;
  * are parted by a hairline.
  */
 export function Shell() {
+  // The earbuds' sound is read for as long as this window is, whatever page it shows: the home page's meter only shows it, and, read on that page alone, each column filled again as it was come back to (2026-12-14).
+  readOutput();
   return (
     <View class="flex-1 flex-col overflow-hidden text-foreground" style={{ backgroundColor: GLASS ? frost("glass") : token("frame") }}>
       <TitleBar />

@@ -24,7 +24,7 @@
 - `nsh run` 的热更新按文件触发。改一个文件、出一个运行时错误，重载就停掉，之后要重启 `nsh run`。
 - 同一批改动里先引用、后补导入的那一小段时间，窗口会停在报错页，之后也不再热更新。先改导入，再改用法。
 - 热更新报错时，可能把本应隐藏的根 `NshWindow` 显示出来，成一个多余的空白窗口。重启 dev 进程即可，正常使用不会出现它。
-- nsh 0.9 的 `nsh run`：改了 `nsh.json` 之后，新的宿主程序编好了不直接换上，窗口顶上出现一个 “Update ready · Reload”，点了才换；换的过程中窗口会关掉，要从托盘再点开。切分支让 `nsh.json` 来回变，也会触发它。配图是用 `nsh test --target windows` 拍的，不会有这个提示；给人看的检查截图不要带着它。
+- nsh 0.9 的 `nsh run`：改了 `nsh.json` 之后，新的宿主程序编好了不直接换上，窗口顶上出现一个 “Update ready · Reload”，点了才换；换的过程中窗口会关掉，要从托盘再点开。切分支让 `nsh.json` 来回变，也会触发它。应用的 Rust 源码（`ext/earbuddy-native/src` 下任何文件）一有改动，哪怕还没编进 crate，也是这样：重编、挂提示（2026-12-14）。提示挂着的时候 TSX 的热更新不再进窗口，所以改 Rust 的那阵子预览不能给人看，改完重启 `nsh run`。只查类型可以用 nsh 自带的编译器，不经过开发服务器：`%LOCALAPPDATA%\nsh\typescript-<版本>-win32-x64\package\lib\tsc.exe -p tsconfig.json --noEmit`。配图是用 `nsh test --target windows` 拍的，不会有这个提示；给人看的检查截图不要带着它。
 
 ## 托盘图标
 
@@ -66,6 +66,7 @@
 - TSX 里写成 `readonly ({ a: number } | { b: number })[]` 的类型会让解析报一连串语法错误。先声明一个 `interface`。
 - `nsh/base/plot` 的带状刻度（`Scale { type: "band" }`）：`paddingInner` 是相邻两格的间距占**每格步长**的比例，取值 0 到 1，和 d3 的 `scaleBand` 一样。格子宽 = 步长 ×（1 − `paddingInner`），比例过了 1 格子宽就是负的，整片什么都不画。按「间距 ÷ 格子尺寸」传是错的，窗口一宽就空白；传「间距 ÷（格子 + 间距）」。热力图的排布算在 `src/ui/heatmap.ts` 的 `shape()`。（出处：nsh 仓库 `website/elements/plot.md` 的 Band scale 一节，`crates/nsh-base/src/plot/scale.rs` 的 `Band`；现象在 0.8.1 上遇到。）
 - 拖动：视图只要有拖动回调（`onPanStart`、`onPanEnd`）或者拖动值（`pan`）就能被拖。按状态开关时条件写在属性表达式里，回调本身也要加条件；只把 `pan` 设成 `undefined`，拖动照样开始。（出处：nsh 仓库 `website/docs/touch-and-gestures.md` 的 Native gestures 一节；现象在 0.8.1 上遇到。）
+- 指针的样式写 `cursor`，认 CSS 的那串关键字。Windows 上没有“张开的手 / 握紧的手”这两个指针：`grab` 显示系统的手形（和链接的 `pointer` 是同一个），`grabbing` 显示四向箭头。（出处：crates.io 的 `nsh-platform-windows` 0.9.0，`src/input.rs` 的 `css_cursor`。）按下和松开的事件在类型里叫 `onPressDown`、`onPressUp`；一个视图上它们可以和拖动并存，拖动一开始这次按压就结束（`onPressUp` 会来一次）。命中判断会把视图的位移算进去，所以拖着视图走的时候指针样式一直是它的。（电量环里的耳机，`src/ui/charge.tsx`，2026-12-14。）
 - 滚动区的内容至少一屏高：`Scroll` 的 `contentClass` 加 `grow`，内容比视口矮时有东西可以贴到底（`mt-auto`）。（出处：nsh 仓库 `website/elements/scroll.md`；`App.test.tsx` 有一条读使用记录在页面上的位置。）
 - 弹出层不受裁切：`nsh/base` 的 `Select` 这类弹出列表和 `Dialog` 都画在核心的覆盖层（`nsh_core::element::overlay`）里，铺在整个窗口的最上层。放在带 `overflow: hidden` 的视图里（设置页的卡片）也不会被裁掉。（出处：nsh 仓库 `crates/nsh-base/src/popup.rs` 的模块说明，v0.9.0；卡片里的弹窗在 0.9.0 的真实窗口里确认。）
 - 在 `Page` 的滚动区里居中一栏：内容是纵向排的，给子视图写 `self-center` 加 `width: "100%"`、`maxWidth`，宽度没有按预期来（卡片缩成了内容那么宽，它里面写了 `w-full` 的子视图反而比它宽）。要固定宽度的一栏就把宽度写成点数，里面的东西也写同样宽；内容不多时什么都不写，让每一项按自己的宽度居中。（0.9.0 上：「关于」页。）

@@ -12,7 +12,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - 新增「关于」页，侧栏多了这一项。页面中间是应用的图标、名字、一句话介绍和版本号，下面是「检查更新」按钮，以及「GitHub 仓库」和「开源许可」两个链接。这些原来在设置页的末尾，设置页现在只剩设置。
 - 窗口里有了提示（toast）。手动点「检查更新」而结果已是最新版本时，在窗口右下角弹一条，带一声轻响，一会儿自己消失，不再写在按钮下面。后台的自动检查不弹提示，窗口开着也一样。
-- 首页加了「耳机音量」。耳机没连接时电量环在页面正中；连上后环滑到左边，右边显示这两秒的声音：一列列竖条跟着正在播放的声音上下跳，从连上的那一刻就读起来；跨过 80 分贝那条灰线时竖条变黄，字从“正常”变成“偏高”，没有声音时是“安静”。断开时声音先淡出，环再回到中间。读的只是 Windows 现成的记录（每个声音端点的峰值和音量），不开录音，也只在首页开着、窗口在屏幕上、耳机连着时读。分贝是按音量和声音强弱估算的，不是测量值，和耳机自己的灵敏度有关。
+- 首页加了「耳机音量」。耳机没连接时电量环在页面正中；连上后环滑到左边，右边是正在播放的声音，按频率分成 24 段，一根竖条一段：低音在左、高音在右，鼓点和镲各动各的，竖条和电量环一样高。整体超过 80 分贝那条灰线时竖条一起变黄，字从“正常”变成“偏高”，没有声音时是“安静”。断开时声音先淡出，环再回到中间。只在窗口开着、耳机连着时读。读的是系统混好、正要送给耳机的那一路声音（音量之前的），不碰麦克风，窗口回到托盘采集就停。分贝是按音量和声音强弱估算的，不是测量值，和耳机自己的灵敏度有关。
 
 ### 体验优化
 
@@ -27,6 +27,11 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 窗口很大（比如全屏）时，每个页面的内容最宽 1120 点、居中显示，不再从一头撑到另一头。
 - 「关于」页的「检查更新」按钮：检查中和下载中显示进行中、不受理连点，结束后恢复可用；按下时刚好赶上后台的自动检查，会等它查完再查一次；点了「重新启动」之后、等待文件被放开的那一小段时间里也显示进行中，重启不成时恢复可用。连不上 GitHub 和检查失败不再分成两句话。
 - 首页的电量只画成一个圆环，环里是一对耳机，摆在页面的左边；不再是左耳一个环、右耳一个环。设置里的「显示哪个电量」去掉了，一律取两只耳机的平均。
+- 耳机连上或断开当场反映出来，不再等下一次读取：读取间隔设成 30 秒、1 分钟时，托盘、首页和侧栏也马上跟着变。
+- 自动检查更新从运行期间每 6 小时一次改成每 3 小时一次。
+- 「耳机音量」的竖条丝滑了：每根竖条由运行时按帧追到新的高度，升得快、落得慢，不再每 40 毫秒硬跳一下。每根跟着自己那一段声音的起伏动；转音量、按静音时整排一起变（音量改成每次都读，原来 16 次才读一次），静音时整排一起落下。刚连上时不再一格一格地出现，开头的几根黄柱也没有了；声音很小时不再留底下的小凸起。
+- 「耳机音量」在窗口开着时一直读，不管在哪个页面；收进任务栏或耳机断开时才停。回到首页时竖条是现成的。
+- 环里的耳机：鼠标移上去指针变手形，按住变四向箭头，松手变回。只在耳机连着、能拖的时候才变。
 
 ### 问题修复
 
@@ -47,7 +52,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 
 - An About page, and a fourth row in the sidebar for it. In the middle of the page stand the app's picture, its name, the one line said of it and its version; under them a button to look for an update, and the links to the GitHub repository and to the licences. They stood at the foot of the Settings page, which is settings alone now.
 - Toasts in the window. A check the person asks for that finds nothing newer is said in a toast in the window's bottom corner, with a sound, and the toast goes by itself: no longer written under the button. A look the app makes on its own sends none, window shown or away.
-- An “Earbud volume” meter on the home page. While the earbuds are away their ring stands in the middle of the page; connected, the ring takes the left and the last two seconds of sound stand on the right, as columns that rise and fall with what the earbuds play, read from the moment they connect; across the grey line at 80 decibels the columns turn amber and the word goes from Normal to Loud, and with nothing playing it says Quiet. As they go the sound fades out first, then the ring comes back to the middle. Only what Windows keeps already is read (the peak and the volume of each sound endpoint), no recording is opened, and nothing is read unless the home page is shown in a window that is on the screen and the earbuds are connected. The decibels are an estimate made of the volume and the strength of the sound, not a measurement: a pair of earbuds plays louder or softer than it says.
+- An “Earbud volume” meter on the home page. While the earbuds are away their ring stands in the middle of the page; connected, the ring takes the left and the sound of the moment takes the right, cut into 24 bands of frequency, a column for each, the lowest at the left, so that a bass drum and a cymbal move different columns. The columns are as tall as the ring. Past the grey line at 80 decibels they turn amber together and the word goes from Normal to Loud, and with nothing playing it says Quiet. As they go the sound fades out first, then the ring comes back to the middle. It is read only while the window is open and the earbuds are connected: the sound Windows has mixed and is sending to the earbuds, before the volume, and the microphone is not touched. The reading stops as the window goes to the tray. The decibels are an estimate made of the volume and the strength of the sound, not a measurement: a pair of earbuds plays louder or softer than it says.
 
 ### Improvements
 
@@ -62,6 +67,11 @@ Each version lists its Chinese entries first and its English entries after, in f
 - In a window as large as a maximized one, what each page shows is at most 1120 points wide and stands in the middle, no longer stretched from one side to the other.
 - The “Check now” button on the About page. It is busy, and takes no press in a row, while it looks and while a download goes on, and free again as each ends. Pressed while one of the app's own looks is going on, it is not turned away: it waits for that one and then looks. After Restart is pressed it stays busy for the moment the restart is waited for, and is free again where the app was not started again. A source not reached and a check that failed are said the same.
 - The home page draws one ring for the earbuds' charge, with the pair for its mark, at the left of the page; no longer a ring for the left earbud and one for the right. The setting that chose which charge to show is gone: the average of the earbuds' charges is what is shown.
+- As earbuds connect or disconnect that shows at once, not at the next reading: with the interval at 30 seconds or at a minute, the tray, the home page and the sidebar change with them.
+- The automatic look for an update comes every three hours while the app runs, where it came every six.
+- The columns of the “Earbud volume” meter move smoothly: the runtime takes each to its new height frame by frame, up quickly and down slowly, where each jumped every 40 ms. Each follows the changes of its own band. Turning the volume or muting moves them all together (the volume is read with every reading, where it was read every sixteenth), and a mute lets them all down together. As the earbuds connect they no longer stand up one by one, nor do the first few stand over the line as amber, and where the sound fades out no stubs are left at the foot.
+- The “Earbud volume” meter is read while the window is open, whatever page it shows, and let go of only as the window goes to the tray or the earbuds go away: come back to the home page and its columns are there.
+- Over the earbuds in a ring the pointer is a hand, the four arrows while they are held, and the hand again on letting go. Only while they can be dragged.
 
 ### Bug Fixes
 
@@ -96,8 +106,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - 检查更新下载时，侧栏从一开始就显示进度条：文件大小还不知道时一条来回扫动，知道后按比例填满并在右边显示百分比。去掉了只有文字的阶段，也不再显示“已下载多少 MB”。
 - 首页右上角不再显示“状态记于几点”：它是上一次发现设备变化的时刻，容易看成当前时间。
 - 时刻按系统的时钟来写：系统的时区，系统的 12 或 24 小时制。今天和昨天的只写“今天 16:48”“昨天 21:14”，更早的写“12月5日 21:14”，不是今年的才带年份；英文是 “Today, 4:48 PM”“Dec 5, 4:48 PM”。首页、侧栏和设备页用的是同一套写法。
-- 耳机连上或断开当场反映出来，不再等下一次读取：读取间隔设成 30 秒、1 分钟时，托盘、首页和侧栏也马上跟着变。
-- 自动检查更新从运行期间每 6 小时一次改成每 3 小时一次。
 - 点“复制诊断信息”先弹窗，说明会复制什么、不复制什么，由你选“取消”或“确认复制”。诊断信息里加了 EarBuddy 的版本、当前的设置、Windows 的版本、蓝牙适配器和驱动；每台设备按“device 1”“device 2”排，地址换成占位值，不带电脑名、用户名和任何文件。
 - 检查和下载更新时，系统的代理 8 秒内没有应答就改成直连：代理程序关着也能更新。
 - 开源许可、复制诊断信息两个弹窗背后，页面和设置搜索一样模糊并压暗。
@@ -160,8 +168,6 @@ Each version lists its Chinese entries first and its English entries after, in f
 - While an update downloads, the sidebar shows its progress bar from the start: a sweep going across and back until the file's size is known, then the bar filling in proportion with the percent at its right. The text-only phase is gone, and “x MB downloaded” is not shown.
 - The home page's title no longer says when the state was noted: it was the moment of the last change, and read as the time now.
 - A moment is written by the clock of the system: its time zone, and 12 or 24 hours as the system counts them. Today's and yesterday's are their time alone (“今天 16:48”, “昨天 21:14”), an earlier one its date (“12月5日 21:14”), with the year where it is not this one's; in English “Today, 4:48 PM” and “Dec 5, 4:48 PM”. The home page, the sidebar and the devices page all write it the same way.
-- As earbuds connect or disconnect that shows at once, not at the next reading: with the interval at 30 seconds or at a minute, the tray, the home page and the sidebar change with them.
-- The automatic look for an update comes every three hours while the app runs, where it came every six.
 - “Copy diagnostics” asks first, in a dialog that says what would be copied and what would not; the choice is “Cancel” or “Copy”. The report now has EarBuddy's version, the settings, the Windows version, the Bluetooth adapter and its driver; each device stands as “device 1”, “device 2”, with its address replaced by a placeholder, and no computer name, user name or file is taken.
 - While an update is checked for and downloaded, a proxy that has not answered in eight seconds is left for a straight connection: the update still comes with the proxy program closed.
 - Behind the “Open-source licences” and “Copy diagnostics?” dialogs the page is blurred and dimmed, as behind the search over the settings.

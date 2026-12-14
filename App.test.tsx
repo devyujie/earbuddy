@@ -365,9 +365,12 @@ let reported: Snapshot = { devices: [], bluetoothAvailable: true, scannedAt: nul
 
 /** The app reads `reported`, at its start and at every refresh. */
 /** What Rust last said of the earbuds' sound, as a test sets it; it stands in for the reading the crate shares. */
-let sound: Loudness = { moments: [], level: 0 };
+let sound: Loudness = { bands: [], gainDb: 0, muted: false, level: 0 };
 /** The addresses the app asked Rust to read the sound of, in order (an empty one: none). */
 let followed: string[] = [];
+
+/** The sound of the moment told band by band, as Rust cuts it (24 bands from 50 Hz to 16 kHz, the sound before the volume): the shape of one kind of music, low bands the loudest. */
+const SHAPE = [37, 56, 57, 46, 43, 53, 50, 55, 54, 59, 52, 49, 51, 44, 45, 50, 51, 48, 45, 40, 37, 34, 29, 22];
 
 /** The app reads `reported`, at its start and at every refresh, and `sound`; its meter asks for the sound of a device by the addresses pushed into `followed`. */
 const devices: Record<string, Record<string, (...args: never[]) => unknown>> = {
@@ -382,15 +385,14 @@ const devices: Record<string, Record<string, (...args: never[]) => unknown>> = {
   },
 };
 
-test("the sound the earbuds play is drawn beside their ring, read while the page is seen and they are connected, and not otherwise", async () => {
+test("the sound the earbuds play is drawn beside their ring, read while the window is open and they are connected whatever page it shows, and not otherwise", async () => {
   reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
-  sound = { moments: [null, null, 60, 55, 90, 70], level: 56 };
+  sound = { bands: SHAPE, gainDb: 0, muted: false, level: 56 };
   followed = [];
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showAtStart: true, checkUpdates: false }), modules: devices });
   const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
-  // Rust is asked for the sound of the earbuds the tray follows, by the address they are known by, while the page is shown and they are connected.
-  await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
-  expect(followed.every((address) => address === "AABBCCDDEEFF")).toBe(true);
+  // Rust is asked for the sound of the earbuds the tray follows, by the address they are known by, while the window is open and they are connected. (As the window opens it is told first that nothing is followed: since 2026-12-14 the window asks for the sound itself, whatever page it shows.)
+  await app.waitUntil(() => followed.at(-1) === "AABBCCDDEEFF", { timeout: 4000 });
   expect(app.layout("id:sound")).not.toBeNull();
   expect(app.texts()).toContain(word("耳机音量", "Earbud volume"));
   expect(app.texts()).toContain(word("正常", "Normal"));
@@ -404,15 +406,25 @@ test("the sound the earbuds play is drawn beside their ring, read while the page
   const body = app.layout("id:page-body-home")!;
   expect(meter.x).toBeGreaterThan(ring.x + ring.width);
   expect(Math.abs(ring.x + ring.width / 2 - (body.x + 118))).toBeLessThan(1.5);
+  // And of one height (2026-12-14): the block's head is level with the top of the ring, and the feet of its columns with the ring's bottom (the mark is the ring's centre: 74 is its own size, and 148 the ring's outside).
+  const ringTop = ring.y + ring.height / 2 - 74;
+  expect(Math.abs(meter.y - ringTop)).toBeLessThan(1.5);
+  expect(Math.abs(meter.y + meter.height - (ringTop + 148))).toBeLessThan(1.5);
+  // The bands of the sound have their columns: 24, one for each.
+  expect(app.layout("id:sound-column >> nth=23")).not.toBeNull();
 
-  // Another page: the sound is out of sight, and nothing is read.
+  // Another page: the sound is out of sight and still read (until 2026-12-14 it was let go of, and filled again, column by column, on the way back).
   await app.press(word("设置", "Settings"));
-  await until(() => followed[followed.length - 1] === "");
+  await until(() => app.texts().some((text) => text.includes(word("搜索设置", "Search settings")) || app.layout("id:settings-search") !== null));
+  expect(followed[followed.length - 1]).toBe("AABBCCDDEEFF");
+  await app.press(word("首页", "Home"));
+  await until(() => app.layout("id:sound") !== null);
+  expect(followed[followed.length - 1]).toBe("AABBCCDDEEFF");
 
-  // The earbuds go while the page is out of sight. Back on it nothing is read, the block of sound is gone, and the ring stands in the middle of the page, alone.
+  // The earbuds go: the reading is let go of, the block of sound is gone, and the ring stands in the middle of the page, alone.
   reported = { devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_001_000 };
   await app.press("id:device-refresh");
-  await app.press(word("首页", "Home"));
+  await until(() => followed[followed.length - 1] === "");
   await until(() => app.texts().includes(word("未连接", "Not connected")));
   await app.waitUntil(() => app.layout("id:sound") === null, { timeout: 4000 });
   expect(app.texts()).not.toContain(word("耳机音量", "Earbud volume"));
@@ -424,25 +436,25 @@ test("the sound the earbuds play is drawn beside their ring, read while the page
 test("while the earbuds are away the ring stands in the middle of the home page and nothing asks for their sound; connected on that page, the ring takes the left and the sound is asked for at once", async () => {
   const away = () => ({ devices: [earbuds({ connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null })], bluetoothAvailable: true, scannedAt: 1_794_000_000 });
   reported = away();
-  sound = { moments: [60], level: 56 };
+  sound = { bands: [], gainDb: 0, muted: false, level: 56 };
   followed = [];
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: true, checkUpdates: false }), modules: devices });
   await app.waitUntil(() => app.layout("id:ring-mark-buds") !== null, { timeout: 4000 });
   await app.wait(300);
-  // Away: no block of sound anywhere, and Rust is not asked for anything.
+  // Away: no block of sound anywhere, and Rust is asked for no device's sound. (The window's reading says so itself, with an empty address, as the window opens: since 2026-12-14 it asks for whatever the tray follows, and that is nothing.)
   expect(app.layout("id:sound")).toBeNull();
-  expect(followed).toEqual([]);
+  expect(followed.filter((address) => address !== "")).toEqual([]);
   const body = app.layout("id:page-body-home")!;
   const ring = app.layout("id:ring-mark-buds")!;
   expect(Math.abs(ring.x + ring.width / 2 - (body.x + body.width / 2))).toBeLessThan(1.5);
   // They connect, on this page: the sound is asked for as the block is made, the ring goes to the left, and the block is beside it.
   reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_001_000 };
   await app.press("id:device-refresh");
-  await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
+  await app.waitUntil(() => followed.at(-1) === "AABBCCDDEEFF", { timeout: 4000 });
   await app.waitUntil(() => app.layout("id:sound") !== null, { timeout: 4000 });
   // The spring's landing.
   await app.wait(900);
-  expect(followed.every((address) => address === "AABBCCDDEEFF")).toBe(true);
+  expect(followed.at(-1)).toBe("AABBCCDDEEFF");
   const left = app.layout("id:ring-mark-buds")!;
   expect(Math.abs(left.x + left.width / 2 - (body.x + 118))).toBeLessThan(1.5);
   expect(app.layout("id:sound")!.x).toBeGreaterThan(left.x + left.width);
@@ -454,7 +466,7 @@ test("while the earbuds are away the ring stands in the middle of the home page 
 
 test("the window closed while the earbuds are connected lets go of their sound, and opened again reads it from the first moment", async () => {
   reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };
-  sound = { moments: [60], level: 56 };
+  sound = { bands: [], gainDb: 0, muted: false, level: 56 };
   followed = [];
   const app = await open("./App.tsx", { ...DESKTOP, storage: saved({ showOnStart: true, checkUpdates: false }), modules: devices });
   await app.waitUntil(() => followed.length > 0, { timeout: 4000 });
@@ -472,8 +484,8 @@ test("the window closed while the earbuds are connected lets go of their sound, 
 test("over the line the sound is said to be loud, and nothing playing is quiet, each under the number", async () => {
   // (the loudness Rust last said, the word of it in Chinese and English, what stands where the number is)
   const cases: [Loudness, [string, string], string][] = [
-    [{ moments: [85, 84], level: 91 }, ["偏高", "Loud"], "91"],
-    [{ moments: [0, 0], level: 0 }, ["安静", "Quiet"], "<20"],
+    [{ bands: [], gainDb: 0, muted: false, level: 91 }, ["偏高", "Loud"], "91"],
+    [{ bands: [], gainDb: 0, muted: false, level: 0 }, ["安静", "Quiet"], "<20"],
   ];
   for (const [last, said, number] of cases) {
     sound = last;
