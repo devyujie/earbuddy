@@ -127,8 +127,13 @@ export function Button(props: { label?: string; onPress: () => void; small?: boo
       disabled={props.busy}
       busy={props.busy}
       testID={props.testID}
-      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 transition duration-150 active:scale-95 active:opacity-80 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
-      style={props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()}
+      class={`${props.tall ? "h-10 px-5" : props.small ? "h-7 px-3" : "h-8 px-3.5"} flex-row items-center justify-center gap-1.5 active:scale-[0.97] active:opacity-85 ${props.quiet || props.filled ? PILL_CLASS : FIELD_CLASS}`}
+      style={{
+        ...(props.quiet ? { boxShadow: `inset 0 0 0 1px ${token("border")}` } : props.filled ? filledStyle() : fieldStyle()),
+        transitionProperty: "transform, opacity, background-color",
+        transitionDuration: motion() ? 140 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
     >
       <If when={props.icon}>{() => <Icon name={props.icon as IconName} color={ink()} size={14} />}</If>
       <Text class="whitespace-nowrap text-[13px] font-medium leading-[18px]" style={{ color: ink() }}>
@@ -252,41 +257,134 @@ export function DropDown(props: { label: string; items: SelectItem[]; value: Acc
 // ============ Dialogs ============
 
 /**
- * What a dialog leaves of the page behind it: blurred and dimmed, so that
- * the page's own words do not run into the dialog's. Every dialog of the
- * app has this behind it: `Card` here, and the search over the settings.
+ * The scrim behind every dialog: a clean, theme-adaptive dark veil without
+ * per-frame full-window blur. Full-window `backdropFilter: blur()` over the
+ * frosted window stalled the opening frame and snapped to full blur at once
+ * during fade, making the veil look pasted on; a plain scrim composites at
+ * full refresh rate and lets the page read naturally underneath.
  */
-export const BEHIND: ViewStyle = { backgroundColor: "#00000066", backdropFilter: "blur(8px)" };
+export function dialogBackdropStyle(): ViewStyle {
+  return { backgroundColor: token("scrim") };
+}
+
+/** Crisp elevated surface for dialogs: subtle top rim, hairline edge, and layered ambient shadow. */
+export function dialogSurfaceStyle(extra: ViewStyle = {}): ViewStyle {
+  return {
+    borderRadius: 14,
+    backgroundColor: token("popover"),
+    boxShadow: `inset 0 0.5px 0 ${token("rim")}, 0 0 0 0.5px ${token("edge-strong")}, 0 24px 60px #00000038, 0 4px 14px #00000018`,
+    ...extra,
+  };
+}
+
+/** Live-view dialog fade timings: pixel-stable opacity only, avoiding nsh Windows' ModalOut ID2D1CommandList snapshot. */
+const DIALOG_IN_MS = 140;
+const DIALOG_OUT_MS = 95;
+const DIALOG_UNMOUNT_MS = 110;
+const DIALOG_IN_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const DIALOG_OUT_EASE = Easing.bezier(0.4, 0, 1, 1);
 
 /**
- * A dialog with one card in the middle of the window, over the page blurred
- * and dimmed behind it: `nsh/base`'s `Dialog`, which takes Escape, a press
- * beside the card and the window's keys itself. Its title and a round close
- * button stand first; `width` is the card's. Every dialog of the app is this
- * one.
+ * Coordinates lazy mounting and live-view opacity fade-in/fade-out for dialogs.
+ *
+ * Uses `<Dialog open={mounted()} animation="none">` instead of `animation="fade"`:
+ * on Windows, `nsh` 0.9's `ModalOut` records closing modals into an offscreen
+ * `ID2D1CommandList` (`record()`) and replays it via `DrawImage`, which makes
+ * CJK text visibly shrink/shift at the moment of closing. Fading the live view's
+ * `opacity` directly (with zero `scale` or `translateY` transforms) keeps text
+ * 100% pixel-stable during both opening and closing.
+ */
+export function useDialogPresence(shown: Accessor<boolean>) {
+  const mounted = signal(untracked(() => shown()));
+  const progress = createAnimatedValue(untracked(() => (shown() || !motion() ? 1 : 0)));
+  let release: ReturnType<typeof setTimeout> | undefined;
+
+  cleanup(() => {
+    if (release !== undefined) clearTimeout(release);
+    void progress.stop();
+  });
+
+  effect(() => {
+    const open = shown();
+    untracked(() => {
+      if (release !== undefined) {
+        clearTimeout(release);
+        release = undefined;
+      }
+      const moving = motion();
+      if (open) {
+        const wasMounted = mounted();
+        mounted.set(true);
+        if (!moving) {
+          progress.set(1);
+        } else {
+          void progress.stop();
+          if (!wasMounted) progress.set(0);
+          void progress.timing(1, { duration: DIALOG_IN_MS, easing: DIALOG_IN_EASE });
+        }
+      } else if (!moving) {
+        progress.set(0);
+        mounted.set(false);
+      } else if (mounted()) {
+        void progress.stop();
+        void progress.timing(0, { duration: DIALOG_OUT_MS, easing: DIALOG_OUT_EASE });
+        release = setTimeout(() => {
+          release = undefined;
+          if (!shown()) mounted.set(false);
+        }, DIALOG_UNMOUNT_MS);
+      }
+    });
+  });
+
+  return {
+    mounted,
+    backdropStyle: (): ViewStyle => ({
+      ...dialogBackdropStyle(),
+      opacity: progress,
+      pointerEvents: shown() ? "auto" : "none",
+    }),
+    cardStyle: (): ViewStyle => ({
+      opacity: progress,
+      pointerEvents: shown() ? "auto" : "none",
+    }),
+  };
+}
+
+/**
+ * A dialog with one card in the middle of the window, over a clean dimmed
+ * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press and focus, while
+ * `useDialogPresence` fades the live backdrop and card smoothly with zero
+ * scale transform and zero offscreen close snapshot.
  */
 export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
+  const { mounted, backdropStyle, cardStyle } = useDialogPresence(props.shown);
   return (
     <Dialog
-      open={props.shown()}
-      animation={motion() ? "fade" : "none"}
+      open={mounted()}
+      animation="none"
       accessibilityLabel={props.label}
       onOpenChange={(event) => {
         if (!event.open) props.hide();
       }}
-      // The layer fills the window: the card centres itself in it, over the page behind.
-      backdropStyle={BEHIND}
+      // The layer fills the window: the card centres itself in it, over the dimmed page behind.
+      backdropStyle={backdropStyle()}
       class="m-auto flex-col p-5"
-      style={{ width: props.width ?? 520, borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040` }}
+      style={dialogSurfaceStyle({ width: props.width ?? 520, ...cardStyle() })}
       testID={`${props.id}-dialog`}
     >
-      <View class="flex-row items-center justify-between">
-        <Text class={`${ROLE.heading} min-w-0 truncate`}>{props.title()}</Text>
-        <Pressable onPress={props.hide} testID={`${props.id}-close`} accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:opacity-70">
-          <Icon name="close" color={token("muted-foreground")} size={15} />
-        </Pressable>
-      </View>
-      {props.children}
+      <If when={mounted()}>
+        {() => (
+          <View class="flex-col">
+            <View class="flex-row items-center justify-between">
+              <Text class={`${ROLE.heading} min-w-0 truncate`}>{props.title()}</Text>
+              <Pressable onPress={props.hide} testID={`${props.id}-close`} accessibilityLabel={s("close")} class="h-7 w-7 shrink-0 items-center justify-center rounded-full active:scale-95 active:opacity-70">
+                <Icon name="close" color={token("muted-foreground")} size={15} />
+              </Pressable>
+            </View>
+            {props.children}
+          </View>
+        )}
+      </If>
     </Dialog>
   );
 }
@@ -515,8 +613,21 @@ interface Column {
   width?: number;
 }
 
-/** The four columns of a device table: the device and the charge share what is left (the charge takes more, for a sentence), the state and the date are fixed. The state's is wide enough for its longest short word, "Waiting for charge". */
-const COLUMNS: readonly Column[] = [{ grow: 3 }, { width: 132 }, { grow: 4 }, { width: 136 }];
+/**
+ * The four columns of a device table: the device and the charge share what is
+ * left, the charge a little more, for three charges and their names; the state
+ * and the date keep widths of their own. The state's is wide enough for its
+ * longest short word, "Waiting for charge". The date's is wide enough for a
+ * moment as long as the page writes one, on one line: in English and in Korean,
+ * by twelves, the date of another year with its time is 151 to 158 points (read
+ * on 2026-12-14), where 129 and fewer in Chinese and Japanese. (Until then the
+ * date had 136 points, and the longer ones went on to a second line; and the
+ * charge took more of what was left, for a sentence said where no charge was
+ * read. The owner had the sentence be a stroke, that the date might have the
+ * room. A column as wide as what each row holds was tried first and was wrong:
+ * the rows' columns then began at different places.)
+ */
+const COLUMNS: readonly Column[] = [{ grow: 4 }, { width: 132 }, { grow: 5 }, { width: 160 }];
 const column = (at: number): ViewStyle => {
   const spec = COLUMNS[at];
   return spec.grow !== undefined ? { flexGrow: spec.grow, flexBasis: 0 } : { width: spec.width ?? 0, flexShrink: 0 };
@@ -537,10 +648,22 @@ export function TableHead(props: { head: readonly string[] }) {
   );
 }
 
-/** A table's row: one cell per column, a hairline under it; what a cell holds stands at the middle of the row, a cell of one line and one of two alike. */
+/** A table's row: one cell per column, a hairline under it; what a cell holds stands at the middle of the row, with subtle hover highlighting for quick scanning. */
 export function Tr(props: { cells: readonly JSX.Element[] }) {
+  const hovered = signal(false);
   return (
-    <View class="flex-row items-center gap-4 border-b border-border py-2.5">
+    <View
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      class="-mx-2 flex-row items-center gap-4 border-b border-border px-2 py-2.5"
+      style={{
+        borderRadius: 6,
+        backgroundColor: hovered() ? token("group") : undefined,
+        transitionProperty: "background-color",
+        transitionDuration: motion() ? 100 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
+    >
       <Each of={props.cells} key="index">
         {(cell, at) => (
           <View class={`min-w-0 flex-col ${at() === COLUMNS.length - 1 ? "items-end" : ""}`} style={column(at())}>

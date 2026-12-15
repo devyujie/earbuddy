@@ -24,12 +24,29 @@ const rows = new Map<string, ViewRef>();
 const LIT_MS = 1800;
 
 let fade: ReturnType<typeof setTimeout> | null = null;
+let frame: number | null = null;
 
-/** The ref of a setting's row, which keeps it to go to it later. */
+/** The ref of a setting's row, which keeps it to go to it later and releases it on unmount. */
 export function rowOf(key: string): (node: ViewRef | null) => void {
   return (node) => {
     if (node !== null) rows.set(key, node);
+    else rows.delete(key);
   };
+}
+
+/** Releases transient timers and refs when the settings page unmounts (e.g. window closed to tray). */
+export function releaseSearch(): void {
+  if (fade !== null) {
+    clearTimeout(fade);
+    fade = null;
+  }
+  if (frame !== null) {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+  searching.set(false);
+  sought.set(null);
+  rows.clear();
 }
 
 /** Whether a row is the setting found last, to light up. */
@@ -79,10 +96,15 @@ export function locate(key: string): void {
   sought.set(null);
   page.set("settings");
   // Once the page has changed and the dialog is gone.
-  requestAnimationFrame(() => {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => {
+    frame = null;
     rows.get(key)?.reveal({ vertical: "center", animated: true });
     sought.set(key);
     if (fade !== null) clearTimeout(fade);
-    fade = setTimeout(() => sought.set(null), LIT_MS);
+    fade = setTimeout(() => {
+      fade = null;
+      sought.set(null);
+    }, LIT_MS);
   });
 }

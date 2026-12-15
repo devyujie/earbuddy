@@ -16,6 +16,9 @@
 //!   program's note once, a moment after the program's icon first shows,
 //!   so until then there is nothing to change and the app asks again.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+
 use nsh_core::prelude::*;
 
 use crate::win32::{self, HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ, wide};
@@ -76,10 +79,12 @@ impl Taskbar {
 
     /// What tells this copy of the app from another (a portable one, one
     /// in another folder) to the taskbar: the path of its file, as a note
-    /// names it. The app keeps it with the fact that it once had the icon
-    /// shown, so that each copy gets to ask for its own.
+    /// names it. Cached once since the executable path never changes while running.
     pub fn program() -> String {
-        std::env::current_exe().map(|exe| program(&exe.to_string_lossy())).unwrap_or_default()
+        static PROGRAM: OnceLock<String> = OnceLock::new();
+        PROGRAM
+            .get_or_init(|| std::env::current_exe().map(|exe| program(&exe.to_string_lossy())).unwrap_or_default())
+            .clone()
     }
 }
 
@@ -108,10 +113,30 @@ fn draw(svg: &str, side: u32) -> Result<(u32, u32, Vec<u8>), String> {
     Ok((raster.width, raster.height, pixels))
 }
 
+/// Bounded cache of rasterized tray PNG data URIs: avoids re-rasterizing and PNG-encoding
+/// repeated charge percentages or theme toggles.
+static PNG_CACHE: Mutex<Option<HashMap<(u32, String), String>>> = Mutex::new(None);
+const MAX_PNG_CACHE: usize = 128;
+
 /// `svg` at the scale that makes its longest side `side` pixels, as a PNG
 /// data URI (`data:image/png;base64,…`).
 pub fn png(svg: &str, side: u32) -> Result<String, String> {
-    Ok(format!("data:image/png;base64,{}", base64(&encode(svg, side)?.2)))
+    {
+        let guard = PNG_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(cache) = guard.as_ref() {
+            if let Some(hit) = cache.get(&(side, svg.to_owned())) {
+                return Ok(hit.clone());
+            }
+        }
+    }
+    let uri = format!("data:image/png;base64,{}", base64(&encode(svg, side)?.2));
+    let mut guard = PNG_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if cache.len() >= MAX_PNG_CACHE {
+        cache.clear();
+    }
+    cache.insert((side, svg.to_owned()), uri.clone());
+    Ok(uri)
 }
 
 /// `svg` drawn at the scale that makes its longest side `side` pixels, as
@@ -263,25 +288,29 @@ fn without_nul(path: &[u16]) -> &[u16] {
     path.strip_suffix(&[0]).unwrap_or(path)
 }
 
-/// The value called `name` of `key`: its type and its bytes.
+/// The value called `name` of `key`: its type and its bytes, read in one syscall when it fits in a 512-byte stack buffer.
 fn value(key: &Key, name: &str) -> Option<(u32, Vec<u8>)> {
+    const ERROR_MORE_DATA: i32 = 234;
     let name = wide(name);
     let mut ty = 0u32;
-    let mut size = 0u32;
-    // SAFETY: the name ends in a NUL, and a buffer given is as long as
-    // asked; a failing call leaves nothing to read.
-    unsafe {
-        if win32::RegQueryValueExW(key.0, name.as_ptr(), core::ptr::null_mut(), &mut ty, core::ptr::null_mut(), &mut size) != 0 {
-            return None;
-        }
+    let mut stack = [0u8; 512];
+    let mut size = stack.len() as u32;
+    // SAFETY: `name` is NUL-terminated and `stack` is writable for `size` bytes.
+    let status = unsafe { win32::RegQueryValueExW(key.0, name.as_ptr(), core::ptr::null_mut(), &mut ty, stack.as_mut_ptr(), &mut size) };
+    if status == 0 {
+        return Some((ty, stack[..size as usize].to_vec()));
+    }
+    if status != ERROR_MORE_DATA {
+        return None;
     }
     let mut data = vec![0u8; size as usize];
-    // SAFETY: as above, with `data` as long as the size that was asked.
+    // SAFETY: `data` has the exact length `RegQueryValueExW` requested.
     unsafe {
         if win32::RegQueryValueExW(key.0, name.as_ptr(), core::ptr::null_mut(), &mut ty, data.as_mut_ptr(), &mut size) != 0 {
             return None;
         }
     }
+    data.truncate(size as usize);
     Some((ty, data))
 }
 

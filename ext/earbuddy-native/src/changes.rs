@@ -8,7 +8,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -16,9 +16,10 @@ use std::time::Duration;
 use nsh_core::prelude::*;
 
 use crate::win32::{
-    CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED, CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED, CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED, CM_NOTIFY_EVENT_DATA,
-    CM_NOTIFY_FILTER, CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES, CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE, CM_Register_Notification, CR_SUCCESS,
-    ERROR_SUCCESS, HANDLE,
+    CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED, CM_NOTIFY_ACTION_DEVICEINSTANCEREMOVED, CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED,
+    CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL, CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL, CM_NOTIFY_EVENT_DATA, CM_NOTIFY_FILTER,
+    CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES, CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE, CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE,
+    CM_Register_Notification, CR_SUCCESS, DEVINTERFACE_AUDIO_RENDER, ERROR_SUCCESS, GUID, HANDLE, KSCATEGORY_AUDIO,
 };
 
 /// Where what a reading looks at is named from: the buses of the Bluetooth devices' own nodes and of their services' (as `pnp`'s enumerators), and of the sound endpoints, which every audio device has and a pair of earbuds gets as it connects and loses as it goes.
@@ -47,6 +48,20 @@ fn capital(unit: u16) -> Option<u8> {
     u8::try_from(unit).ok().filter(u8::is_ascii).map(|byte| byte.to_ascii_uppercase())
 }
 
+/// Incremented whenever Windows reports a Bluetooth or audio endpoint node arrival, start, or removal.
+/// Lets periodic `pnp::scan()` reuse the cached device topology and only refresh live properties via `cfgmgr32`.
+static TOPOLOGY_EPOCH: AtomicU64 = AtomicU64::new(1);
+
+/// Current Bluetooth/audio topology generation.
+pub fn epoch() -> u64 {
+    TOPOLOGY_EPOCH.load(Ordering::Acquire)
+}
+
+/// Whether Windows PnP notifications are active on this process.
+pub fn is_listening() -> bool {
+    HEARD.asked.load(Ordering::Acquire)
+}
+
 /// Whether an event came since the watch last looked, how to wake it, and whether Windows was asked to tell.
 struct Heard {
     came: AtomicBool,
@@ -69,6 +84,18 @@ unsafe fn instance_of<'a>(data: *const CM_NOTIFY_EVENT_DATA, size: u32) -> &'a [
     &all[..end]
 }
 
+/// Marks the topology as changed and wakes the watch task immediately.
+/// Called by PnP callbacks and by `meter` the instant an active audio endpoint invalidates on disconnect.
+pub fn nudge() {
+    TOPOLOGY_EPOCH.fetch_add(1, Ordering::AcqRel);
+    HEARD.came.store(true, Ordering::SeqCst);
+    // The waker is let go of before it is woken: waking may come to poll here, which takes the lock again.
+    let waker = HEARD.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if let Some(waker) = waker {
+        waker.wake();
+    }
+}
+
 /// What Windows calls, on a thread of its own, as it tells of a device: it only notes that a node a reading looks at came, started or went, and wakes the watch. It returns at once, as `CM_Register_Notification` asks of a callback.
 unsafe extern "system" fn told(_notification: HANDLE, _context: *mut core::ffi::c_void, action: i32, data: *mut CM_NOTIFY_EVENT_DATA, size: u32) -> u32 {
     // SAFETY: an event has the data's head in it, or more, as its prototype promises.
@@ -76,13 +103,31 @@ unsafe extern "system" fn told(_notification: HANDLE, _context: *mut core::ffi::
     if !came {
         return ERROR_SUCCESS;
     }
-    HEARD.came.store(true, Ordering::SeqCst);
-    // The waker is let go of before it is woken: waking may come to poll here, which takes the lock again.
-    let waker = HEARD.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    if let Some(waker) = waker {
-        waker.wake();
+    nudge();
+    ERROR_SUCCESS
+}
+
+/// Callback for audio render / KS audio interface arrival and removal: fires as soon as
+/// a Bluetooth audio profile connects or tears down, often 1–2 seconds ahead of PnP instance removal.
+unsafe extern "system" fn told_interface(_notification: HANDLE, _context: *mut core::ffi::c_void, action: i32, _data: *mut CM_NOTIFY_EVENT_DATA, _size: u32) -> u32 {
+    if action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL || action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL {
+        nudge();
     }
     ERROR_SUCCESS
+}
+
+/// Registers a device-interface PnP notification for `class_guid`.
+fn listen_interface(class_guid: GUID) {
+    // SAFETY: `CM_NOTIFY_FILTER`'s union begins at `u` (offset 16), where `DeviceInterface.ClassGuid` resides when `FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE` and `Flags == 0`.
+    unsafe {
+        let mut filter: CM_NOTIFY_FILTER = std::mem::zeroed();
+        filter.cbSize = std::mem::size_of::<CM_NOTIFY_FILTER>() as u32;
+        filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
+        filter.Flags = 0;
+        core::ptr::write_unaligned(filter.u.as_mut_ptr().cast::<GUID>(), class_guid);
+        let mut notification: HANDLE = std::ptr::null_mut();
+        let _ = CM_Register_Notification(&mut filter, std::ptr::null_mut(), Some(told_interface), &mut notification);
+    }
 }
 
 /// Asks Windows, once, to tell of its devices, and keeps being asked for as long as the app runs; says with what Windows answered (`CR_SUCCESS` where it is asked, and asked already). Where Windows says no, the interval alone brings the readings, as it did before, and nothing more is said of it.
@@ -99,6 +144,10 @@ pub fn listen() -> u32 {
         let mut notification: HANDLE = std::ptr::null_mut();
         CM_Register_Notification(&mut filter, std::ptr::null_mut(), Some(told), &mut notification)
     };
+    if answer == CR_SUCCESS {
+        listen_interface(DEVINTERFACE_AUDIO_RENDER);
+        listen_interface(KSCATEGORY_AUDIO);
+    }
     HEARD.asked.store(answer == CR_SUCCESS, Ordering::SeqCst);
     answer
 }
@@ -283,6 +332,27 @@ mod tests {
         assert!(matches!(came, Came::Device));
         // The event is used up by the waiting that took it, and none is left for the next.
         assert!(!HEARD.came.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn interface_events_wake_the_watch() {
+        let _alone = alone();
+        HEARD.came.store(false, Ordering::SeqCst);
+        let before = epoch();
+        // Non-arrival/removal interface actions are ignored.
+        let ignored = unsafe { told_interface(std::ptr::null_mut(), std::ptr::null_mut(), 5, std::ptr::null_mut(), 0) };
+        assert_eq!(ignored, ERROR_SUCCESS);
+        assert!(!HEARD.came.swap(false, Ordering::SeqCst));
+        assert_eq!(epoch(), before);
+
+        // Arrival and removal both bump topology epoch and wake the watcher.
+        for action in [CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL, CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL] {
+            let prev = epoch();
+            let ans = unsafe { told_interface(std::ptr::null_mut(), std::ptr::null_mut(), action, std::ptr::null_mut(), 0) };
+            assert_eq!(ans, ERROR_SUCCESS);
+            assert!(HEARD.came.swap(false, Ordering::SeqCst));
+            assert!(epoch() > prev);
+        }
     }
 
     /// Not a check: whether Windows takes the ask as the filter here is made, and whether it tells of a device in the while this waits. Connect or disconnect the earbuds meanwhile. `EARBUDDY_LISTEN_SECONDS` is how long (8); `EARBUDDY_EVERY_NODE=1` takes any node for looked at, to see any event at all.

@@ -29,8 +29,18 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Bounded cache of encoded SVG data URIs so repeated renders skip string assembly and URI encoding. */
+const CACHE = new Map<string, string>();
+const MAX_CACHE = 256;
+
 /** An icon as an image source, `size` points square, in one color. */
 export function iconSrc(name: IconName, color: string, size: number): string {
+  const key = `${name}|${color}|${size}`;
+  const hit = CACHE.get(key);
+  if (hit !== undefined) return hit;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  const uri = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  if (CACHE.size >= MAX_CACHE) CACHE.clear();
+  CACHE.set(key, uri);
+  return uri;
 }

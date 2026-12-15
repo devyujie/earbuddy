@@ -27,11 +27,11 @@ function App() {
   followUpdateChecks();
   followUpdateNotices();
   void checkNotifyPermission();
-  void checkLaunchAtLogin();
   // The window waits for the settings, which say whether it opens at all.
   void loadSettings().then(async () => {
-    // A first run is as the defaults have it all, and one of them is kept by Windows: the app starts at sign-in.
-    if (firstRun()) void setLaunchAtLogin(true);
+    // A first run turns launching at login on (Windows keeps the setting); later starts only read what Windows has.
+    // Picking one branch here prevents `checkLaunchAtLogin()` from racing and overwriting `setLaunchAtLogin(true)`'s result.
+    void (firstRun() ? setLaunchAtLogin(true) : checkLaunchAtLogin());
     // After a restart into an update the app comes back as it stood, the window shown or away; any other start follows the setting.
     const kept = await windowBeforeUpdate();
     if (mainShown() === null) mainShown.set(kept === null ? settings().showOnStart : kept === "shown");

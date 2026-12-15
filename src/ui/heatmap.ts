@@ -50,7 +50,12 @@ export function levelOf(seconds: number | undefined, fullest: number): Level {
 
 /** The fullest day of a record, in seconds; none is 0. */
 export function fullest(record: Usage): number {
-  return Math.max(0, ...Object.values(record));
+  let max = 0;
+  for (const key in record) {
+    const value = record[key];
+    if (value > max) max = value;
+  }
+  return max;
 }
 
 /** How wide the grid can be: the weeks it shows at the least and the most. */
@@ -120,13 +125,20 @@ function monday(date: Date): Date {
 /** The year view's weeks, `count` of them from Monday: ending with the week of `now`, whose days still ahead are left out. */
 export function yearWeeks(record: Usage, now: Date, count: number): Week[] {
   const start = monday(now);
-  const today = start.getDate() - 7 * (count - 1);
-  return Array.from({ length: count }, (_, week) =>
-    Array.from({ length: 7 }, (_, day) => {
-      const date = new Date(start.getFullYear(), start.getMonth(), today + week * 7 + day);
-      return date.getTime() > now.getTime() ? null : { at: date.getTime(), seconds: record[dayOf(date)], future: false };
-    }),
-  );
+  const cutoff = now.getTime();
+  // Walk one mutable Date forward across the grid instead of constructing ~371 Date objects per layout.
+  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7 * (count - 1));
+  const weeks: Week[] = new Array(count);
+  for (let w = 0; w < count; w++) {
+    const days: (Day | null)[] = new Array(7);
+    for (let d = 0; d < 7; d++) {
+      const at = cursor.getTime();
+      days[d] = at > cutoff ? null : { at, seconds: record[dayOf(cursor)], future: false };
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    weeks[w] = days;
+  }
+  return weeks;
 }
 
 /** Where the months are named over the year view: the week a month begins in, for the months with as many as three weeks of the grid. */

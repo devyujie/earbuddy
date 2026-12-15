@@ -4,7 +4,7 @@ import { s } from "../lib/i18n";
 import { page } from "../state/app";
 import { batteryText, linkOf, monitor } from "../state/monitor";
 import { momentText } from "../lib/moment";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 import { NameCell, Page, ROLE, Section, Status, TableHead, Tr } from "./kit";
 
 /**
@@ -62,19 +62,21 @@ export function Devices() {
 /** One device: its row, which says the state it is in, its charge, and when it last connected. */
 function One(props: { device: Accessor<Device> }) {
   const now = props.device;
-  const config = settings;
   // The short words of a state: the column is as wide as the sidebar's card, where the same words go.
-  const link = () => linkOf(now(), config().lowThreshold, true);
+  const link = () => linkOf(now(), chosen.lowThreshold(), true);
   return (
     <Tr
       cells={[
         <NameCell name={now().name} address={now().address} />,
         <Status tone={() => link().tone} text={() => link().text} />,
-        <Text class={`text-sm leading-5 ${now().batteries.length > 0 ? "" : "text-muted-foreground"}`}>{now().connected === true ? (now().batteries.length > 0 ? batteryText(now()) : s("noReading")) : s("reportsWhenConnected")}</Text>,
-        // The moment it last connected.
-        <View class="flex-col items-end">
-          <Text class={ROLE.meta}>{now().connected === true ? s("now") : momentText(now().lastConnected)}</Text>
-        </View>,
+        // Where the earbuds are away a stroke stands for the charge. (Until 2026-12-14 a sentence said that the charge would show once they were connected and reported one; the owner had it be a stroke, that the date beside should have its room.)
+        <Text testID="device-charge" class={`text-sm leading-5 ${now().connected === true && now().batteries.length > 0 ? "" : "text-muted-foreground"}`}>
+          {now().connected === true ? (now().batteries.length > 0 ? batteryText(now()) : s("noReading")) : "-"}
+        </Text>,
+        // The moment it last connected, never on two lines: its column is as wide as the longest moment the page writes (`COLUMNS`), and one longer still would be cut with an ellipsis rather than wrapped. (Until 2026-12-14 the column was 136 points, and in English and Korean a date of another year with its time went on to a second line.)
+        <Text testID="device-last-connected" class={`${ROLE.meta} truncate`}>
+          {now().connected === true ? s("now") : momentText(now().lastConnected)}
+        </Text>,
       ]}
     />
   );

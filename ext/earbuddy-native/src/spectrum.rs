@@ -104,15 +104,112 @@ impl Shape {
     }
 }
 
-/// What the transform is by: the order the samples are read in, and the turns each stage takes.
+/// Half the window size: a 2048-point real FFT is computed via a 1024-point complex FFT plus O(N/2) real unpack.
+const HALF: usize = WINDOW / 2;
+
+/// Precomputed bit-reversal and twiddle tables for the half-size complex FFT (`M = WINDOW / 2`)
+/// and the real-to-complex unpack stage (`k = 0..M`).
+struct RealTables {
+    /// Bit-reversal permutation for size `M = HALF`.
+    rev: Box<[usize]>,
+    /// Stage-contiguous twiddle factors for the size-`M` complex FFT (contiguous per butterfly stage for L1 cache locality).
+    stage_cos: Box<[f32]>,
+    stage_sin: Box<[f32]>,
+    /// Unpack twiddle factors `cos(-2*pi*k/WINDOW)` and `sin(-2*pi*k/WINDOW)` for `k = 0..HALF`.
+    unpack_cos: Box<[f32]>,
+    unpack_sin: Box<[f32]>,
+}
+
+impl RealTables {
+    fn of_window() -> RealTables {
+        let m = HALF;
+        let bits = m.trailing_zeros();
+        let rev: Vec<usize> = (0..m)
+            .map(|at| {
+                let mut flipped = 0;
+                for bit in 0..bits {
+                    flipped |= ((at >> bit) & 1) << (bits - 1 - bit);
+                }
+                flipped
+            })
+            .collect();
+        let mut stage_cos = Vec::with_capacity(m - 1);
+        let mut stage_sin = Vec::with_capacity(m - 1);
+        let mut len = 2usize;
+        while len <= m {
+            let half = len >> 1;
+            let step = -2.0 * std::f64::consts::PI / len as f64;
+            for k in 0..half {
+                let angle = step * k as f64;
+                stage_cos.push(angle.cos() as f32);
+                stage_sin.push(angle.sin() as f32);
+            }
+            len <<= 1;
+        }
+        let unpack_step = -2.0 * std::f64::consts::PI / WINDOW as f64;
+        let unpack_cos: Vec<f32> = (0..m).map(|k| (unpack_step * k as f64).cos() as f32).collect();
+        let unpack_sin: Vec<f32> = (0..m).map(|k| (unpack_step * k as f64).sin() as f32).collect();
+        RealTables {
+            rev: rev.into_boxed_slice(),
+            stage_cos: stage_cos.into_boxed_slice(),
+            stage_sin: stage_sin.into_boxed_slice(),
+            unpack_cos: unpack_cos.into_boxed_slice(),
+            unpack_sin: unpack_sin.into_boxed_slice(),
+        }
+    }
+}
+
+/// The half-size real FFT tables: made once.
+static REAL_TABLES: OnceLock<RealTables> = OnceLock::new();
+
+/// In-place complex FFT of length `HALF` using stage-contiguous twiddles for maximum cache locality.
+fn transform_half(re: &mut [f32; HALF], im: &mut [f32; HALF], tables: &RealTables) {
+    for (at, &to) in tables.rev.iter().enumerate() {
+        if to > at {
+            re.swap(at, to);
+            im.swap(at, to);
+        }
+    }
+    let mut tw_base = 0usize;
+    let mut len = 2usize;
+    while len <= HALF {
+        let half = len >> 1;
+        let cos = &tables.stage_cos[tw_base..tw_base + half];
+        let sin = &tables.stage_sin[tw_base..tw_base + half];
+        tw_base += half;
+        let mut start = 0usize;
+        while start < HALF {
+            let (re_lo, re_hi) = re[start..start + len].split_at_mut(half);
+            let (im_lo, im_hi) = im[start..start + len].split_at_mut(half);
+            for k in 0..half {
+                let wr = cos[k];
+                let wi = sin[k];
+                let rj = re_hi[k];
+                let ij = im_hi[k];
+                let xr = rj * wr - ij * wi;
+                let xi = rj * wi + ij * wr;
+                let ri = re_lo[k];
+                let ii = im_lo[k];
+                re_hi[k] = ri - xr;
+                im_hi[k] = ii - xi;
+                re_lo[k] = ri + xr;
+                im_lo[k] = ii + xi;
+            }
+            start += len;
+        }
+        len <<= 1;
+    }
+}
+
+/// Reference general-length complex FFT tables (kept for unit tests).
+#[cfg(test)]
 struct Tables {
-    /// For each place, the place whose bits are the reverse of its own.
     rev: Vec<usize>,
-    /// The cosine and the sine of `place` turns of the circle's `n`th part, for each place.
     cos: Vec<f32>,
     sin: Vec<f32>,
 }
 
+#[cfg(test)]
 impl Tables {
     fn of(n: usize) -> Tables {
         let bits = n.trailing_zeros();
@@ -130,10 +227,7 @@ impl Tables {
     }
 }
 
-/// The tables of the window: made once.
-static TABLES: OnceLock<Tables> = OnceLock::new();
-
-/// The Fourier transform of as many samples as the tables are of, in place, real and imaginary part apart: samples in, frequencies out, each a complex number in the order of its frequency.
+#[cfg(test)]
 fn transform(re: &mut [f32], im: &mut [f32], tables: &Tables) {
     let n = re.len();
     for (at, &to) in tables.rev.iter().enumerate() {
@@ -142,24 +236,34 @@ fn transform(re: &mut [f32], im: &mut [f32], tables: &Tables) {
             im.swap(at, to);
         }
     }
-    // Each stage joins what the one before it made, in pairs as long as the stage's half.
+    let cos = &tables.cos;
+    let sin = &tables.sin;
     let mut len = 2;
     while len <= n {
+        let half = len >> 1;
         let stride = n / len;
         let mut start = 0;
         while start < n {
-            for k in 0..len / 2 {
-                let (wr, wi) = (tables.cos[k * stride], tables.sin[k * stride]);
-                let (i, j) = (start + k, start + k + len / 2);
-                let (xr, xi) = (re[j] * wr - im[j] * wi, re[j] * wi + im[j] * wr);
-                re[j] = re[i] - xr;
-                im[j] = im[i] - xi;
-                re[i] += xr;
-                im[i] += xi;
+            let mut tw = 0;
+            for k in 0..half {
+                let (wr, wi) = (cos[tw], sin[tw]);
+                tw += stride;
+                let i = start + k;
+                let j = i + half;
+                let rj = re[j];
+                let ij = im[j];
+                let xr = rj * wr - ij * wi;
+                let xi = rj * wi + ij * wr;
+                let ri = re[i];
+                let ii = im[i];
+                re[j] = ri - xr;
+                im[j] = ii - xi;
+                re[i] = ri + xr;
+                im[i] = ii + xi;
             }
             start += len;
         }
-        len *= 2;
+        len <<= 1;
     }
 }
 
@@ -173,16 +277,21 @@ pub struct Analyser {
     at: usize,
     /// How many samples came since the reading began, up to the window's size.
     heard: usize,
+    /// How many trailing samples in the ring buffer are known to be exact zeros, up to `WINDOW`.
+    silent_run: usize,
+    /// Whether every band has already decayed to zero, so a silent window needs no work at all.
+    bands_quiet: bool,
     /// For each band, the first of its frequencies in the transform (`edges[BANDS]` is the one past the last of them).
     edges: Box<[usize]>,
     /// The bands as last read, on the loudness's scale, as followed.
     bands: Box<[f32]>,
     /// How the window pares each sample off at its ends (a Hann window), and what it leaves of a sound in all: by that a frequency's amplitude is told off its place in the transform.
     taper: Box<[f32]>,
-    spread: f32,
-    /// The transform's two parts, made once.
-    real: Box<[f32]>,
-    imaginary: Box<[f32]>,
+    /// `(2.0 / spread)^2`, precomputed so each band computes `10 * log10(max_sq * inv_spread_sq)` without per-bin `sqrt`.
+    inv_spread_sq: f32,
+    /// Half-size complex FFT working buffers (`HALF = 1024`, fits cleanly in L1 cache).
+    real: Box<[f32; HALF]>,
+    imaginary: Box<[f32; HALF]>,
     /// For the developer only (the probe in `meter`): the last window's bands before they are followed.
     #[cfg(test)]
     raw: Box<[f32]>,
@@ -202,38 +311,154 @@ impl Analyser {
         let taper: Vec<f32> = (0..WINDOW)
             .map(|at| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * at as f64 / WINDOW as f64).cos()) as f32)
             .collect();
-        let spread = taper.iter().sum();
+        let spread: f32 = taper.iter().sum();
+        let inv_spread = 2.0 / spread;
         Analyser {
             shape,
             samples: vec![0.0; WINDOW].into_boxed_slice(),
             at: 0,
             heard: 0,
+            silent_run: WINDOW,
+            bands_quiet: true,
             edges: made.into_boxed_slice(),
             bands: vec![0.0; BANDS].into_boxed_slice(),
             taper: taper.into_boxed_slice(),
-            spread,
-            real: vec![0.0; WINDOW].into_boxed_slice(),
-            imaginary: vec![0.0; WINDOW].into_boxed_slice(),
+            inv_spread_sq: inv_spread * inv_spread,
+            real: Box::new([0.0; HALF]),
+            imaginary: Box::new([0.0; HALF]),
             #[cfg(test)]
             raw: vec![0.0; BANDS].into_boxed_slice(),
         }
     }
 
-    /// Takes what the endpoint gave since last: frames of the shape's own, in a row. `silent` where the endpoint says of them that nothing is played (their bytes are none of a sound then).
-    pub fn take(&mut self, sound: &[u8], silent: bool) {
-        let frame = self.shape.frame();
-        let mut came = 0;
-        for frame in sound.chunks_exact(frame) {
-            self.samples[self.at] = if silent { 0.0 } else { self.shape.mono(frame) };
-            self.at = (self.at + 1) % WINDOW;
-            came += 1;
+    /// Appends `frames` silent samples into the ring buffer without allocating or decoding bytes.
+    /// Returns `true` if at least one frame was ingested.
+    pub fn ingest_silence(&mut self, frames: usize) -> bool {
+        if frames == 0 {
+            return false;
+        }
+        if frames >= WINDOW {
+            self.samples.fill(0.0);
+            self.at = 0;
+            self.heard = WINDOW;
+            self.silent_run = WINDOW;
+            return true;
+        }
+        let first = (WINDOW - self.at).min(frames);
+        self.samples[self.at..self.at + first].fill(0.0);
+        let rest = frames - first;
+        if rest > 0 {
+            self.samples[..rest].fill(0.0);
+        }
+        self.at = (self.at + frames) & (WINDOW - 1);
+        self.heard = (self.heard + frames).min(WINDOW);
+        self.silent_run = (self.silent_run + frames).min(WINDOW);
+        true
+    }
+
+    /// Appends raw audio frames into the ring buffer without running the FFT yet.
+    /// Callers that drain multiple WASAPI packets per moment call `ingest` for each packet
+    /// and `analyze()` once at the end, avoiding redundant transforms.
+    pub fn ingest(&mut self, sound: &[u8], silent: bool) -> bool {
+        let frame_bytes = self.shape.frame();
+        if silent {
+            return self.ingest_silence(sound.len() / frame_bytes);
+        }
+        let mut came = 0usize;
+        let mut at = self.at;
+        let mut any_nonzero = false;
+        let samples = &mut *self.samples;
+        const MASK: usize = WINDOW - 1;
+        match self.shape {
+            Shape::Float { channels: 2, .. } => {
+                for chunk in sound.chunks_exact(8) {
+                    let l = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                    let r = f32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+                    let s = (l + r) * 0.5;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Sixteen { channels: 2, .. } => {
+                const SCALE: f32 = 0.5 / 32768.0;
+                for chunk in sound.chunks_exact(4) {
+                    let l = f32::from(i16::from_le_bytes([chunk[0], chunk[1]]));
+                    let r = f32::from(i16::from_le_bytes([chunk[2], chunk[3]]));
+                    let s = (l + r) * SCALE;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Float { channels: 1, .. } => {
+                for chunk in sound.chunks_exact(4) {
+                    let s = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            Shape::Sixteen { channels: 1, .. } => {
+                const SCALE: f32 = 1.0 / 32768.0;
+                for chunk in sound.chunks_exact(2) {
+                    let s = f32::from(i16::from_le_bytes([chunk[0], chunk[1]])) * SCALE;
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
+            _ => {
+                let shape = self.shape;
+                for frame in sound.chunks_exact(frame_bytes) {
+                    let s = shape.mono(frame);
+                    if s != 0.0 {
+                        any_nonzero = true;
+                    }
+                    samples[at] = s;
+                    at = (at + 1) & MASK;
+                    came += 1;
+                }
+            }
         }
         if came == 0 {
-            return;
+            return false;
         }
+        self.at = at;
         self.heard = (self.heard + came).min(WINDOW);
+        if any_nonzero {
+            self.silent_run = 0;
+            self.bands_quiet = false;
+        } else {
+            self.silent_run = (self.silent_run + came).min(WINDOW);
+        }
+        true
+    }
+
+    /// Runs the frequency analysis once over the current window (if full).
+    pub fn analyze(&mut self) {
         if self.heard == WINDOW {
             self.read();
+        }
+    }
+
+    /// Takes what the endpoint gave since last: frames of the shape's own, in a row. `silent` where the endpoint says of them that nothing is played (their bytes are none of a sound then).
+    #[cfg(test)]
+    pub fn take(&mut self, sound: &[u8], silent: bool) {
+        if self.ingest(sound, silent) {
+            self.analyze();
         }
     }
 
@@ -259,20 +484,100 @@ impl Analyser {
 
     /// Reads the bands off the window: the samples as they came, pared at both ends, and the transform of that; the loudest frequency of each band is how loud the band is. (Of all its frequencies together it would be 0 to 8 decibels more, and would move less: read on a machine on 2026-12-14, with the owner's music.)
     fn read(&mut self) {
-        let tables = TABLES.get_or_init(|| Tables::of(WINDOW));
-        for (at, (real, taper)) in self.real.iter_mut().zip(self.taper.iter()).enumerate() {
-            // The oldest sample first: the one at `at` is the newest's next.
-            *real = self.samples[(self.at + at) % WINDOW] * taper;
+        // Fast path: when every sample in the window is zero, the FFT is identically zero.
+        // Decay existing bands without paying for a 2048-point FFT, and skip entirely once settled.
+        if self.silent_run >= WINDOW {
+            #[cfg(test)]
+            self.raw.fill(0.0);
+            if self.bands_quiet {
+                return;
+            }
+            let mut still_active = false;
+            for band in self.bands.iter_mut() {
+                if *band > 0.0 {
+                    *band *= 1.0 - FALL;
+                    if *band < 0.05 {
+                        *band = 0.0;
+                    } else {
+                        still_active = true;
+                    }
+                }
+            }
+            self.bands_quiet = !still_active;
+            return;
         }
-        self.imaginary.fill(0.0);
-        transform(&mut self.real, &mut self.imaginary, tables);
+        let tables = REAL_TABLES.get_or_init(RealTables::of_window);
+        // Pack 2048 Hann-windowed real samples as 1024 complex pairs: `z[m] = x[2m] + i*x[2m+1]`.
+        let samples = &*self.samples;
+        let taper = &*self.taper;
+        let at = self.at;
+        const MASK: usize = WINDOW - 1;
+        if at & 1 == 0 {
+            // Even offset: both segments align on pairs so we avoid per-sample modulo completely.
+            let tail_pairs = (WINDOW - at) >> 1;
+            for m in 0..tail_pairs {
+                let s = at + (m << 1);
+                let t = m << 1;
+                self.real[m] = samples[s] * taper[t];
+                self.imaginary[m] = samples[s + 1] * taper[t + 1];
+            }
+            let head_pairs = at >> 1;
+            for m in 0..head_pairs {
+                let s = m << 1;
+                let t = (tail_pairs + m) << 1;
+                self.real[tail_pairs + m] = samples[s] * taper[t];
+                self.imaginary[tail_pairs + m] = samples[s + 1] * taper[t + 1];
+            }
+        } else {
+            for m in 0..HALF {
+                let t = m << 1;
+                let s0 = (at + t) & MASK;
+                let s1 = (s0 + 1) & MASK;
+                self.real[m] = samples[s0] * taper[t];
+                self.imaginary[m] = samples[s1] * taper[t + 1];
+            }
+        }
+        transform_half(&mut self.real, &mut self.imaginary, tables);
+        let inv_spread_sq = self.inv_spread_sq;
+        let re = &*self.real;
+        let im = &*self.imaginary;
+        let ucos = &*tables.unpack_cos;
+        let usin = &*tables.unpack_sin;
+        let mut still_active = false;
         for band in 0..BANDS {
-            let loudest = (self.edges[band]..self.edges[band + 1])
-                .map(|k| (self.real[k] * self.real[k] + self.imaginary[k] * self.imaginary[k]).sqrt())
-                .fold(0.0f32, f32::max);
+            let start = self.edges[band];
+            let end = self.edges[band + 1];
+            let mut max_sq = 0.0f32;
+            for k in start..end {
+                let mag_sq = if k < HALF {
+                    // Unpack exact bin `k` of the 2048-point real FFT in registers without storing a 2048-element output buffer.
+                    let c = HALF - k;
+                    let rk = re[k];
+                    let ik = im[k];
+                    let rc = re[c];
+                    let ic = im[c];
+                    let er = 0.5 * (rk + rc);
+                    let ei = 0.5 * (ik - ic);
+                    let or = 0.5 * (ik + ic);
+                    let oi = 0.5 * (rc - rk);
+                    let wr = ucos[k];
+                    let wi = usin[k];
+                    let xr = er + (or * wr - oi * wi);
+                    let xi = ei + (or * wi + oi * wr);
+                    xr * xr + xi * xi
+                } else {
+                    // Nyquist bin (`k == HALF`).
+                    let nyq = re[0] - im[0];
+                    nyq * nyq
+                };
+                if mag_sq > max_sq {
+                    max_sq = mag_sq;
+                }
+            }
             // The amplitude of the sine that would stand so in the transform: the window takes half of a sound, and a real sound's is told on both sides of none.
-            let amplitude = 2.0 * loudest / self.spread;
-            let told = if amplitude > 0.0 { (20.0 * amplitude.log10() + FULLEST).clamp(0.0, FULLEST) } else { 0.0 };
+            // `20 * log10(2 * sqrt(max_sq) / spread) == 10 * log10(max_sq * (2 / spread)^2)`.
+            let power = max_sq * inv_spread_sq;
+            let told = if power > 0.0 { (10.0 * power.log10() + FULLEST).clamp(0.0, FULLEST) } else { 0.0 };
             #[cfg(test)]
             {
                 self.raw[band] = told;
@@ -281,8 +586,15 @@ impl Analyser {
                 self.bands[band] = told;
             } else {
                 self.bands[band] += (told - self.bands[band]) * FALL;
+                if self.bands[band] < 0.05 {
+                    self.bands[band] = 0.0;
+                }
+            }
+            if self.bands[band] > 0.0 {
+                still_active = true;
             }
         }
+        self.bands_quiet = !still_active;
     }
 }
 
@@ -451,5 +763,72 @@ mod tests {
             let hz = |bin: usize| bin as f32 * rate as f32 / WINDOW as f32;
             assert!(hz(edges[0]) <= 50.5 && hz(edges[1]) >= 60.0 && hz(edges[BANDS - 1]) >= 12_400.0, "{rate}: {edges:?}");
         }
+    }
+
+    #[test]
+    fn batched_ingest_and_silence_fast_path_match_expected_behaviour() {
+        let shape = Shape::Float { channels: 2, rate: 48_000 };
+        let chunks = moments(shape, &[(1_000.0, 0.5)]);
+        let mut batched = Analyser::new(shape);
+        // Feed 10 ms sub-packets as WASAPI loopback delivers them, then analyze once per 40 ms moment.
+        for chunk in &chunks {
+            for sub in chunk.chunks(chunk.len() / 4) {
+                batched.ingest(sub, false);
+            }
+            batched.analyze();
+        }
+        let peak = batched.bands().expect("window full")[band_of(1_000.0)];
+        assert!((92.0..94.2).contains(&peak), "batched peak: {peak}");
+
+        // Pure silence via `ingest_silence` decays smoothly to exact zero and settles cleanly.
+        for _ in 0..40 {
+            batched.ingest_silence(48_000 * 40 / 1000);
+            batched.analyze();
+        }
+        assert!(batched.bands().unwrap().iter().all(|&b| b == 0.0), "settled silence: {:?}", batched.bands());
+        assert!(batched.bands_quiet);
+
+        // New sound wakes immediately out of the quiet fast path.
+        for chunk in &chunks[..2] {
+            batched.ingest(chunk, false);
+        }
+        batched.analyze();
+        assert!(!batched.bands_quiet);
+        assert!(batched.bands().unwrap()[band_of(1_000.0)] > 85.0);
+    }
+
+    #[test]
+    fn half_size_real_fft_matches_full_complex_fft_across_all_bins() {
+        let samples: Vec<f32> = (0..WINDOW).map(|i| (((i * 13 + 5) % 29) as f32 - 14.0) / 14.0).collect();
+        // Full 2048-point complex FFT reference.
+        let full_tables = Tables::of(WINDOW);
+        let mut full_re = samples.clone();
+        let mut full_im = vec![0.0f32; WINDOW];
+        transform(&mut full_re, &mut full_im, &full_tables);
+
+        // Half-size 1024-point real-to-complex FFT + unpack.
+        let real_tables = RealTables::of_window();
+        let mut re = Box::new([0.0f32; HALF]);
+        let mut im = Box::new([0.0f32; HALF]);
+        for m in 0..HALF {
+            re[m] = samples[m * 2];
+            im[m] = samples[m * 2 + 1];
+        }
+        transform_half(&mut re, &mut im, &real_tables);
+        for k in 1..HALF {
+            let c = HALF - k;
+            let er = 0.5 * (re[k] + re[c]);
+            let ei = 0.5 * (im[k] - im[c]);
+            let or = 0.5 * (im[k] + im[c]);
+            let oi = 0.5 * (re[c] - re[k]);
+            let wr = real_tables.unpack_cos[k];
+            let wi = real_tables.unpack_sin[k];
+            let xr = er + (or * wr - oi * wi);
+            let xi = ei + (or * wi + oi * wr);
+            assert!((xr - full_re[k]).abs() < 0.01 && (xi - full_im[k]).abs() < 0.01, "bin {k}: ({xr}, {xi}) vs ({}, {})", full_re[k], full_im[k]);
+        }
+        // Nyquist bin.
+        let nyq = re[0] - im[0];
+        assert!((nyq - full_re[HALF]).abs() < 0.01 && full_im[HALF].abs() < 0.01, "nyquist: {nyq} vs ({}, {})", full_re[HALF], full_im[HALF]);
     }
 }

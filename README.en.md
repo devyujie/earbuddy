@@ -38,8 +38,8 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## Home: the ring, the volume and the record
 
-- **The charge drawn as a ring.** One ring for the pair, with both earbuds for its mark and the mean of their charges, in the middle of the page; each time the window is opened or the page is come back to, the ring sweeps round from nothing to it.
-- **Connected, the volume shows beside it.** The ring takes the left and the sound of the moment takes the right: cut into 24 bands of frequency, a column for each, the lowest at the left, so a bass drum and a cymbal move different columns, and the columns are as tall as the ring. They move all together as the volume is turned or the sound is muted, turn amber together when the whole passes the grey line at 80 decibels, and the word changes from Normal to Loud. It is read only while the window is open and the earbuds are connected. The decibels are an estimate: the computer has no ear, so it works them out from the volume set in Windows and how strong the sound is, and a pair of earbuds plays louder or softer than it says. What is read is the sound Windows has mixed and is sending to the earbuds; the microphone is not touched.
+- **The charge drawn as a ring.** One ring for the pair, with both earbuds for its mark and the mean of their charges, in the middle of the page; each time the window is opened or the page is come back to, the ring sweeps round from nothing to it; when the charge changes, the arc glides to it.
+- **Connected, the volume shows beside it.** The ring takes the left and the sound of the moment takes the right: cut into 24 bands of frequency, a column for each, the lowest at the left, so a bass drum and a cymbal move different columns; a small cap rides the crest for a moment and then glides down. The columns are as tall as the ring. They move all together as the volume is turned or the sound is muted, turn amber together when the whole passes the grey line at 80 decibels, and the word changes from Normal to Loud. It is read only while the window is open and the earbuds are connected. The decibels are an estimate: the computer has no ear, so it works them out from the volume set in Windows and how strong the sound is, and a pair of earbuds plays louder or softer than it says. What is read is the sound Windows has mixed and is sending to the earbuds; the microphone is not touched.
 - **While the earbuds are connected, the mark in a ring can be dragged.** Pull it any way; let go, and it springs back to the middle. The pointer is a hand over it, the four arrows while it is held, and the hand again on letting go. While it is away it shows over the whole window: the page's edge, the sidebar and the title bar do not clip it.
 - **How long they were used is kept.** The time the earbuds are connected adds up by the day: while they are connected, today's time and its square change as each minute of use ends; when they go, it is settled at once; and at midnight it moves to the new day. The heatmap at the foot of the page shows it by year, a column of days a week, and its tooltip follows the pointer, saying how long the day under it was used.
 - **The record stays on this computer.** It is kept with the settings in the app's data folder, and is still there after a reinstall.
@@ -51,7 +51,7 @@ EarBuddy is a Bluetooth earbud battery monitor that lives in the Windows taskbar
 
 ## Devices
 
-- **Every earbud's state in one row.** Connected or not, its charge, and when it was last connected (by the clock of the system).
+- **Every earbud's state in one row.** Connected or not, its charge (“-” where none is read), and when it was last connected (by the clock of the system, its date and time on one line). The row under the pointer has a faint wash of its own.
 - **With nothing paired, one line.** “No devices connected yet” stands in the middle of the Devices page; the home page keeps one sentence and Rescan alone.
 
 ## Settings

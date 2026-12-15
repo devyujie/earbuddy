@@ -26,12 +26,15 @@ import { glyphSrc, type GlyphName } from "./glyphs";
  * however it was on its way: nothing of one page shows over another.
  */
 
-/** How long a sweep takes, in milliseconds, and how long the mark takes to turn dim or clear as a reading comes or goes. */
-const SWEEP_MS = 720;
+/** How long a sweep takes, in milliseconds, how long a live battery change glides, and how long the mark takes to turn dim or clear as a reading comes or goes. */
+const SWEEP_MS = 540;
+const GLIDE_MS = 280;
 const DIM_MS = 160;
 
 /** The spring the mark comes home with: nsh's gallery has it for "bouncy", under its "spring" release. */
 const BOUNCY = { stiffness: 180, damping: 11 } as const;
+/** Crisp lift spring while the earbuds mark is pressed or dragged. */
+const LIFT = { stiffness: 420, damping: 26 } as const;
 
 /** The sweep's curve: out briskly and settling at the end, as it was when the sweep was frames of an image (a cubic that leaves: `easeOutCubic`). */
 const SETTLE = Easing.bezier(0.215, 0.61, 0.355, 1);
@@ -62,23 +65,33 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
 
   // Where the sweep stands, 0 to 1: the whole charge when nothing is going on.
   const swept = createAnimatedValue(1);
+  // The ring's charge share (0 to 1), interpolated smoothly on live battery updates without redrawing the canvas.
+  const fill = createAnimatedValue((level() ?? 0) / 100);
   // Whether a reading is shown, 0 or 1; the mark is dim and of its whole size without one.
   const read = createAnimatedValue(level() === null ? 0 : 1);
+  // Subtle tactile scale while the user holds or drags the earbuds mark.
+  const lift = createAnimatedValue(1);
   // What the sweep makes of the mark, as two nodes made once and read for as long as the ring is: clear and whole at the end of it, a third transparent and four fifths of its size at its start.
   const clear = read.mul(swept.mul(0.7).add(-0.1)).add(0.4);
   const size = read.mul(swept.mul(-0.2).add(0.2)).mul(-1).add(1);
-  cleanup(() => {
-    void swept.stop();
-    void read.stop();
-  });
+  // Pre-built end-angle expression for the canvas arc: tracks both page sweep and live battery updates natively on the UI thread.
+  const arcEnd = swept.mul(fill).mul(Math.PI * 2).add(-Math.PI / 2);
 
-  // The mark turns dim or clear, in a moment, as a reading comes or goes. The ring is made as it is: nothing turns then.
+  // The mark turns dim or clear, in a moment, as a reading comes or goes, and live level updates glide smoothly.
   let made = false;
   effect(() => {
-    const to = none() ? 0 : 1;
+    const current = level();
+    const toRead = current === null ? 0 : 1;
+    const toFill = (current ?? 0) / 100;
     untracked(() => {
-      if (made && motion()) void read.timing(to, { duration: DIM_MS });
-      else read.set(to);
+      if (made && motion()) {
+        void read.timing(toRead, { duration: DIM_MS });
+        if (current !== null) void fill.timing(toFill, { duration: GLIDE_MS, easing: SETTLE });
+        else fill.set(0);
+      } else {
+        read.set(toRead);
+        fill.set(toFill);
+      }
       made = true;
     });
   });
@@ -106,26 +119,48 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
   // The ring's centre where the overlay lays out (in the root view's coordinates), measured as the drag begins.
   const centre = signal<{ x: number; y: number } | null>(null);
   let ring: ViewRef | null = null;
+  // Release every native animated value and ref on unmount so no animations outlive the window.
+  cleanup(() => {
+    void swept.stop();
+    void fill.stop();
+    void read.stop();
+    void lift.stop();
+    void x.stop();
+    void y.stop();
+    ring = null;
+  });
   // Which drag is the one going on: a spring let go sets the mark down only if nothing put it home after it.
   let grab = 0;
+  const setLiftedScale = (target: number) => {
+    if (motion()) void lift.spring(target, LIFT);
+    else lift.set(target);
+  };
   const home = (velocity?: PanEvent): Promise<unknown> => Promise.all([x.spring(0, { velocity: velocity?.velocity.x, ...BOUNCY }), y.spring(0, { velocity: velocity?.velocity.y, ...BOUNCY })]);
   const begin = () => {
     const mine = ++grab;
     held.set(true);
     out.set(true);
+    setLiftedScale(1.07);
     void ring?.measure().then((at) => {
       if (mine === grab && at !== null) centre.set({ x: at.pagePosition.x + SIDE / 2, y: at.pagePosition.y + SIDE / 2 });
     });
   };
   // Taken by a press: the press ends where it was let go, where the pointer was moved off, or where the drag took it from the press (the drag then ends it itself: the mark is out of its ring).
-  const take = () => held.set(true);
+  const take = () => {
+    held.set(true);
+    setLiftedScale(1.05);
+  };
   const letGo = () => {
-    if (!out()) held.set(false);
+    if (!out()) {
+      held.set(false);
+      setLiftedScale(1);
+    }
   };
   // Let go: home, with the speed it was let go at, and into the ring again once there.
   const release = (event: PanEvent) => {
     const mine = grab;
     held.set(false);
+    setLiftedScale(1);
     void home(event).then(() => {
       if (mine === grab) out.set(false);
     });
@@ -135,8 +170,10 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
     grab += 1;
     void x.stop();
     void y.stop();
+    void lift.stop();
     x.set(0);
     y.set(0);
+    lift.set(1);
     held.set(false);
     out.set(false);
   };
@@ -165,11 +202,11 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
             cx.beginPath();
             cx.arc(SIDE / 2, SIDE / 2, radius, 0, Math.PI * 2);
             cx.stroke();
-            // The arc from noon, clockwise, as far as the sweep has got of the charge; its end is the sweep's own value, which the canvas follows without being drawn again.
+            // The arc from noon, clockwise, following both sweep and live battery updates natively without canvas redraws.
             if (!none()) {
               cx.strokeStyle = arc();
               cx.beginPath();
-              cx.arc(SIDE / 2, SIDE / 2, radius, -Math.PI / 2, swept.mul(((level() ?? 0) / 100) * Math.PI * 2).add(-Math.PI / 2));
+              cx.arc(SIDE / 2, SIDE / 2, radius, -Math.PI / 2, arcEnd);
               cx.stroke();
             }
           }}
@@ -186,7 +223,7 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
             hitSlop={REACH}
             testID={`ring-mark-${GLYPH}`}
             accessibilityLabel={props.label()}
-            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : held() ? "grabbing" : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }] }}
+            style={{ width: MARK, height: MARK, cursor: props.away() ? undefined : held() ? "grabbing" : "grab", opacity: lifted() ? 0 : 1, transform: [{ translateX: x }, { translateY: y }, { scale: lift }] }}
           >
             <Image src={markSrc()} style={{ width: MARK, height: MARK }} />
           </View>
@@ -197,7 +234,7 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
         {none() ? "" : `${level()}%`}
       </Text>
       {/* A drag out of the ring, once it is known where in the window the ring is: until then the mark is the ring's own, where the hand has it. */}
-      <If when={lifted()}>{() => <Lifted x={x} y={y} centre={centre} src={markSrc} name={GLYPH} />}</If>
+      <If when={lifted()}>{() => <Lifted x={x} y={y} lift={lift} centre={centre} src={markSrc} name={GLYPH} />}</If>
     </View>
   );
 }
@@ -210,11 +247,11 @@ export function ChargeRing(props: { level: Accessor<number | null>; label: Acces
  * mark in the ring, which shows nothing meanwhile. The mark shows where the
  * ring's centre is in the root view, moved by the drag's own values.
  */
-function Lifted(props: { x: AnimatedValue; y: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string>; name: GlyphName }) {
+function Lifted(props: { x: AnimatedValue; y: AnimatedValue; lift: AnimatedValue; centre: Accessor<{ x: number; y: number } | null>; src: Accessor<string>; name: GlyphName }) {
   const at = () => props.centre() ?? { x: 0, y: 0 };
   return (
     <Overlay class="inset-0" style={{ pointerEvents: "none" }}>
-      <View testID={`ring-lifted-${props.name}`} style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, translate: [props.x, props.y] }}>
+      <View testID={`ring-lifted-${props.name}`} style={{ position: "absolute", left: at().x - MARK / 2, top: at().y - MARK / 2, width: MARK, height: MARK, transform: [{ translateX: props.x }, { translateY: props.y }, { scale: props.lift }] }}>
         <Image src={props.src()} style={{ width: MARK, height: MARK }} />
       </View>
     </Overlay>

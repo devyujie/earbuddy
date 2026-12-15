@@ -1,4 +1,4 @@
-import { locale } from "nsh";
+import { computed, locale } from "nsh";
 import { chosen } from "../state/settings";
 
 /**
@@ -14,21 +14,30 @@ export type Tongue = "zh" | "en" | "ja" | "ko";
 const tongueOf = (tag: string): Tongue => (/^zh/i.test(tag) ? "zh" : /^ja/i.test(tag) ? "ja" : /^ko/i.test(tag) ? "ko" : "en");
 
 /**
- * The language the app is shown in. It follows that setting alone, not the
- * settings as one record: every line of the app's words is read again as
- * the language changes, and none of them is when another setting does.
+ * The language the app is shown in. Memoized as a `computed` so hundreds of
+ * `s()` calls per render share a single locale lookup and regex check, and
+ * recompute only when `chosen.language()` or the system `locale()` changes.
  */
-export const tongue = (): Tongue => {
+export const tongue = computed<Tongue>(() => {
   const language = chosen.language();
   return language === "system" ? tongueOf(locale()) : language;
-};
+});
 
 /** Whether the app is shown in Chinese: where, in English, a comma goes between a date and a time, and "Today" is capitalized. */
 export const zh = (): boolean => tongue() === "zh";
 
-/** The same words in the four languages, in the one shown. */
+/** The same words in the four languages, in the one shown (zero temporary object allocation). */
 export function t(zhText: string, enText: string, jaText: string, koText: string): string {
-  return { zh: zhText, en: enText, ja: jaText, ko: koText }[tongue()];
+  switch (tongue()) {
+    case "zh":
+      return zhText;
+    case "ja":
+      return jaText;
+    case "ko":
+      return koText;
+    default:
+      return enText;
+  }
 }
 
 /** A line of the app's words: Chinese, English, Japanese, Korean. */
@@ -149,7 +158,6 @@ export const strings = {
   noConnectedDevices: w("暂无连接设备", "No devices connected yet", "接続中のデバイスはまだありません", "아직 연결된 기기가 없습니다"),
   pairedEarbuds: w("这台电脑配对过的耳机", "Earbuds paired with this computer", "この PC とペアリングしたイヤホン", "이 PC와 페어링한 이어폰"),
   now: w("现在", "Now", "現在", "지금"),
-  reportsWhenConnected: w("连接并上报电量后显示在这里", "Shows once connected and reporting a charge", "接続して残量を報告すると表示されます", "연결되고 잔량을 보고하면 표시됩니다"),
   colDevice: w("设备", "Device", "デバイス", "기기"),
   colState: w("状态", "State", "状態", "상태"),
   colCharge: w("电量", "Charge", "残量", "잔량"),
@@ -254,8 +262,8 @@ export const WEEKDAYS: Record<Tongue, readonly string[]> = {
 
 /** `strings[key]` in the app's language, `{n}` and the other names filled in from `values`. */
 export function s(key: keyof typeof strings, values?: Record<string, string | number>): string {
-  const entry = strings[key];
-  let text: string = entry[tongue()];
-  for (const [name, value] of Object.entries(values ?? {})) text = text.replaceAll(`{${name}}`, String(value));
+  let text: string = strings[key][tongue()];
+  if (values === undefined) return text;
+  for (const name in values) text = text.replaceAll(`{${name}}`, String(values[name]));
   return text;
 }

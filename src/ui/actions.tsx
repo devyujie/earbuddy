@@ -1,4 +1,4 @@
-import { signal, Text, View } from "nsh";
+import { cleanup, signal, Text, View } from "nsh";
 import { s } from "../lib/i18n";
 import { copyReport } from "../state/diagnostics";
 import { refreshDevices } from "../state/monitor";
@@ -21,11 +21,17 @@ const SAID_MS = 1600;
 export function DiagnoseButton() {
   const copied = signal<Copied>("idle");
   const asking = signal(false);
-  let back: number | undefined;
+  let back: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => {
+    if (back !== undefined) clearTimeout(back);
+  });
   const copy = async () => {
     copied.set((await copyReport()) ? "copied" : "failed");
     if (back !== undefined) clearTimeout(back);
-    back = setTimeout(() => copied.set("idle"), SAID_MS);
+    back = setTimeout(() => {
+      back = undefined;
+      copied.set("idle");
+    }, SAID_MS);
   };
   const icon = (): IconName => (copied() === "copied" ? "check" : "copy");
   const label = () => (copied() === "copied" ? s("copiedShort") : copied() === "failed" ? s("copyFailedShort") : s("diagnose"));
