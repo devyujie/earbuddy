@@ -1,8 +1,8 @@
-import { effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
+import { computed, effect, signal, Notifications, type Accessor, type NotificationPermission } from "nsh";
 import { Bluetooth, Output, type Desktop, type Device, type Loudness, type Snapshot } from "earbuddy-native";
 import type { TrayState } from "../lib/trayIcons";
 import { s } from "../lib/i18n";
-import { chosen, settings, type Settings } from "./settings";
+import { chosen, type Settings } from "./settings";
 
 type Role = "left" | "right" | "unnamed";
 
@@ -92,9 +92,9 @@ export interface TrayStatus {
 const WAITING: TrayStatus = { state: "waiting", level: null, device: null, tooltip: "" };
 
 /** `read` is false until Rust has read the devices once. */
-export function trayStatus(devices: Device[], config: Settings, read = true): TrayStatus {
+function trayStatusFor(devices: Device[], pinnedDevice: string | null, read = true): TrayStatus {
   if (!read) return WAITING;
-  const pinned = config.pinnedDevice ? devices.find((device) => device.id === config.pinnedDevice) : undefined;
+  const pinned = pinnedDevice ? devices.find((device) => device.id === pinnedDevice) : undefined;
   const connected = devices.filter((device) => device.connected === true);
   // The device the user chose, else what is connected and says its charge, else what is connected, else the first there is.
   const device = pinned ?? connected.find((item) => item.batteries.length > 0) ?? connected[0] ?? devices[0] ?? null;
@@ -105,6 +105,11 @@ export function trayStatus(devices: Device[], config: Settings, read = true): Tr
   const tooltip = `${device.name} · ${batteryText(device)}`;
   if (level === null) return { state: "unknown", level: null, device, tooltip };
   return { state: "level", level, device, tooltip };
+}
+
+/** `read` is false until Rust has read the devices once. */
+export function trayStatus(devices: Device[], config: Settings, read = true): TrayStatus {
+  return trayStatusFor(devices, config.pinnedDevice, read);
 }
 
 /** Green in the two taskbars, for a device that is connected: the interface's own color for a charge that is enough. */
@@ -148,19 +153,25 @@ const answered = signal(false);
 
 const snapshot: Accessor<Snapshot> = latest;
 
-// Plain functions, not memos: each is read in the reactive expression that
-// needs it, which tracks the readings it touched, and a handful of devices
-// takes nothing to filter.
-const devices: Accessor<Device[]> = () => {
-  const list = snapshot().devices;
-  return list.filter((device) => device.isAudio);
-};
+// Memoized so unrelated settings changes (heatmap theme, interval, appearance, etc.)
+// never cascade into the home page, sidebar card, or output follower.
+const devices: Accessor<Device[]> = computed(() => snapshot().devices.filter((device) => device.isAudio));
+
+let keptTray: TrayStatus = WAITING;
+const tray: Accessor<TrayStatus> = computed(() => {
+  const next = trayStatusFor(devices(), chosen.pinnedDevice(), answered());
+  if (keptTray.state === next.state && keptTray.level === next.level && keptTray.device === next.device && keptTray.tooltip === next.tooltip) {
+    return keptTray;
+  }
+  keptTray = next;
+  return next;
+});
 
 /** The app's monitor, started by the app root. */
 export const monitor: Monitor = {
   snapshot,
   devices,
-  tray: () => trayStatus(devices(), settings(), answered()),
+  tray,
   taskbarLight: () => light?.() ?? false,
 };
 

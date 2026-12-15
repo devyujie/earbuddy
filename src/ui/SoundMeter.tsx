@@ -1,9 +1,10 @@
-import { Text, View, createAnimatedValue, cleanup, effect, lifecycle, signal, token, untracked, windowSize, Easing, type Accessor, type AnimatedValue, type Signal } from "nsh";
+import { Text, View, computed, createAnimatedValue, cleanup, effect, lifecycle, signal, token, untracked, windowSize, Easing, type Accessor, type AnimatedValue } from "nsh";
 import { s } from "../lib/i18n";
 import { motion } from "../state/appearance";
 import { followOutput, monitor, output } from "../state/monitor";
 import { SIDE } from "./charge";
 import { Icon } from "./kit";
+import { CURVES } from "./material";
 
 /**
  * What the earbuds play, at the right of their ring on the home page: what
@@ -112,15 +113,28 @@ const UP = { stiffness: 650, damping: 52 };
 const DOWN = { stiffness: 240, damping: 36 };
 const OUT = { stiffness: 800, damping: 58 };
 
-/** One column of the meter: which band it shows, what moves it, and the height it was last sent to. */
+/** One column of the meter: its band index, animated bar height, and animated peak-hold cap. */
 interface Column {
   at: number;
   size: AnimatedValue;
   wanted: number;
+  /** Peak-hold level (0..1) and frames remaining before it begins gliding down. */
+  peak: number;
+  hold: number;
+  peakY: AnimatedValue;
+  peakSeen: AnimatedValue;
+  peakVisible: boolean;
 }
 
 /** How much a loudness has to differ by for a column to be sent on again: a fiftieth of the plot, which no eye follows. */
 const STEP = 0.02;
+/** How many 40 ms moments a peak cap rests at its crest before gliding down (~160 ms), and how fast it glides down per moment. */
+const PEAK_HOLD_FRAMES = 4;
+const PEAK_DECAY = 0.045;
+/** Height of the quiet baseline tick and peak-hold cap, in points. */
+const CAP_HEIGHT = 2;
+/** Smoothing spring for peak-hold descent: calm, never bouncy. */
+const PEAK_FALL = { stiffness: 200, damping: 32 };
 
 /**
  * Has Rust read what the tray's earbuds play for as long as what calls it
@@ -144,40 +158,126 @@ export function readOutput(): void {
 const MARK = (standing: Standing): { icon: "check-circle" | "warning"; tone: "ok-mark" | "warn-mark" } =>
   standing === "loud" ? { icon: "warning", tone: "warn-mark" } : { icon: "check-circle", tone: "ok-mark" };
 
-export function SoundMeter(props: { fading: Accessor<boolean> }) {
-  const level = () => output().level;
-  const standing = (): Standing => (level() >= LINE ? "loud" : level() < FLOOR ? "quiet" : "ok");
+export function SoundMeter(props: { fading: Accessor<boolean>; active?: Accessor<boolean> }) {
+  const active = () => (props.active ? props.active() : true);
+  // Memoize discrete readouts so 25 Hz spectrum updates do not re-render text/icons when the integer dB or standing is unchanged.
+  const roundedLevel = computed(() => Math.round(output().level));
+  const standing = computed<Standing>(() => {
+    const lv = output().level;
+    return lv >= LINE ? "loud" : lv < FLOOR ? "quiet" : "ok";
+  });
   // Each reading says where the columns are to go: the shape of the sound as far up as the reading.
-  const columns: Column[] = Array.from({ length: COLUMNS }, (_, at) => ({ at, size: createAnimatedValue(0), wanted: 0 }));
+  const columns: Column[] = Array.from({ length: COLUMNS }, (_, at) => ({
+    at,
+    size: createAnimatedValue(0),
+    wanted: 0,
+    peak: 0,
+    hold: 0,
+    peakY: createAnimatedValue(0),
+    peakSeen: createAnimatedValue(0),
+    peakVisible: false,
+  }));
   // Whether the sound is over the line, said once of the whole of it: the columns take the warning colour together, as the word and the number do.
   const over = signal(false);
-  // How wide the window is, brought to where the block's width is read.
-  const breadth = signal(breadthAt(windowSize().width));
+  let isOver = false;
+  let wasInactive = false;
+  // How wide the window is, derived directly without an extra signal + effect hop.
+  const breadth = computed(() => breadthAt(windowSize().width));
+
   effect(() => {
-    const now = breadthAt(windowSize().width);
-    untracked(() => breadth.set(now));
-  });
-  effect(() => {
+    // Pause all 25 Hz bar/peak animation work while another page is shown; snap instantly into place on return.
+    if (!active()) {
+      wasInactive = true;
+      untracked(() => {
+        for (const column of columns) {
+          void column.size.stop();
+          void column.peakY.stop();
+          void column.peakSeen.stop();
+        }
+      });
+      return;
+    }
     const now = output();
-    // Over the line is said of the moment's loudness, and left again a little under it: a sound that stands about the line does not change colour with each reading.
-    const loud = !now.muted && level() >= (over() ? LINE - 3 : LINE);
-    if (loud !== over()) over.set(loud);
-    // Rust's bands, or where there are none (the stream but just opened, or a sound of a shape it does not keep) the loudness of the whole in every column. The reading, which is with the volume of now, says how high the loudest column stands.
-    const bands = now.bands.length === COLUMNS;
-    const top = Math.max(...now.bands);
-    const utmost = share(level());
+    const moving = untracked(() => motion());
+    const snap = wasInactive || !moving;
+    wasInactive = false;
+    const lv = now.level;
+    // Over the line with hysteresis (3 dB below LINE before clearing), tracked via a plain flag so flipping `over` does not re-run this effect.
+    const loud = !now.muted && lv >= (isOver ? LINE - 3 : LINE);
+    if (loud !== isOver) {
+      isOver = loud;
+      over.set(loud);
+    }
+    const bands = now.bands;
+    const hasBands = bands.length === COLUMNS;
+    let top = 0;
+    if (hasBands) {
+      for (let i = 0; i < COLUMNS; i++) {
+        if (bands[i] > top) top = bands[i];
+      }
+    }
+    const utmost = share(lv);
+    const maxCapTravel = PLOT - CAP_HEIGHT;
     for (const column of columns) {
-      const loudness = !now.muted && utmost > 0 ? (bands ? utmost * below(now.bands[column.at] - top) : utmost) : 0;
-      if (Math.abs(loudness - column.wanted) < STEP) continue;
+      const loudness = !now.muted && utmost > 0 ? (hasBands ? utmost * below(bands[column.at] - top) : utmost) : 0;
       const to = loudness === 0 ? 0 : Math.round(loudness / STEP) * STEP;
-      const up = to > column.wanted;
-      column.wanted = to;
-      // Not waited for: the next reading takes over from this one where it has got to.
-      void column.size.spring(to, to === 0 ? OUT : up ? UP : DOWN);
+      if (snap || Math.abs(to - column.wanted) >= STEP || (to === 0 && column.wanted !== 0)) {
+        const up = to > column.wanted;
+        column.wanted = to;
+        if (snap) {
+          column.size.set(to);
+        } else {
+          // Not waited for: the next reading takes over from this one where it has got to.
+          void column.size.spring(to, to === 0 ? OUT : up ? UP : DOWN);
+        }
+      }
+      // Subtle peak-hold cap: crests cleanly with each beat, pauses briefly, then glides down on the UI thread.
+      if (!moving) {
+        if (column.peakVisible) {
+          column.peakVisible = false;
+          column.peak = 0;
+          column.hold = 0;
+          column.peakSeen.set(0);
+        }
+        continue;
+      }
+      if (to >= column.peak && to > 0.04) {
+        column.peak = to;
+        column.hold = PEAK_HOLD_FRAMES;
+        const targetY = -Math.min(maxCapTravel, to * PLOT);
+        if (snap) column.peakY.set(targetY);
+        else void column.peakY.spring(targetY, UP);
+        if (!column.peakVisible) {
+          column.peakVisible = true;
+          column.peakSeen.set(0.75);
+        }
+      } else if (column.peak > 0) {
+        if (column.hold > 0) {
+          column.hold -= 1;
+        } else {
+          const nextPeak = to === 0 ? Math.max(0, column.peak - PEAK_DECAY * 1.6) : Math.max(to, column.peak - PEAK_DECAY);
+          if (nextPeak <= 0.03) {
+            column.peak = 0;
+            if (column.peakVisible) {
+              column.peakVisible = false;
+              void column.peakSeen.timing(0, { duration: 140 });
+            }
+          } else {
+            column.peak = nextPeak;
+            const targetY = -Math.min(maxCapTravel, nextPeak * PLOT);
+            if (snap) column.peakY.set(targetY);
+            else void column.peakY.spring(targetY, PEAK_FALL);
+          }
+        }
+      }
     }
   });
   cleanup(() => {
-    for (const column of columns) void column.size.stop();
+    for (const column of columns) {
+      void column.size.stop();
+      void column.peakY.stop();
+      void column.peakSeen.stop();
+    }
   });
   // While it goes out, the word of the moment before stays: the earbuds are away already, and to say so here for a blink would only flicker.
   let lastWord = "";
@@ -191,21 +291,27 @@ export function SoundMeter(props: { fading: Accessor<boolean> }) {
   // What is said of the moment: the floor's number under it, and the loudness rounded otherwise.
   const number = (): string => {
     if (props.fading()) return lastNumber;
-    lastNumber = standing() === "quiet" ? `<${FLOOR}` : `${Math.round(level())}`;
+    lastNumber = standing() === "quiet" ? `<${FLOOR}` : `${roundedLevel()}`;
     return lastNumber;
   };
   const sound = () => token(standing() === "quiet" ? "muted-foreground" : "foreground");
   const frozen = () => (props.fading() ? 0.65 : 1);
 
   // Coming in from nothing, six points up from below; going out to nothing.
-  const seen = createAnimatedValue(0);
+  const seen = createAnimatedValue(untracked(() => (motion() ? 0 : 1)));
   const rise = seen.mul(-6).add(6);
   cleanup(() => void seen.stop());
   effect(() => {
     const out = props.fading();
     const moving = untracked(() => motion());
-    untracked(() => void seen.timing(out || !moving ? 0 : 1, out ? { duration: SOUND_OUT_MS } : { duration: SOUND_IN_MS, easing: COMING }));
+    const target = out ? 0 : 1;
+    untracked(() => {
+      if (!moving) seen.set(target);
+      else void seen.timing(target, out ? { duration: SOUND_OUT_MS } : { duration: SOUND_IN_MS, easing: COMING });
+    });
   });
+
+  const barTone = () => token(over() ? "warn-mark" : "ok-mark");
 
   return (
     <View testID="sound" class="ml-14 min-w-0 flex-1" style={{ maxWidth: breadth(), opacity: seen, transform: [{ translateY: rise }] }}>
@@ -228,17 +334,43 @@ export function SoundMeter(props: { fading: Accessor<boolean> }) {
           </Text>
         </View>
       </View>
-      {/* The columns, each its whole height and scaled to its share of it from its foot, and the line over them; the line is grey, a rule of the scale and not a warning. On a light paper it is the darker of the two greys the theme keeps for such lines, that it may be seen. The line's number stands at its end beside them. */}
+      {/* The columns, each its whole height and scaled to its share of it from its foot, over subtle baseline ticks so silence reads as a precision meter rather than empty space. */}
       <View class="flex-row" style={{ height: PLOT, marginTop: BETWEEN }}>
-        <View class="min-w-0 flex-1 flex-row items-end justify-between" testID="sound-plot" style={{ height: PLOT }}>
+        <View class="min-w-0 flex-1 flex-row items-end" testID="sound-plot" style={{ height: PLOT, columnGap: 4 }}>
           <View testID="sound-rule" class="absolute left-0 right-0" style={{ top: LINE_AT, borderTopWidth: 1, borderTopColor: token("ink-3"), borderStyle: "dashed" }} />
           <Each of={columns} key={(column: Column) => column.at}>
             {(column) => (
-              <View
-                testID="sound-column"
-                class="shrink-0"
-                style={{ width: "2%", height: PLOT, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: token(over() ? "warn-mark" : "ok-mark"), transform: [{ scaleY: column().size }], transformOrigin: "bottom" }}
-              />
+              <View class="relative flex-1" style={{ height: PLOT }}>
+                {/* Subtle baseline tick visible at rest. */}
+                <View class="pointer-events-none absolute bottom-0 left-0 right-0" style={{ height: CAP_HEIGHT, borderRadius: 1, backgroundColor: token("ring-track") }} />
+                {/* Live frequency bar driven purely on the UI thread via scaleY. */}
+                <View
+                  testID="sound-column"
+                  class="absolute bottom-0 left-0 right-0"
+                  style={{
+                    height: PLOT,
+                    borderTopLeftRadius: 2,
+                    borderTopRightRadius: 2,
+                    backgroundColor: barTone(),
+                    transitionProperty: "background-color",
+                    transitionDuration: motion() ? 180 : 0,
+                    transitionTimingFunction: CURVES.out,
+                    transform: [{ scaleY: column().size }],
+                    transformOrigin: "bottom",
+                  }}
+                />
+                {/* Crisp peak-hold cap that rests briefly at the crest and glides down. */}
+                <View
+                  class="pointer-events-none absolute bottom-0 left-0 right-0"
+                  style={{
+                    height: CAP_HEIGHT,
+                    borderRadius: 1,
+                    backgroundColor: barTone(),
+                    opacity: column().peakSeen,
+                    transform: [{ translateY: column().peakY }],
+                  }}
+                />
+              </View>
             )}
           </Each>
         </View>

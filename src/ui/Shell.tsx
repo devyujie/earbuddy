@@ -1,4 +1,4 @@
-import { Image, effect, signal, Text, token, untracked, type ViewStyle, View } from "nsh";
+import { Image, cleanup, effect, signal, Text, token, untracked, type Accessor, type ViewStyle, View } from "nsh";
 import { Button as Pressable, Tab, Tabs } from "nsh/base";
 import { windowState, type WindowControl } from "nsh/desktop";
 import appIcon from "../../assets/mark@4x.png";
@@ -7,7 +7,7 @@ import { page, type Page } from "../state/app";
 import { motion } from "../state/appearance";
 import { chargeText, linkOf, monitor, refreshDevices } from "../state/monitor";
 import { momentText } from "../lib/moment";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 import { Devices } from "./Devices";
 import { Home } from "./Home";
 import { LicenceDialog } from "./Licences";
@@ -118,15 +118,22 @@ function Caption(props: { control: WindowControl; label: string; glyph: IconName
       }}
       onMouseMove={(event) => held.set(event.pressedButton !== null)}
       class="h-11 items-center justify-center"
-      style={{ cursor: "pointer", width: CAPTION_WIDTH, backgroundColor: wash() }}
+      style={{
+        cursor: "pointer",
+        width: CAPTION_WIDTH,
+        backgroundColor: wash(),
+        transitionProperty: "background-color",
+        transitionDuration: motion() ? 100 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
     >
       <Icon name={props.glyph} color={ink()} size={15} />
     </View>
   );
 }
 
-/** How long the light of a row of the sidebar takes to come or to go, in milliseconds: over before the page come to has come in. */
-const LIT_MS = 120;
+/** How long the light of a row of the sidebar takes to come or to go, in milliseconds: aligned with the brisk page fade. */
+const LIT_MS = 85;
 
 /**
  * The sidebar: the four pages as a tab list, each with a light of its own
@@ -179,10 +186,27 @@ function light(): ViewStyle {
  */
 function Item(props: { page: Page; label: string; glyph: IconName }) {
   const current = () => page() === props.page;
+  const hovered = signal(false);
   // What comes with the page shown and goes without it: 0 or 1, in the same moments and on the curve the page come to fades in on. It is read where it is used, so that the appearance's change is followed too.
   const fading = (): ViewStyle => ({ opacity: current() ? 1 : 0, transitionProperty: "opacity", transitionDuration: motion() ? LIT_MS : 0, transitionTimingFunction: CURVES.out });
   return (
-    <Tab onPress={() => page.set(props.page)} selected={current()} accessibilityLabel={props.label} testID={`nav-${props.page}`} class="relative h-9 flex-row items-center gap-2.5 rounded-md pl-[13px]" style={{ cursor: "pointer", borderRadius: ROW_RADIUS }}>
+    <Tab
+      onPress={() => page.set(props.page)}
+      selected={current()}
+      accessibilityLabel={props.label}
+      testID={`nav-${props.page}`}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      class="relative h-9 flex-row items-center gap-2.5 rounded-md pl-[13px] active:scale-[0.98]"
+      style={{
+        cursor: "pointer",
+        borderRadius: ROW_RADIUS,
+        backgroundColor: !current() && hovered() ? token("caption-hover") : undefined,
+        transitionProperty: "background-color, transform",
+        transitionDuration: motion() ? 110 : 0,
+        transitionTimingFunction: CURVES.out,
+      }}
+    >
       {/* The light in the row itself, under what the row lays out after it. */}
       <View class="pointer-events-none absolute left-0 right-0 top-0 bottom-0" style={{ borderRadius: ROW_RADIUS, ...light(), ...fading() }} testID={`nav-light-${props.page}`} />
       {/* The mark twice, the lighter under and the brighter over it, which fades in. */}
@@ -196,7 +220,7 @@ function Item(props: { page: Page; label: string; glyph: IconName }) {
         <Text class="invisible text-sm font-medium leading-5">{props.label}</Text>
         <Text
           class={`absolute left-0 top-0 text-sm leading-5 ${current() ? "font-medium" : ""}`}
-          style={{ color: current() ? token("foreground") : token("muted-foreground"), transitionProperty: "color", transitionDuration: motion() ? LIT_MS : 0, transitionTimingFunction: CURVES.out }}
+          style={{ color: current() || hovered() ? token("foreground") : token("muted-foreground"), transitionProperty: "color", transitionDuration: motion() ? LIT_MS : 0, transitionTimingFunction: CURVES.out }}
         >
           {props.label}
         </Text>
@@ -216,15 +240,23 @@ function DeviceCard() {
   const device = () => status().device;
   // Until the first reading arrives, there is no saying that nothing is connected.
   const read = () => monitor.snapshot().scannedAt !== null;
-  const link = () => (read() ? linkOf(device(), settings().lowThreshold, true) : { tone: "none" as const, text: s("reading") });
+  const link = () => (read() ? linkOf(device(), chosen.lowThreshold(), true) : { tone: "none" as const, text: s("reading") });
   const refreshing = signal(false);
+  let turnTimer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => {
+    if (turnTimer !== undefined) clearTimeout(turnTimer);
+  });
   const refresh = async () => {
     if (refreshing()) return;
     const pressed = Date.now();
     refreshing.set(true);
     await refreshDevices();
     // A reading is over almost at once: the mark goes on a moment longer, so that the press is seen to have been taken.
-    setTimeout(() => refreshing.set(false), Math.max(0, TURN_SEEN_MS - (Date.now() - pressed)));
+    if (turnTimer !== undefined) clearTimeout(turnTimer);
+    turnTimer = setTimeout(() => {
+      turnTimer = undefined;
+      refreshing.set(false);
+    }, Math.max(0, TURN_SEEN_MS - (Date.now() - pressed)));
   };
   const summary = (): string => {
     const now = device();
@@ -281,9 +313,17 @@ function DeviceCard() {
  * first time is built as the change is made, in the same step, before it
  * comes in; after that no change of page builds anything.
  */
+/** Where a change of page stands: the one left going out (`going`), the one come to coming in (`coming`), or nowhere (`there`). */
+type Stage = "going" | "coming" | "there";
+
 function Paper() {
+  const leaving = signal<Page | null>(null);
+  const stage = signal<Stage>("there");
   let current: Page = page();
-  let gone: number | undefined;
+  let gone: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => {
+    if (gone !== undefined) clearTimeout(gone);
+  });
   effect(() => {
     const next = page();
     if (next === current) return;
@@ -292,14 +332,21 @@ function Paper() {
       const from = current;
       current = next;
       // Where nothing moves, the page changes at once.
-      leaving.set(motion() ? from : null);
-      stage.set(motion() ? "going" : "there");
-      if (!motion()) return;
-      // The page left goes out first; then the page come to, which is waiting unseen, comes in.
+      if (!motion()) {
+        leaving.set(null);
+        stage.set("there");
+        return;
+      }
+      // The page left fades out in place first; then the page come to fades in cleanly, with no shift or overlap.
+      leaving.set(from);
+      stage.set("going");
       gone = setTimeout(() => {
         leaving.set(null);
         stage.set("coming");
-        gone = setTimeout(() => stage.set("there"), FADE_IN_MS + 40);
+        gone = setTimeout(() => {
+          gone = undefined;
+          stage.set("there");
+        }, FADE_IN_MS + 20);
       }, FADE_OUT_MS);
     });
   });
@@ -311,29 +358,28 @@ function Paper() {
   return (
     <View class="relative min-w-0 flex-1 overflow-hidden" style={paperStyle()}>
       {NAV.map(([name]) => (
-        <Layer of={name} />
+        <Layer of={name} leaving={leaving} stage={stage} />
       ))}
     </View>
   );
 }
 
-/** The page just left, for as long as its layer takes to go out. */
-const leaving = signal<Page | null>(null);
-
-/** Where a change of page stands: the one left going out (`going`), the one come to coming in (`coming`), or nowhere (`there`). */
-const stage = signal<"going" | "coming" | "there">("there");
-
 /**
  * One page's layer. While its page is shown it is seen, except while the
- * page before it goes out; a page left fades out where it lies, and then
- * the page come to fades in from nothing, so the two are never read on
- * top of each other. The rest is out of sight and out of the way.
+ * page before it fades out; a page left fades out cleanly in place, and then
+ * the destination fades in from nothing on compositor-only `opacity`, so the
+ * two never overlap and nothing shifts vertically.
  */
-function Layer(props: { of: Page }) {
+function Layer(props: { of: Page; leaving: Accessor<Page | null>; stage: Accessor<Stage> }) {
   const shown = () => page() === props.of;
-  const fading = () => leaving() === props.of;
-  // Seen while its page is the one shown and the one before it has gone; kept out of sight to that point, so that it is in place when it comes in.
-  const seen = () => shown() && stage() !== "going";
+  const fading = () => props.leaving() === props.of;
+  const seen = () => shown() && props.stage() !== "going";
+  const duration = () => {
+    if (!motion()) return 0;
+    if (fading()) return FADE_OUT_MS;
+    if (shown() && props.stage() !== "going") return FADE_IN_MS;
+    return 0;
+  };
   return (
     <View
       testID={`page-${props.of}`}
@@ -341,8 +387,8 @@ function Layer(props: { of: Page }) {
       style={{
         opacity: seen() ? 1 : 0,
         transitionProperty: "opacity",
-        transitionDuration: !motion() || stage() === "going" || (!shown() && !fading()) ? 0 : shown() ? FADE_IN_MS : FADE_OUT_MS,
-        transitionTimingFunction: shown() ? CURVES.out : ("ease-in" as const),
+        transitionDuration: duration(),
+        transitionTimingFunction: CURVES.out,
         pointerEvents: (shown() ? "auto" : "none") as "auto" | "none",
       }}
     >

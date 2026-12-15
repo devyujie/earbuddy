@@ -5,7 +5,7 @@ import { momentText } from "../lib/moment";
 import { motion } from "../state/appearance";
 import { page } from "../state/app";
 import { levelOf, linkOf, monitor, roleLabel, stateOf } from "../state/monitor";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 import { listJoin } from "../state/diagnostics";
 import { ReadButton } from "./actions";
 import { ChargeRing } from "./charge";
@@ -88,8 +88,7 @@ function NoEarbuds() {
 /** A device and its charge as the one ring that shows it, what tells of the connection, and the record of its use. The other devices are on the page of their own. */
 function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number> }) {
   const device = props.device;
-  const config = settings;
-  const link = () => linkOf(device(), config().lowThreshold);
+  const link = () => linkOf(device(), chosen.lowThreshold());
   // What the ring draws: the average of the earbuds' charges. Only a connected device's charge is a reading (a node keeps the last charge it heard after the connection is gone), so away from the computer the ring is empty, as before the earbuds ever connected.
   const level = (): number | null => {
     const now = device();
@@ -108,11 +107,12 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
     if (now === null) return "";
     if (now.connected !== true) return s("ledeAway", { time: momentText(now.lastConnected) });
     if (now.batteries.length === 0) return s("ledeWaiting");
-    const values = { charge: charge(), threshold: config().lowThreshold };
+    const threshold = chosen.lowThreshold();
+    const values = { charge: charge(), threshold };
     const lowest = Math.min(...now.batteries.map((one) => one.level));
-    if (stateOf(lowest, config().lowThreshold) === "bad") return s("ledeBelow", values);
-    if (stateOf(lowest, config().lowThreshold) === "warn") return s("ledeLow", values);
-    return config().lowThreshold > 0 ? s("ledeFine", values) : s("ledePlain", values);
+    if (stateOf(lowest, threshold) === "bad") return s("ledeBelow", values);
+    if (stateOf(lowest, threshold) === "warn") return s("ledeLow", values);
+    return threshold > 0 ? s("ledeFine", values) : s("ledePlain", values);
   };
   // What the page says of the connection changes as it does: the word with the title then. How often Windows is read stands beside it, without the clock of a reading, which told of the last change and not of now.
 
@@ -165,7 +165,7 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
         state={
           <View class="flex-row items-center gap-3">
             <Status tone={() => link().tone} text={() => link().text} />
-            <Text class={ROLE.meta}>{s("readsEvery", { n: config().intervalSeconds })}</Text>
+            <Text class={ROLE.meta}>{s("readsEvery", { n: chosen.intervalSeconds() })}</Text>
           </View>
         }
       />
@@ -174,8 +174,8 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
       </Lede>
       {/* The ring in the middle of the page while the earbuds are away; connected, the ring at the left of the page and what they play at its right (2026-12-12: the owner asked for one at each side; side by side at the left left the page's right empty). Both stand at the top of the row, not about its middle: the block of sound is as tall as the ring (`SoundMeter`), so its head is at the ring's top and its columns' feet at the ring's bottom, while the ring's own line stands below them (2026-12-14: set about the middle, the block's head stood below the ring's top and its feet past its bottom; the owner asked for one height). */}
       <View ref={(node) => (row = node)} testID="charge-row" class="mt-10 flex-row items-start" style={{ justifyContent: side() ? "space-between" : "center" }}>
-        <ChargeRing level={level} label={() => s("battery")} threshold={() => config().lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
-        <If when={heard()}>{() => <SoundMeter fading={fading} />}</If>
+        <ChargeRing level={level} label={() => s("battery")} threshold={chosen.lowThreshold} away={() => device()?.connected !== true} play={props.shown} rest={() => page() !== "home"} />
+        <If when={heard()}>{() => <SoundMeter fading={fading} active={() => page() === "home"} />}</If>
       </View>
       <UsageHeat />
     </View>

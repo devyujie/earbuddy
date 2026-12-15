@@ -152,9 +152,19 @@ export function trayIconSvg(input: TrayIconInput): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}">${body}</svg>`;
 }
 
+/** Bounded cache of encoded tray SVG data URIs (used heavily by SettingsPage's TrayPreview and Segmented controls). */
+const TRAY_SVG_CACHE = new Map<string, string>();
+const MAX_TRAY_SVG_CACHE = 128;
+
 /** The icon as an SVG data URI, which `<Image src>` shows in its colors. */
 export function traySvg(input: TrayIconInput): string {
-  return `data:image/svg+xml,${encodeURIComponent(trayIconSvg(input))}`;
+  const key = `${input.mode}|${input.state}|${input.level ?? ""}|${input.color}`;
+  const hit = TRAY_SVG_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  const uri = `data:image/svg+xml,${encodeURIComponent(trayIconSvg(input))}`;
+  if (TRAY_SVG_CACHE.size >= MAX_TRAY_SVG_CACHE) TRAY_SVG_CACHE.clear();
+  TRAY_SVG_CACHE.set(key, uri);
+  return uri;
 }
 
 /**

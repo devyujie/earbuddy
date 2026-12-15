@@ -6,7 +6,7 @@
 //! play are putting out is read one moment at a time, as `meter` does it on
 //! a thread of its own, and shared with TSX as it changes.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use nsh_core::prelude::*;
@@ -95,27 +95,33 @@ impl Output {
 /// of a millisecond in all; the wait between two is the engine's timer, so
 /// that between two moments nothing of the app's runs.
 async fn measure(run: u64, address: String) {
+    let address: Arc<str> = Arc::from(address);
     let mut followed = Followed::new();
     loop {
         let started = Instant::now();
-        let read = address.clone();
+        let read = Arc::clone(&address);
         let heard = blocking(move || meter::sound(&meter::endpoints_of(&read))).await;
-        // Let go meanwhile by another device or by none: what was heard is of no one now. Nothing is named from here, that the endpoints and their streams are let go at once (they would be in any case: the thread that reads lets them go when it is asked of nothing for two seconds).
+        // Let go meanwhile by another device or by none: what was heard is of no one now.
         if FOLLOWED.lock().unwrap_or_else(PoisonError::into_inner).0 != run {
-            let _ = blocking(|| meter::sound(&[])).await;
+            let _ = blocking(meter::close_sound).await;
             return;
         }
         followed.push(heard.unwrap_or(None));
-        let next = shown(&followed);
+        let (gain_db, muted) = followed.volume();
+        let level = followed.level();
+        let bands = followed.bands();
         let shared = global::<Loudness>();
-        if shared.with_untracked(|now| now != &next) {
-            shared.set(next);
+        // Compare against slices first so steady/silent moments allocate nothing at all.
+        let changed = shared.with_untracked(|now| now.level != level || now.gain_db != gain_db || now.muted != muted || now.bands.as_slice() != bands);
+        if changed {
+            shared.set(Loudness { bands: bands.to_vec(), gain_db, muted, level });
         }
         timer(MOMENT.saturating_sub(started.elapsed())).await;
     }
 }
 
 /// What a run of moments comes to as TSX is given it.
+#[cfg(test)]
 fn shown(followed: &Followed) -> Loudness {
     let (gain_db, muted) = followed.volume();
     Loudness { bands: followed.bands().to_vec(), gain_db, muted, level: followed.level() }

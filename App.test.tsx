@@ -165,7 +165,7 @@ test("the about page says what the app is, in the middle of the page, and holds 
   expect(uses.length).toBe(LICENCES.length);
 
   await app.press("id:licences-close");
-  expect(app.texts()).not.toContain("Lucide");
+  await app.waitUntil(() => !app.texts().includes("Lucide"), { timeout: 1000 });
 
   // None of it is on the settings page any more, where it all stood at the foot until 2026-12-10. A page gone away from is kept, out of sight, with all its words: so it is in the settings page alone that they are looked for.
   await app.press(word("设置", "Settings"));

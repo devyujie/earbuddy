@@ -50,10 +50,11 @@ export const usage = signal<Usage>({});
 /** The day it is, as the record names it: what the page calls today. It changes at midnight by the clock of the system, whether or not an earbud is connected. */
 export const today = signal(dayOf(new Date()));
 
-/** A date's day as the record names it. */
+/** A date's day as the record names it (`YYYY-MM-DD`), formatted without temporary `padStart` allocations. */
 export function dayOf(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return `${date.getFullYear()}-${m < 10 ? "0" : ""}${m}-${d < 10 ? "0" : ""}${d}`;
 }
 
 /** The day `days` before this one, as the record names it. */

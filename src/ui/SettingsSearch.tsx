@@ -1,10 +1,10 @@
 import { Button, Command, Dialog } from "nsh/base";
-import { keymap, signal, Text, token, View } from "nsh";
+import { cleanup, keymap, signal, Text, token, View } from "nsh";
 import { s } from "../lib/i18n";
-import { motion } from "../state/appearance";
+import { mainShown } from "../state/app";
 import { FIELD_CLASS, fieldStyle } from "./glass";
-import { BEHIND, Icon } from "./kit";
-import { locate, searching, settings } from "./settingsIndex";
+import { Icon, dialogSurfaceStyle, useDialogPresence } from "./kit";
+import { locate, releaseSearch, searching, settings } from "./settingsIndex";
 
 /**
  * The search over the settings: a field at the top of the settings page
@@ -26,8 +26,10 @@ function show(open: boolean): void {
   searching.set(open);
 }
 
-// The keys open the search from anywhere, for as long as the app runs.
-keymap.bind(KEYS, () => show(true));
+// The keys open the search from anywhere while the main window is shown.
+keymap.bind(KEYS, () => {
+  if (mainShown() === true) show(true);
+});
 
 /** The field at the top of the settings page that opens the search. */
 export function SearchField() {
@@ -44,45 +46,51 @@ export function SearchField() {
 
 /** The search itself, over the window: a field to type in, the settings that match under their sections, and the keys at the foot. */
 export function SettingsSearch() {
+  cleanup(() => releaseSearch());
+  const { mounted, backdropStyle, cardStyle } = useDialogPresence(searching);
   return (
     <Dialog
-      open={searching()}
-      animation={motion() ? "fade" : "none"}
+      open={mounted()}
+      animation="none"
       accessibilityLabel={s("searchSettings")}
       onOpenChange={(event) => show(event.open)}
       testID="settings-search-dialog"
-      // What is behind is blurred and dimmed, as behind every dialog of the app.
-      backdropStyle={BEHIND}
+      backdropStyle={backdropStyle()}
       class="m-auto w-[560px] max-w-[92%] flex-col"
-      style={{ borderRadius: 14, backgroundColor: token("popover"), boxShadow: `0 0 0 0.5px ${token("edge")}, 0 20px 50px #00000040`, overflow: "hidden" }}
+      style={dialogSurfaceStyle({ overflow: "hidden", ...cardStyle() })}
     >
-      <Command
-        items={settings()}
-        query={query()}
-        onQueryChange={(event) => query.set(event.query)}
-        onCancel={() => show(false)}
-        autoFocus
-        placeholder={s("searchPlaceholder")}
-        accessibilityLabel={s("searchSettings")}
-        searchAccessibilityLabel={s("searchSettings")}
-        onSelect={({ id }) => locate(id)}
-        searchBarClass="h-11 flex-row items-center gap-2 border-b border-border px-3"
-        searchClass="h-11 flex-1 text-[15px]"
-        searchStyle={{ color: token("foreground"), placeholderColor: token("muted-foreground") }}
-        listClass="max-h-[320px] p-1"
-        itemClass="h-9 flex-row items-center rounded-md px-2.5 focus:bg-accent"
-        itemStyle={{ color: token("foreground"), fontSize: 13, lineHeight: 18 }}
-        groupClass="px-2.5 pb-1 pt-2"
-        groupStyle={{ color: token("muted-foreground"), fontSize: 12, fontWeight: 500, lineHeight: 16 }}
-        separatorClass="mx-2 h-px bg-border"
-        searchPrefix={<Icon name="search" color={token("muted-foreground")} />}
-        empty={<Text class="py-6 text-center text-[13px] leading-[18px] text-muted-foreground">{s("searchEmpty")}</Text>}
-        footer={
-          <View class="h-8 flex-row items-center border-t border-border px-3">
-            <Text class="text-[11px] leading-4 text-muted-foreground">{s("searchKeys")}</Text>
-          </View>
-        }
-      />
+      {/* Keep the command palette mounted through the exit fade, then release once closed. */}
+      <If when={mounted()}>
+        {() => (
+          <Command
+            items={settings()}
+            query={query()}
+            onQueryChange={(event) => query.set(event.query)}
+            onCancel={() => show(false)}
+            autoFocus
+            placeholder={s("searchPlaceholder")}
+            accessibilityLabel={s("searchSettings")}
+            searchAccessibilityLabel={s("searchSettings")}
+            onSelect={({ id }) => locate(id)}
+            searchBarClass="h-11 flex-row items-center gap-2 border-b border-border px-3"
+            searchClass="h-11 flex-1 text-[15px]"
+            searchStyle={{ color: token("foreground"), placeholderColor: token("muted-foreground") }}
+            listClass="max-h-[320px] p-1"
+            itemClass="h-9 flex-row items-center rounded-md px-2.5 focus:bg-accent"
+            itemStyle={{ color: token("foreground"), fontSize: 13, lineHeight: 18 }}
+            groupClass="px-2.5 pb-1 pt-2"
+            groupStyle={{ color: token("muted-foreground"), fontSize: 12, fontWeight: 500, lineHeight: 16 }}
+            separatorClass="mx-2 h-px bg-border"
+            searchPrefix={<Icon name="search" color={token("muted-foreground")} />}
+            empty={<Text class="py-6 text-center text-[13px] leading-[18px] text-muted-foreground">{s("searchEmpty")}</Text>}
+            footer={
+              <View class="h-8 flex-row items-center border-t border-border px-3">
+                <Text class="text-[11px] leading-4 text-muted-foreground">{s("searchKeys")}</Text>
+              </View>
+            }
+          />
+        )}
+      </If>
     </Dialog>
   );
 }

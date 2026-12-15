@@ -4,7 +4,7 @@ import { s } from "../lib/i18n";
 import { page } from "../state/app";
 import { batteryText, linkOf, monitor } from "../state/monitor";
 import { momentText } from "../lib/moment";
-import { settings } from "../state/settings";
+import { chosen } from "../state/settings";
 import { NameCell, Page, ROLE, Section, Status, TableHead, Tr } from "./kit";
 
 /**
@@ -62,9 +62,8 @@ export function Devices() {
 /** One device: its row, which says the state it is in, its charge, and when it last connected. */
 function One(props: { device: Accessor<Device> }) {
   const now = props.device;
-  const config = settings;
   // The short words of a state: the column is as wide as the sidebar's card, where the same words go.
-  const link = () => linkOf(now(), config().lowThreshold, true);
+  const link = () => linkOf(now(), chosen.lowThreshold(), true);
   return (
     <Tr
       cells={[

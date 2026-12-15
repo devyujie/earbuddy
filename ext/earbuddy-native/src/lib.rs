@@ -73,10 +73,9 @@ impl Bluetooth {
         *INTERVAL.lock().unwrap_or_else(PoisonError::into_inner) = Duration::from_secs(u64::from(seconds));
     }
 
-    /// Reads every device again now and resolves with what it read: the same
-    /// reading the periodic ones make.
+    /// Reads every device again now and resolves with what it read: always forces a full SetupAPI rescan.
     pub async fn refresh() -> Snapshot {
-        read().await;
+        read_with(true).await;
         global::<Snapshot>().get_untracked()
     }
 
@@ -156,11 +155,15 @@ impl System {
     }
 }
 
-/// The least time between two readings where events bring them: Windows tells of a device as several nodes, one after another, and they are one reading's news, not one each's.
-const AFTER_EVENT: Duration = Duration::from_millis(300);
-/// When two readings more follow an event. The first reading comes as soon as the first node is there, and finds the earbuds connected but, as often as not, before their sound endpoints are and before Windows has noted their charge: so one reading a moment later, and one more after that.
-const SETTLED: Duration = Duration::from_millis(1500);
-const LATE: Duration = Duration::from_secs(6);
+/// The least time between two readings where events bring them: short enough to feel instant on disconnect, long enough to coalesce bursty PnP callbacks.
+const AFTER_EVENT: Duration = Duration::from_millis(100);
+/// Follow-up readings after a device event: Windows tears down audio endpoints, driver flags, and container state asynchronously over ~150–800 ms, so probing quickly at 250 ms and 750 ms catches disconnects without waiting 1.5–5 seconds.
+const FOLLOW_UPS: [Duration; 4] = [
+    Duration::from_millis(250),
+    Duration::from_millis(750),
+    Duration::from_millis(2000),
+    Duration::from_secs(6),
+];
 
 /// Reads the devices every interval, from now, for as long as the app runs,
 /// and sooner as Windows says a device came, started or went (`changes`):
@@ -188,7 +191,8 @@ async fn watch() {
             }
         };
         if event {
-            again = vec![std::time::Instant::now() + SETTLED, std::time::Instant::now() + LATE];
+            let now = std::time::Instant::now();
+            again = FOLLOW_UPS.iter().map(|delay| now + *delay).collect();
             let since = read_at.elapsed();
             if since < AFTER_EVENT {
                 timer(AFTER_EVENT - since).await;
@@ -201,7 +205,11 @@ async fn watch() {
 /// shares what it read when it differs from what it shared before: a reading
 /// that found the same devices wakes nothing.
 async fn read() {
-    let Ok((snapshot, desktop)) = blocking(|| (pnp::scan(), appearance::read())).await else {
+    read_with(false).await;
+}
+
+async fn read_with(fresh: bool) {
+    let Ok((snapshot, desktop)) = blocking(move || (if fresh { pnp::scan_fresh() } else { pnp::scan() }, appearance::read())).await else {
         return;
     };
     let scanned_at = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|since| since.as_secs_f64());
@@ -312,13 +320,25 @@ mod tests {
     #[test]
     #[ignore]
     fn times_a_reading() {
-        pnp::scan();
+        let _ = changes::listen();
+        let _ = pnp::scan_fresh();
         const READINGS: u32 = 50;
-        let mut most = 0.0f32;
-        let started = Instant::now();
+        let mut most_full = 0.0f32;
+        let started_full = Instant::now();
         for _ in 0..READINGS {
-            most = most.max(pnp::scan().scan_ms.unwrap_or(0.0));
+            most_full = most_full.max(pnp::scan_fresh().scan_ms.unwrap_or(0.0));
         }
-        println!("a reading: {:.3} ms on the average over {READINGS}, {most:.3} ms at the most", started.elapsed().as_secs_f32() * 1000.0 / READINGS as f32);
+        let avg_full = started_full.elapsed().as_secs_f32() * 1000.0 / READINGS as f32;
+
+        let mut most_fast = 0.0f32;
+        let started_fast = Instant::now();
+        for _ in 0..READINGS {
+            most_fast = most_fast.max(pnp::scan().scan_ms.unwrap_or(0.0));
+        }
+        let avg_fast = started_fast.elapsed().as_secs_f32() * 1000.0 / READINGS as f32;
+        println!(
+            "full scan: {avg_full:.3} ms avg (max {most_full:.3} ms) | fast cfgmgr32 scan: {avg_fast:.3} ms avg (max {most_fast:.3} ms) | speedup: {:.1}x",
+            avg_full / avg_fast.max(0.001)
+        );
     }
 }
