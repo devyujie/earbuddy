@@ -307,9 +307,18 @@ unsafe extern "system" {
 
 // What Windows tells of its devices as they come, start and go: `cfgmgr32.h`.
 
+/// `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE` (a filter by a device interface class).
+pub const CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE: i32 = 0;
 /// `CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE` (a filter by a device instance) and `CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES` (for every device there is).
 pub const CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE: i32 = 2;
 pub const CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES: DWORD = 0x0000_0002;
+/// `CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL` and `…_DEVICEINTERFACEREMOVAL`: fired immediately when an audio or Bluetooth interface comes or goes.
+pub const CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL: i32 = 0x0000_0000;
+pub const CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL: i32 = 0x0000_0001;
+/// `DEVINTERFACE_AUDIO_RENDER` (`mmdeviceapi.h`): fires immediately as an audio render endpoint becomes active or unplugged/removed.
+pub const DEVINTERFACE_AUDIO_RENDER: GUID = guid(0xe632_7cad, 0xdcec, 0x4949, [0xae, 0x8a, 0x99, 0x1e, 0x97, 0x6a, 0x79, 0xd2]);
+/// `KSCATEGORY_AUDIO` (`ksmedia.h`): fires immediately as Bluetooth A2DP/HFP audio driver interfaces arrive or tear down.
+pub const KSCATEGORY_AUDIO: GUID = guid(0x6994_ad04, 0x93ef, 0x11d0, [0xa3, 0xcc, 0x00, 0xa0, 0xc9, 0x22, 0x31, 0x96]);
 /// `CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED`, `…_DEVICEINSTANCESTARTED` and `…_DEVICEINSTANCEREMOVED`: what a filter of that type is told.
 pub const CM_NOTIFY_ACTION_DEVICEINSTANCEENUMERATED: i32 = 0x0000_0007;
 pub const CM_NOTIFY_ACTION_DEVICEINSTANCESTARTED: i32 = 0x0000_0008;

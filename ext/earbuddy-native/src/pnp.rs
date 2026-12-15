@@ -166,6 +166,8 @@ struct Nodes {
     first: Vec<String>,
     /// Instance ids of all present nodes naming this device (for fast cfgmgr32 battery refresh).
     node_ids: Vec<Vec<u16>>,
+    /// `(node_wide, charge_key_index)` pairs that actually reported a valid battery during the full scan.
+    charge_sources: Vec<(Vec<u16>, usize)>,
     kept: Vec<Kept>,
     /// When a node last heard the device say its charge (FILETIME), one per node that did.
     heard: Vec<u64>,
@@ -241,6 +243,9 @@ struct CachedDevice {
     sound_arrived_min: Option<f64>,
     /// Present Bluetooth child/service nodes (NUL-terminated UTF-16) that may hold `CHARGE_KEYS`.
     charge_nodes: Vec<Vec<u16>>,
+    /// Exact `(node_wide, key_index)` pairs that produced valid battery readings during the last full scan,
+    /// allowing connected fast-path refreshes to skip probing ~40–50 empty node/key combinations.
+    charge_sources: Vec<(Vec<u16>, usize)>,
     /// Hands-free charge timestamps observed during the last full scan (used when disconnected).
     heard: Vec<u64>,
 }
@@ -293,34 +298,55 @@ fn scan_fast() -> Option<Snapshot> {
         let (batteries, battery_source, lowest) = if connected == Some(true) {
             let mut best: Option<(usize, Vec<Battery>)> = None;
             heard.clear();
-            for node_wide in &entry.charge_nodes {
-                let Some(child) = locate_devnode(node_wide) else {
+            let mut read_key = |child: DEVINST, key: usize| -> bool {
+                let Some(prop) = devnode_property(child, &CHARGE_KEYS[key]) else { return false };
+                let levels = charges(&prop);
+                if levels.is_empty() {
+                    return false;
+                }
+                let names = (key == 0)
+                    .then(|| devnode_property(child, &DEVPKEY_BLUETOOTH_BATTERY_NAME))
+                    .and_then(|property| match property {
+                        Some(Property::Strings(names)) => Some(names),
+                        _ => None,
+                    });
+                let found = batteries_of(&levels, names.as_deref());
+                let has_battery = !found.is_empty();
+                if has_battery {
+                    let better = match &best {
+                        None => true,
+                        Some((best_key, best_list)) => (Reverse(levels.len()), key) < (Reverse(best_list.len()), *best_key),
+                    };
+                    if better {
+                        best = Some((key, found));
+                    }
+                }
+                if key == 1 && let Some(Property::Filetime(time)) = devnode_property(child, &DEVPKEY_HANDSFREE_CHARGE_TIME) {
+                    heard.push(time);
+                }
+                has_battery
+            };
+            if !entry.charge_sources.is_empty() {
+                let mut any_found = false;
+                for (node_wide, key) in &entry.charge_sources {
+                    let Some(child) = locate_devnode(node_wide) else {
+                        return None;
+                    };
+                    if read_key(child, *key) {
+                        any_found = true;
+                    }
+                }
+                // If all known charge sources stopped reporting while connected, fall back to a full scan.
+                if !any_found {
                     return None;
-                };
-                for (key, property_key) in CHARGE_KEYS.iter().enumerate() {
-                    let Some(prop) = devnode_property(child, property_key) else { continue };
-                    let levels = charges(&prop);
-                    if levels.is_empty() {
-                        continue;
-                    }
-                    let names = (key == 0)
-                        .then(|| devnode_property(child, &DEVPKEY_BLUETOOTH_BATTERY_NAME))
-                        .and_then(|property| match property {
-                            Some(Property::Strings(names)) => Some(names),
-                            _ => None,
-                        });
-                    let found = batteries_of(&levels, names.as_deref());
-                    if !found.is_empty() {
-                        let better = match &best {
-                            None => true,
-                            Some((best_key, best_list)) => (Reverse(levels.len()), key) < (Reverse(best_list.len()), *best_key),
-                        };
-                        if better {
-                            best = Some((key, found));
-                        }
-                    }
-                    if key == 1 && let Some(Property::Filetime(time)) = devnode_property(child, &DEVPKEY_HANDSFREE_CHARGE_TIME) {
-                        heard.push(time);
+                }
+            } else {
+                for node_wide in &entry.charge_nodes {
+                    let Some(child) = locate_devnode(node_wide) else {
+                        return None;
+                    };
+                    for key in 0..CHARGE_KEYS.len() {
+                        read_key(child, key);
                     }
                 }
             }
@@ -435,6 +461,11 @@ fn scan_with(include_report: bool) -> Snapshot {
                         Some(Property::Strings(names)) => Some(names),
                         _ => None,
                     });
+                if !include_report && !batteries_of(&levels, names.as_deref()).is_empty() {
+                    if let Some(node_wide) = nodes.node_ids.last() {
+                        nodes.charge_sources.push((node_wide.clone(), key));
+                    }
+                }
                 nodes.kept.push(Kept { key, levels, names, node: kept_node, raw: kept_raw });
                 if key == 1 && let Some(Property::Filetime(time)) = node.property(&DEVPKEY_HANDSFREE_CHARGE_TIME) {
                     nodes.heard.push(time);
@@ -574,6 +605,7 @@ fn scan_with(include_report: bool) -> Snapshot {
                 sound_count: own_sounds.len(),
                 sound_arrived_min,
                 charge_nodes: nodes.node_ids,
+                charge_sources: nodes.charge_sources,
                 heard: nodes.heard,
             });
         }

@@ -155,11 +155,15 @@ impl System {
     }
 }
 
-/// The least time between two readings where events bring them: Windows tells of a device as several nodes, one after another, and they are one reading's news, not one each's.
-const AFTER_EVENT: Duration = Duration::from_millis(300);
-/// When two readings more follow an event. The first reading comes as soon as the first node is there, and finds the earbuds connected but, as often as not, before their sound endpoints are and before Windows has noted their charge: so one reading a moment later, and one more after that.
-const SETTLED: Duration = Duration::from_millis(1500);
-const LATE: Duration = Duration::from_secs(6);
+/// The least time between two readings where events bring them: short enough to feel instant on disconnect, long enough to coalesce bursty PnP callbacks.
+const AFTER_EVENT: Duration = Duration::from_millis(100);
+/// Follow-up readings after a device event: Windows tears down audio endpoints, driver flags, and container state asynchronously over ~150–800 ms, so probing quickly at 250 ms and 750 ms catches disconnects without waiting 1.5–5 seconds.
+const FOLLOW_UPS: [Duration; 4] = [
+    Duration::from_millis(250),
+    Duration::from_millis(750),
+    Duration::from_millis(2000),
+    Duration::from_secs(6),
+];
 
 /// Reads the devices every interval, from now, for as long as the app runs,
 /// and sooner as Windows says a device came, started or went (`changes`):
@@ -187,7 +191,8 @@ async fn watch() {
             }
         };
         if event {
-            again = vec![std::time::Instant::now() + SETTLED, std::time::Instant::now() + LATE];
+            let now = std::time::Instant::now();
+            again = FOLLOW_UPS.iter().map(|delay| now + *delay).collect();
             let since = read_at.elapsed();
             if since < AFTER_EVENT {
                 timer(AFTER_EVENT - since).await;

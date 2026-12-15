@@ -193,8 +193,8 @@ fn activated(device: &Com, interface: &GUID) -> Option<Com> {
 
 /// How long one moment of sound lasts, and how often the endpoints and their streams are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
 pub const MOMENT: Duration = Duration::from_millis(40);
-/// How many moments go by before the state of each endpoint is read again: it changes with the connection alone.
-const SLOW: usize = 16;
+/// How many moments go by before the state of each endpoint is read again: 4 × 40 ms = 160 ms so disconnect is noticed promptly.
+const SLOW: usize = 4;
 
 /// How loud the earbuds are taken to be when the sound is at its fullest and the volume is at the top, in decibels: what the estimate hangs on. The computer has no ear, so this is a guess that fits a pair of earbuds that plays neither softly nor loud; a pair that plays softly is quieter than it says, and one that plays loud is louder.
 pub const FULLEST: f32 = 100.0;
@@ -522,6 +522,9 @@ impl Open {
                 }
                 None => {
                     self.playing.swap_remove(at);
+                    // An active Bluetooth render endpoint just invalidated (disconnect/unplugged):
+                    // wake the Bluetooth watcher immediately instead of waiting for slower PnP removal.
+                    crate::changes::nudge();
                 }
             }
         }
