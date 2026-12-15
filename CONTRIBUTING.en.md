@@ -4,7 +4,7 @@ English · [中文](CONTRIBUTING.md)
 
 ## Issues and ideas
 
-[Open an issue](https://github.com/devyujie/earbuddy/issues/new/choose). There are two forms, each in Chinese and in English:
+[Open an issue](https://github.com/devyujie/earbuddy/issues/new/choose). There are two forms, in English only.
 
 - **Bug report**: title, Windows version, EarBuddy version, diagnostics, what happened and what you expected; all six are required, with notes and screenshots optional. The diagnostics are in the "Diagnostics" section at the end of the settings page: press "Copy diagnostics", read what it says will be copied, and press "Copy". The report has no device address, computer name, user name or file; device names are kept, so delete any you would rather not publish before pasting.
 - **Feature proposal**: the problem to solve, what you expect it to do, and screenshots or sketches; all three are required, with the alternatives you considered and additional context optional.
@@ -31,7 +31,7 @@ git checkout -b feat/<name> upstream/main
 # For a change that builds on what is on dev and not yet released: upstream/dev instead
 ```
 
-Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in Chinese and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.
+Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): title`, the title in English and saying what changed. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`.
 
 ## Setting up
 
@@ -62,7 +62,7 @@ Whatever a change touches, change what is written about it in the same pull requ
 
 ## Code conventions
 
-- Comments are in English and say why. Documentation and commit messages are in Chinese.
+- Comments are in English and say why. Commit messages are in English too.
 - Spacing is on a 4 pixel scale. Color is for states that mean something, and each comes with a word.
 - Interface words come in four languages, Simplified Chinese, English, Japanese and Korean, with the same placeholders, all in `src/lib/i18n.ts` (`i18n.test.ts` checks that no line is missing); call for them with `s(key)`, or `t(zh, en, ja, ko)` for the one place they are used, inside a render or a function, so the text follows a change of language.
 - When a component is needed, take nsh's own first (`nsh`, `nsh/base`, `nsh/base/plot`; their use and looks are in the [official gallery](https://nsh.dev/play/gallery/)); wrap one of the app's own in `src/ui/kit.tsx` only where there is none.

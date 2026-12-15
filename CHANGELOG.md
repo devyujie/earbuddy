@@ -4,6 +4,22 @@
 
 Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+<!-- zh -->
+
+### 其他变更
+
+- Issue 的两份表单改成全英文。表单里版本号的位置改成「关于」页（设置页的“更新”一行已经没有了）。
+- 提交信息改用英文。
+
+<!-- en -->
+
+### Chores
+
+- The two issue forms are in English only. The form says the version is on the About page, where it is shown now (the Updates row of the Settings page is gone).
+- Commit messages are in English from now on.
+
 ## [1.3.1] - 2026-12-15
 
 <!-- zh -->
