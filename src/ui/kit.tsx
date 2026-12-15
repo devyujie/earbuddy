@@ -277,22 +277,31 @@ export function dialogSurfaceStyle(extra: ViewStyle = {}): ViewStyle {
   };
 }
 
-/** Delay before releasing lazy dialog contents after close so the exit fade never flashes an empty shell. */
-const DIALOG_UNMOUNT_MS = 220;
+/** Live-view dialog fade timings: pixel-stable opacity only, avoiding nsh Windows' ModalOut ID2D1CommandList snapshot. */
+const DIALOG_IN_MS = 140;
+const DIALOG_OUT_MS = 95;
+const DIALOG_UNMOUNT_MS = 110;
+const DIALOG_IN_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const DIALOG_OUT_EASE = Easing.bezier(0.4, 0, 1, 1);
 
 /**
- * Coordinates lazy mounting and deferred unmount for dialogs: contents mount
- * on first open and stay alive through `<Dialog animation="fade">` exit so
- * closing never flashes an empty shell. Deliberately avoids `scale` or
- * sub-pixel `translateY` transforms on the dialog card, which cause text
- * re-hinting jitter on Windows during the opening frames.
+ * Coordinates lazy mounting and live-view opacity fade-in/fade-out for dialogs.
+ *
+ * Uses `<Dialog open={mounted()} animation="none">` instead of `animation="fade"`:
+ * on Windows, `nsh` 0.9's `ModalOut` records closing modals into an offscreen
+ * `ID2D1CommandList` (`record()`) and replays it via `DrawImage`, which makes
+ * CJK text visibly shrink/shift at the moment of closing. Fading the live view's
+ * `opacity` directly (with zero `scale` or `translateY` transforms) keeps text
+ * 100% pixel-stable during both opening and closing.
  */
 export function useDialogPresence(shown: Accessor<boolean>) {
   const mounted = signal(untracked(() => shown()));
+  const progress = createAnimatedValue(untracked(() => (shown() || !motion() ? 1 : 0)));
   let release: ReturnType<typeof setTimeout> | undefined;
 
   cleanup(() => {
     if (release !== undefined) clearTimeout(release);
+    void progress.stop();
   });
 
   effect(() => {
@@ -302,11 +311,23 @@ export function useDialogPresence(shown: Accessor<boolean>) {
         clearTimeout(release);
         release = undefined;
       }
+      const moving = motion();
       if (open) {
+        const wasMounted = mounted();
         mounted.set(true);
-      } else if (!motion()) {
+        if (!moving) {
+          progress.set(1);
+        } else {
+          void progress.stop();
+          if (!wasMounted) progress.set(0);
+          void progress.timing(1, { duration: DIALOG_IN_MS, easing: DIALOG_IN_EASE });
+        }
+      } else if (!moving) {
+        progress.set(0);
         mounted.set(false);
-      } else {
+      } else if (mounted()) {
+        void progress.stop();
+        void progress.timing(0, { duration: DIALOG_OUT_MS, easing: DIALOG_OUT_EASE });
         release = setTimeout(() => {
           release = undefined;
           if (!shown()) mounted.set(false);
@@ -317,21 +338,30 @@ export function useDialogPresence(shown: Accessor<boolean>) {
 
   return {
     mounted,
-    backdropStyle: (): ViewStyle => dialogBackdropStyle(),
+    backdropStyle: (): ViewStyle => ({
+      ...dialogBackdropStyle(),
+      opacity: progress,
+      pointerEvents: shown() ? "auto" : "none",
+    }),
+    cardStyle: (): ViewStyle => ({
+      opacity: progress,
+      pointerEvents: shown() ? "auto" : "none",
+    }),
   };
 }
 
 /**
  * A dialog with one card in the middle of the window, over a clean dimmed
- * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press, focus, and a
- * single pixel-stable fade with no text-jittering scale transform.
+ * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press and focus, while
+ * `useDialogPresence` fades the live backdrop and card smoothly with zero
+ * scale transform and zero offscreen close snapshot.
  */
 export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
-  const { mounted, backdropStyle } = useDialogPresence(props.shown);
+  const { mounted, backdropStyle, cardStyle } = useDialogPresence(props.shown);
   return (
     <Dialog
-      open={props.shown()}
-      animation={motion() ? "fade" : "none"}
+      open={mounted()}
+      animation="none"
       accessibilityLabel={props.label}
       onOpenChange={(event) => {
         if (!event.open) props.hide();
@@ -339,7 +369,7 @@ export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => 
       // The layer fills the window: the card centres itself in it, over the dimmed page behind.
       backdropStyle={backdropStyle()}
       class="m-auto flex-col p-5"
-      style={dialogSurfaceStyle({ width: props.width ?? 520 })}
+      style={dialogSurfaceStyle({ width: props.width ?? 520, ...cardStyle() })}
       testID={`${props.id}-dialog`}
     >
       <If when={mounted()}>

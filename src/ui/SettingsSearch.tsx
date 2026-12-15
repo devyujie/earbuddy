@@ -2,7 +2,6 @@ import { Button, Command, Dialog } from "nsh/base";
 import { cleanup, keymap, signal, Text, token, View } from "nsh";
 import { s } from "../lib/i18n";
 import { mainShown } from "../state/app";
-import { motion } from "../state/appearance";
 import { FIELD_CLASS, fieldStyle } from "./glass";
 import { Icon, dialogSurfaceStyle, useDialogPresence } from "./kit";
 import { locate, releaseSearch, searching, settings } from "./settingsIndex";
@@ -48,17 +47,17 @@ export function SearchField() {
 /** The search itself, over the window: a field to type in, the settings that match under their sections, and the keys at the foot. */
 export function SettingsSearch() {
   cleanup(() => releaseSearch());
-  const { mounted, backdropStyle } = useDialogPresence(searching);
+  const { mounted, backdropStyle, cardStyle } = useDialogPresence(searching);
   return (
     <Dialog
-      open={searching()}
-      animation={motion() ? "fade" : "none"}
+      open={mounted()}
+      animation="none"
       accessibilityLabel={s("searchSettings")}
       onOpenChange={(event) => show(event.open)}
       testID="settings-search-dialog"
       backdropStyle={backdropStyle()}
       class="m-auto w-[560px] max-w-[92%] flex-col"
-      style={dialogSurfaceStyle({ overflow: "hidden" })}
+      style={dialogSurfaceStyle({ overflow: "hidden", ...cardStyle() })}
     >
       {/* Keep the command palette mounted through the exit fade, then release once closed. */}
       <If when={mounted()}>
