@@ -17,23 +17,29 @@ const updateReady = computed(() => {
   return update.phase === "ready" ? { version: update.version } : null;
 });
 
+/** Monotonic generation so out-of-order async login-item reads/writes never overwrite a newer result. */
+let launchEpoch = 0;
+
 /** Asks the system, to show its setting. */
 export async function checkLaunchAtLogin(): Promise<void> {
+  const gen = ++launchEpoch;
   try {
-    launchAtLogin.set(await Application.launchAtLogin());
+    const enabled = await Application.launchAtLogin();
+    if (gen === launchEpoch) launchAtLogin.set(enabled);
   } catch {
-    launchAtLogin.set(null);
+    if (gen === launchEpoch) launchAtLogin.set(null);
   }
 }
 
 /** Turns opening at login on or off, as the user asked. */
 export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
+  const gen = ++launchEpoch;
   try {
     await Application.setLaunchAtLogin(enabled);
-    launchAtLogin.set(enabled);
+    if (gen === launchEpoch) launchAtLogin.set(enabled);
   } catch (error) {
     console.warn("launchAtLogin:", error);
-    launchAtLogin.set(null);
+    if (gen === launchEpoch) launchAtLogin.set(null);
   }
 }
 
