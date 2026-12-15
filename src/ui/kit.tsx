@@ -277,30 +277,22 @@ export function dialogSurfaceStyle(extra: ViewStyle = {}): ViewStyle {
   };
 }
 
-/** Dialog entrance easing: swift lift-off, soft settling landing. */
-const DIALOG_EASE = Easing.bezier(0.22, 1, 0.36, 1);
-const DIALOG_IN_MS = 200;
-const DIALOG_OUT_MS = 140;
 /** Delay before releasing lazy dialog contents after close so the exit fade never flashes an empty shell. */
 const DIALOG_UNMOUNT_MS = 220;
 
 /**
- * Coordinates a dialog's native UI-thread entrance (`backdrop` fade + card `opacity`/`scale`/`translateY`)
- * and deferred content unmount: contents mount lazily on first open, stay alive
- * throughout the exit fade, and release cleanly once closed.
+ * Coordinates lazy mounting and deferred unmount for dialogs: contents mount
+ * on first open and stay alive through `<Dialog animation="fade">` exit so
+ * closing never flashes an empty shell. Deliberately avoids `scale` or
+ * sub-pixel `translateY` transforms on the dialog card, which cause text
+ * re-hinting jitter on Windows during the opening frames.
  */
-export function useDialogPresence(shown: Accessor<boolean>, options: { duration?: number; travel?: number } = {}) {
-  const duration = options.duration ?? DIALOG_IN_MS;
-  const travel = options.travel ?? 10;
+export function useDialogPresence(shown: Accessor<boolean>) {
   const mounted = signal(untracked(() => shown()));
-  const progress = createAnimatedValue(untracked(() => (shown() || !motion() ? 1 : 0)));
-  const scale = progress.mul(0.04).add(0.96);
-  const translateY = progress.mul(-travel).add(travel);
   let release: ReturnType<typeof setTimeout> | undefined;
 
   cleanup(() => {
     if (release !== undefined) clearTimeout(release);
-    void progress.stop();
   });
 
   effect(() => {
@@ -310,45 +302,32 @@ export function useDialogPresence(shown: Accessor<boolean>, options: { duration?
         clearTimeout(release);
         release = undefined;
       }
-      const moving = motion();
       if (open) {
         mounted.set(true);
-        if (!moving) {
-          progress.set(1);
-        } else {
-          void progress.stop();
-          progress.set(0);
-          void progress.timing(1, { duration, easing: DIALOG_EASE });
-        }
+      } else if (!motion()) {
+        mounted.set(false);
       } else {
-        if (!moving) {
-          progress.set(0);
-          mounted.set(false);
-        } else {
-          void progress.timing(0, { duration: DIALOG_OUT_MS, easing: DIALOG_EASE });
-          release = setTimeout(() => {
-            release = undefined;
-            if (!shown()) mounted.set(false);
-          }, DIALOG_UNMOUNT_MS);
-        }
+        release = setTimeout(() => {
+          release = undefined;
+          if (!shown()) mounted.set(false);
+        }, DIALOG_UNMOUNT_MS);
       }
     });
   });
 
   return {
     mounted,
-    backdropStyle: (): ViewStyle => ({ ...dialogBackdropStyle(), opacity: progress }),
-    motionStyle: (): ViewStyle => ({ opacity: progress, transform: [{ translateY }, { scale }] }),
+    backdropStyle: (): ViewStyle => dialogBackdropStyle(),
   };
 }
 
 /**
  * A dialog with one card in the middle of the window, over a clean dimmed
- * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press and focus, while
- * native animated values fade the scrim and lift/scale the card smoothly into place.
+ * scrim: `nsh/base`'s `Dialog` handles Escape, backdrop press, focus, and a
+ * single pixel-stable fade with no text-jittering scale transform.
  */
 export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => void; title: Accessor<string>; label: string; width?: number; children?: JSX.Element }) {
-  const { mounted, backdropStyle, motionStyle } = useDialogPresence(props.shown);
+  const { mounted, backdropStyle } = useDialogPresence(props.shown);
   return (
     <Dialog
       open={props.shown()}
@@ -360,7 +339,7 @@ export function Card(props: { id: string; shown: Accessor<boolean>; hide: () => 
       // The layer fills the window: the card centres itself in it, over the dimmed page behind.
       backdropStyle={backdropStyle()}
       class="m-auto flex-col p-5"
-      style={dialogSurfaceStyle({ width: props.width ?? 520, ...motionStyle() })}
+      style={dialogSurfaceStyle({ width: props.width ?? 520 })}
       testID={`${props.id}-dialog`}
     >
       <If when={mounted()}>

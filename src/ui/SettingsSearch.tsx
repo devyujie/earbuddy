@@ -48,7 +48,7 @@ export function SearchField() {
 /** The search itself, over the window: a field to type in, the settings that match under their sections, and the keys at the foot. */
 export function SettingsSearch() {
   cleanup(() => releaseSearch());
-  const { mounted, backdropStyle, motionStyle } = useDialogPresence(searching, { duration: 170, travel: 8 });
+  const { mounted, backdropStyle } = useDialogPresence(searching);
   return (
     <Dialog
       open={searching()}
@@ -58,7 +58,7 @@ export function SettingsSearch() {
       testID="settings-search-dialog"
       backdropStyle={backdropStyle()}
       class="m-auto w-[560px] max-w-[92%] flex-col"
-      style={dialogSurfaceStyle({ overflow: "hidden", ...motionStyle() })}
+      style={dialogSurfaceStyle({ overflow: "hidden" })}
     >
       {/* Keep the command palette mounted through the exit fade, then release once closed. */}
       <If when={mounted()}>
