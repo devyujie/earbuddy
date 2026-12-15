@@ -693,6 +693,43 @@ test("with nothing paired the devices page shows one line that says so, in the m
   expect(app.texts()).toContain(word("配对过 1 台", "1 paired"));
 });
 
+test("on the devices page an earbud that is away has a stroke where its charge would be; when it was last connected keeps to one line, and every row's columns stand where the head's do", async () => {
+  // The last day of another year, by twelves: the longest a moment is written, the most so in English and in Korean. One earbud is away; the other is connected and says its charge.
+  const start = new Date(2026, 11, 7, 22).getTime();
+  const last = new Date(2025, 11, 30, 23, 59).getTime() / 1000;
+  const away: Partial<Device> = { id: "112233445566", name: "iKF", address: "11:22:33:44:55:66", connected: false, connectedBy: "driver", batteries: [], reportsBattery: false, batterySource: "none", lowest: null, lastConnected: last };
+  reported = { devices: [earbuds({ lastConnected: start / 1000 }), earbuds(away)], bluetoothAvailable: true, scannedAt: start / 1000 };
+  const app = await open("./App.tsx", { ...DESKTOP, clock: { time: start }, storage: saved({ checkUpdates: false }), modules: devices });
+  const word = (zh: string, en: string) => (app.texts().includes("首页") ? zh : en);
+  await app.press(word("设备", "Devices"));
+  const cell = (id: string, at: number) => app.layout(`${id} >> nth=${at}`);
+  await app.waitUntil(() => cell("id:device-last-connected", 1) !== null, { timeout: 4000 });
+  // A stroke stands where the charge of the earbud that is away will be, not the sentence that stood there until 2026-12-14, and the other earbud's charge is still said.
+  expect(app.texts()).toContain("-");
+  expect(app.texts().filter((text) => /上报|报告|보고하면| [Rr]eporting/.test(text))).toEqual([]);
+  expect(app.texts().some((text) => /^\d+%$/.test(text))).toBe(true);
+  const oneTable = () => {
+    // The date is one line, as long as it is, and ends where the page's content does, in the row that says "Now" as in the one with the long date; the charge column begins in the same place in both. (A column as wide as what each row holds was tried on 2026-12-14: the rows then began at different places.)
+    const [now, date] = [cell("id:device-last-connected", 0)!, cell("id:device-last-connected", 1)!];
+    expect(now.height).toBeLessThanOrEqual(18.5);
+    expect(date.height).toBeLessThanOrEqual(18.5);
+    expect(date.width).toBeLessThanOrEqual(160.5);
+    const page = app.layout("id:page-devices")!;
+    expect(Math.abs(date.x + date.width - (now.x + now.width))).toBeLessThan(1);
+    expect(Math.abs(date.x + date.width - (page.x + page.width - 32))).toBeLessThan(1.5);
+    expect(Math.abs(cell("id:device-charge", 0)!.x - cell("id:device-charge", 1)!.x)).toBeLessThan(1);
+  };
+  oneTable();
+  // In Korean it is the longest: a word for the half of the day before the time, and spaces. Still one line.
+  await app.press(word("设置", "Settings"));
+  await until(() => app.layout("id:settings-search") !== null);
+  await app.press("한국어");
+  await until(() => app.texts().includes("홈"));
+  await app.press(page(app, ["设备", "Devices", "デバイ스", "기기"]));
+  await app.waitUntil(() => app.texts().some((text) => /2025년/.test(text)), { timeout: 4000 });
+  oneTable();
+});
+
 test("the home page is held whole by a window as large as a maximized one, with nothing to scroll, and the least window still scrolls it", async () => {
   // A headless run draws nothing, so what is read is what the page lays out: the home page draws no scroll bar since 2026-12-11 (nsh's is drawn along the right edge of its view, and only while a view with more than a windowful scrolls), so where nothing can scroll there is nothing that a bar could be mistaken for.
   reported = { devices: [earbuds({})], bluetoothAvailable: true, scannedAt: 1_794_000_000 };

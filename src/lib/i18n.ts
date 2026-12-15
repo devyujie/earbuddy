@@ -158,7 +158,6 @@ export const strings = {
   noConnectedDevices: w("暂无连接设备", "No devices connected yet", "接続中のデバイスはまだありません", "아직 연결된 기기가 없습니다"),
   pairedEarbuds: w("这台电脑配对过的耳机", "Earbuds paired with this computer", "この PC とペアリングしたイヤホン", "이 PC와 페어링한 이어폰"),
   now: w("现在", "Now", "現在", "지금"),
-  reportsWhenConnected: w("连接并上报电量后显示在这里", "Shows once connected and reporting a charge", "接続して残量を報告すると表示されます", "연결되고 잔량을 보고하면 표시됩니다"),
   colDevice: w("设备", "Device", "デバイス", "기기"),
   colState: w("状态", "State", "状態", "상태"),
   colCharge: w("电量", "Charge", "残量", "잔량"),
