@@ -18,6 +18,7 @@
 - 位置和长度的变化用 `ViewRef.animateLayout`；长度也能用 `scale` 配合 `transformOrigin`。写进 `transitionProperty` 的布局属性会被忽略，日志里留一行 `invalid value for style`。
 - 一行文字放在 `flex-row` 的容器里不换行，会一路伸到窗口外面。flex 子项的最小宽度默认是内容宽度，内容区的 `max-w` 约束不到它。会变长的句子放进 `flex-col` 的容器。
 - `nsh/base` 的 `Dialog` 是一层铺满窗口的透明层。卡片要自己用 `class="m-auto …"` 居中，遮罩要自己给（`backdropClass="bg-black/30"` 或 `backdropStyle`），否则卡片贴在窗口左上角，背景也不变暗。其余属性：`open`、`animation="fade"`、`accessibilityLabel`、`onOpenChange`、`closeOnEscape`、`closeOnBackdropPress`。
+- 弹窗别用 `animation="fade"`，也别给整个窗口加 `backdropFilter` 的模糊（2026-12-15，nsh 0.9）。`animation="fade"` 关闭时，Windows 后端把正在关的弹窗录成一张离屏的图（`record()` 成 `ID2D1CommandList`）再重放，中文在关闭的那一瞬间看着缩了一下；整窗的模糊让打开的第一帧卡一下，模糊又一下子到位，像贴上去的。现在的做法在 `src/ui/kit.tsx` 的 `useDialogPresence`：`animation="none"`，蒙版和卡片是活着的视图，只动 `opacity`（不加 `scale`、`translateY`，亚像素的位移也会让 Windows 反复重排字形），完全透明之后才卸载；蒙版是主题里的 `scrim`，只暗不模糊。无头测试里关掉弹窗后要等淡出结束，视图才没了。
 
 ## 热更新
 
