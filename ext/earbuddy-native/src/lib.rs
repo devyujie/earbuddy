@@ -153,6 +153,12 @@ impl System {
     pub fn update_held() -> String {
         update::held().join("; ")
     }
+
+    /// Reliably raises this process's visible main window to the top of the Z-order and foreground
+    /// when invoked after a taskbar tray click or menu selection.
+    pub fn bring_to_front() -> bool {
+        win32::bring_window_to_front()
+    }
 }
 
 /// The least time between two readings where events bring them: short enough to feel instant on disconnect, long enough to coalesce bursty PnP callbacks.
