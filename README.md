@@ -4,30 +4,32 @@
   <p><strong>耳机电量，看一眼就知道</strong></p>
   <!-- badges -->
   <p>
-    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="星标" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E6%98%9F%E6%A0%87"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=release"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <img alt="平台: Windows 10 / 11" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+    <img alt="platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square">
+    <a href="https://nsh.dev/"><img alt="built with nsh" src="https://img.shields.io/badge/built_with-nsh-F0704A?style=flat-square"></a>
+    <a href="https://github.com/devyujie/earbuddy/blob/main/LICENSE"><img alt="license: MIT" src="https://img.shields.io/github/license/devyujie/earbuddy?style=flat-square&amp;label=license"></a>
   </p>
   <!-- /badges -->
   <p>
     <strong>简体中文</strong> ·
-    <a href="README.en.md">English</a> ·
-    <a href="README.ja.md">日本語</a> ·
-    <a href="README.ko.md">한국어</a>
+    <a href="docs/README.en.md">English</a> ·
+    <a href="docs/README.ja.md">日本語</a> ·
+    <a href="docs/README.ko.md">한국어</a>
   </p>
   <p>
-    <a href="https://github.com/devyujie/earbuddy/releases"><strong>下载安装包</strong></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img src="assets/download-zh.svg" height="56" alt="下载安装包"></a>
   </p>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-zh-dark.png">
-  <img alt="EarBuddy 首页：左边是电量环，右边是耳机音量，下方是一年的使用记录热力图" src="assets/promo/home-zh.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo/demo-zh-dark.gif">
+  <img alt="EarBuddy 的一段操作动图：首页的耳机音量跟着声音起伏，随后切到设备页和关于页，再回到首页" src="assets/demo/demo-zh.gif">
 </picture>
 
 EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量工具，采用原生界面，占用极低。软件直接读取系统已经记录的电量，不主动向耳机发请求，不会额外耗电，也不会打断耳机休眠。
 
+> [!NOTE]
 > 安装包暂未购买代码签名。首次运行若弹出 Windows 安全提示“已保护你的电脑”，点击“更多信息”，再点“仍要运行”即可。
 
 ## 任务栏图标
@@ -43,8 +45,8 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量工具，采用�
 - **每日使用热力图**：自动按天累计耳机连接时长，以年度热力图呈现，鼠标移到对应日期即可查看当天使用时长。所有记录只保存在本机，卸载重装也不会丢失。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-zh-dark.png">
-  <img alt="EarBuddy 设备页：这台电脑配对过的耳机、各自的连接状态和上次连接时间" src="assets/promo/devices-zh.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-zh-dark.png">
+  <img alt="EarBuddy 首页：左边是电量环，右边是耳机音量，下方是一年的使用记录热力图" src="assets/promo/home-zh.png">
 </picture>
 
 ## 设备页
@@ -52,8 +54,8 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量工具，采用�
 集中列出这台电脑配对过的所有蓝牙耳机，逐行展示连接状态、当前电量和上次连接时间，方便排查多台耳机或未上报电量的情况。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-zh-dark.png">
-  <img alt="EarBuddy 设置页：顶部的搜索框，下面是一张张圆角卡片：托盘图标在各档电量下的样子、样式和读取间隔的分段开关" src="assets/promo/settings-zh.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-zh-dark.png">
+  <img alt="EarBuddy 设备页：这台电脑配对过的耳机、各自的连接状态和上次连接时间" src="assets/promo/devices-zh.png">
 </picture>
 
 ## 设置页
@@ -61,6 +63,11 @@ EarBuddy 是一款常驻 Windows 任务栏的蓝牙耳机电量工具，采用�
 - **快速搜索设置**：点击顶部搜索框或按 `Ctrl+K`，输入关键词即可直达对应选项。
 - **常用偏好随时调**：托盘图标样式、电量刷新间隔、低电量提醒线与系统通知、热力图配色与标签、界面语言、浅色与深色外观、关闭按钮行为以及开机自动启动等，所有修改立即生效并保存在本机。
 - **一键复制诊断信息**：遇到电量读取异常时，可在设置页底部复制诊断信息发来排查。复制前会弹窗说明包含的内容，并且会自动隐藏真实蓝牙地址，不包含电脑名、用户名和任何个人文件。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-zh-dark.png">
+  <img alt="EarBuddy 设置页：顶部的搜索框，下面是一张张圆角卡片：托盘图标在各档电量下的样子、样式和读取间隔的分段开关" src="assets/promo/settings-zh.png">
+</picture>
 
 ## 下载与更新
 

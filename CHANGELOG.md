@@ -4,6 +4,21 @@
 
 Each version lists its Chinese entries first and its English entries after, in four groups: new features, improvements, bug fixes and chores. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+<!-- zh -->
+
+### 其他变更
+
+- 四份 README 换了个样子：下载改成一张按钮图，按钮下面放了一段操作的动图，浅色和深色各一版，跟着页面的明暗走；徽章统一用英文，去掉了星标，加了开源协议和可点进 nsh 官网的徽章，平台写成 Windows；每页的截图挪到讲那一页的小节下面；关于签名的提醒改成 Note 的样子。其他语言的文档（英、日、韩文的 README，英文的贡献指南和第三方声明）都归进了 docs 文件夹，根目录只留中文的那一份，链接都跟着改了。
+
+<!-- en -->
+
+### Chores
+
+- The four READMEs were given a new look: the way to the installer is a picture of a button, with a short recording under it, one for a light page and one for a dark page, following the page's scheme; the badges are in English in every edition, without the stars, with the licence and one that leads to nsh's site, and the platform is Windows; each page's picture stands under the part that tells of that page; the word about the signature is a note now. The documents of the other languages (the English, Japanese and Korean READMEs, the English guide and the English notices) are under docs, with the Chinese ones alone at the root, and their links were changed with them.
+
+
 ## [1.3.2] - 2026-12-16
 
 <!-- zh -->

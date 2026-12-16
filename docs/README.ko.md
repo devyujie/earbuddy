@@ -1,33 +1,35 @@
 <div align="center">
-  <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
+  <img src="../assets/icon.png" width="92" height="92" alt="EarBuddy">
   <h1>EarBuddy</h1>
   <p><strong>이어폰 배터리를 한눈에.</strong></p>
   <!-- badges -->
   <p>
-    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="스타" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%EC%8A%A4%ED%83%80"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="최신 버전" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=release"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <img alt="지원 OS: Windows 10 / 11" src="https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+    <img alt="platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square">
+    <a href="https://nsh.dev/"><img alt="built with nsh" src="https://img.shields.io/badge/built_with-nsh-F0704A?style=flat-square"></a>
+    <a href="https://github.com/devyujie/earbuddy/blob/main/LICENSE"><img alt="license: MIT" src="https://img.shields.io/github/license/devyujie/earbuddy?style=flat-square&amp;label=license"></a>
   </p>
   <!-- /badges -->
   <p>
-    <a href="README.md">简体中文</a> ·
+    <a href="../README.md">简体中文</a> ·
     <a href="README.en.md">English</a> ·
     <a href="README.ja.md">日本語</a> ·
     <strong>한국어</strong>
   </p>
   <p>
-    <a href="https://github.com/devyujie/earbuddy/releases"><strong>다운로드</strong></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img src="../assets/download-ko.svg" height="56" alt="다운로드"></a>
   </p>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-ko-dark.png">
-  <img alt="EarBuddy 홈 화면: 왼쪽에 배터리 링, 오른쪽에 이어폰 음량, 그 아래 1년치 사용 기록 히트맵" src="assets/promo/home-ko.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/demo/demo-zh-dark.gif">
+  <img alt="EarBuddy 사용 영상: 홈 화면에서 이어폰 음량이 오르내리고, 기기 페이지와 정보 페이지를 거쳐 홈으로 돌아옵니다" src="../assets/demo/demo-zh.gif">
 </picture>
 
 EarBuddy는 Windows 작업 표시줄에 상주하며 Bluetooth 이어폰의 배터리 잔량을 보여 주는 가벼운 네이티브 앱입니다. 시스템이 이미 기록한 잔량만 읽어 오기 때문에 이어폰에 별도 요청을 보내지 않으며, 추가 배터리 소모도 없고 절전 중인 이어폰을 깨우지도 않습니다.
 
+> [!NOTE]
 > 설치 파일은 코드 서명이 되어 있지 않습니다. 처음 실행할 때 Windows 보안 창에 “Windows에서 PC를 보호했습니다”가 뜨면 **추가 정보**를 누른 뒤 **실행**을 선택하세요.
 
 ## 작업 표시줄 아이콘
@@ -43,8 +45,8 @@ EarBuddy는 Windows 작업 표시줄에 상주하며 Bluetooth 이어폰의 배�
 - **일별 사용 히트맵**: 이어폰이 연결된 시간을 날짜별로 기록해 1년 단위 히트맵으로 보여 주며, 날짜에 마우스를 올리면 해당 날짜의 사용 시간을 확인할 수 있습니다. 모든 기록은 이 PC에만 저장되어 재설치해도 유지됩니다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-ko-dark.png">
-  <img alt="EarBuddy 기기 페이지: 이 컴퓨터에 페어링된 이어폰과 각각의 연결 상태, 마지막으로 연결된 시간" src="assets/promo/devices-ko.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/home-ko-dark.png">
+  <img alt="EarBuddy 홈 화면: 왼쪽에 배터리 링, 오른쪽에 이어폰 음량, 그 아래 1년치 사용 기록 히트맵" src="../assets/promo/home-ko.png">
 </picture>
 
 ## 기기
@@ -52,8 +54,8 @@ EarBuddy는 Windows 작업 표시줄에 상주하며 Bluetooth 이어폰의 배�
 이 컴퓨터에 페어링된 모든 Bluetooth 이어폰을 한눈에 모아 보여 줍니다. 각 기기의 연결 상태, 현재 잔량, 마지막 연결 시각을 줄별로 확인할 수 있어 여러 이어폰을 관리하거나 잔량이 표시되지 않는 기기를 점검할 때 편리합니다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-ko-dark.png">
-  <img alt="EarBuddy 설정 페이지: 상단의 검색창, 그 아래 그룹마다 둥근 모서리의 카드: 잔량 단계별 트레이 아이콘 모습, 스타일과 읽기 주기의 세그먼트 스위치" src="assets/promo/settings-ko.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/devices-ko-dark.png">
+  <img alt="EarBuddy 기기 페이지: 이 컴퓨터에 페어링된 이어폰과 각각의 연결 상태, 마지막으로 연결된 시간" src="../assets/promo/devices-ko.png">
 </picture>
 
 ## 설정
@@ -61,6 +63,11 @@ EarBuddy는 Windows 작업 표시줄에 상주하며 Bluetooth 이어폰의 배�
 - **빠른 설정 검색**: 상단 검색창을 클릭하거나 `Ctrl+K`를 눌러 키워드를 입력하면 원하는 항목으로 바로 이동합니다.
 - **자주 쓰는 옵션 간편 설정**: 트레이 아이콘 스타일, 잔량 갱신 주기, 저전량 경고선과 시스템 알림, 히트맵 색상과 라벨, 표시 언어, 밝게/어둡게 테마, 닫기 버튼 동작, 로그인 시 시작 등을 바꿀 수 있습니다. 모든 변경 사항은 즉시 적용되어 로컬에 저장됩니다.
 - **원클릭 진단 정보 복사**: 잔량 표시가 이상할 때 설정 페이지 맨 아래에서 진단 정보를 복사해 공유할 수 있습니다. 복사 전 포함 항목을 안내하며 실제 Bluetooth 주소는 자동으로 가려집니다. 컴퓨터 이름, 사용자 이름, 개인 파일은 포함되지 않습니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/settings-ko-dark.png">
+  <img alt="EarBuddy 설정 페이지: 상단의 검색창, 그 아래 그룹마다 둥근 모서리의 카드: 잔량 단계별 트레이 아이콘 모습, 스타일과 읽기 주기의 세그먼트 스위치" src="../assets/promo/settings-ko.png">
+</picture>
 
 ## 다운로드 및 업데이트
 
@@ -84,10 +91,10 @@ Windows에 배터리 잔량을 보고하는 Bluetooth 이어폰이라면 클래�
 
 - 사용 중 문제나 제안할 내용이 있다면 [피드백 페이지](https://github.com/devyujie/earbuddy/issues)에 남겨 주세요.
 - [기여 가이드](CONTRIBUTING.en.md): 개발 환경 구성, 코드 규칙 및 변경 사항 제출 방법.
-- [개발 노트](docs/dev/README.md): Windows 배터리 감지 원리, 개발 시 주의점 및 온라인 업데이트 구현 정리(중국어).
-- [변경 기록](CHANGELOG.md): 버전별 변경 내역(중국어·영어).
+- [개발 노트](dev/README.md): Windows 배터리 감지 원리, 개발 시 주의점 및 온라인 업데이트 구현 정리(중국어).
+- [변경 기록](../CHANGELOG.md): 버전별 변경 내역(중국어·영어).
 
-EarBuddy는 [MIT 라이선스](LICENSE)로 배포되며 제작자는 [0x5E](https://github.com/devyujie)입니다. 서드파티 오픈소스 및 아이콘 출처는 [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md)에서 확인할 수 있습니다.
+EarBuddy는 [MIT 라이선스](../LICENSE)로 배포되며 제작자는 [0x5E](https://github.com/devyujie)입니다. 서드파티 오픈소스 및 아이콘 출처는 [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md)에서 확인할 수 있습니다.
 
 ## 감사의 말
 

@@ -1,6 +1,6 @@
 # 第三方内容声明
 
-[English](THIRD_PARTY_NOTICES.en.md) · 中文
+[English](docs/THIRD_PARTY_NOTICES.en.md) · 中文
 
 EarBuddy 自己的代码以 MIT 许可发布，全文见 [LICENSE](LICENSE)。仓库里还带着下面这些第三方内容，它们保留各自的许可证和版权，不在 EarBuddy 的 MIT 许可范围内。
 
