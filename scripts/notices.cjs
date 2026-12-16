@@ -1,6 +1,6 @@
 // Makes what lists the third-party content from THIRD_PARTY_NOTICES.json: the app's licences dialog
 // (src/lib/credits.ts) and the overview table of the two notices (THIRD_PARTY_NOTICES.md and
-// .en.md, between <!-- overview:start --> and <!-- overview:end -->). Not part of the build.
+// docs/THIRD_PARTY_NOTICES.en.md, between <!-- overview:start --> and <!-- overview:end -->). Not part of the build.
 // With --check it writes nothing and only says whether those three files are as this would write
 // them: CI runs that, so that a new entry and what is made of it are never apart.
 //   node scripts/notices.cjs [--check]
@@ -104,7 +104,7 @@ const notices = (file, english) => {
 const made = [
   ["src/lib/credits.ts", credits],
   ["THIRD_PARTY_NOTICES.md", notices("THIRD_PARTY_NOTICES.md", false)],
-  ["THIRD_PARTY_NOTICES.en.md", notices("THIRD_PARTY_NOTICES.en.md", true)],
+  ["docs/THIRD_PARTY_NOTICES.en.md", notices("docs/THIRD_PARTY_NOTICES.en.md", true)],
 ];
 let apart = 0;
 for (const [file, text] of made) {

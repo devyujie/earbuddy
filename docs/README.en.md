@@ -1,33 +1,35 @@
 <div align="center">
-  <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
+  <img src="../assets/icon.png" width="92" height="92" alt="EarBuddy">
   <h1>EarBuddy</h1>
   <p><strong>Your earbuds' battery, at a glance.</strong></p>
   <!-- badges -->
   <p>
-    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=Stars"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=Version"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=release"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <img alt="Platform: Windows 10 / 11" src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+    <img alt="platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square">
+    <a href="https://nsh.dev/"><img alt="built with nsh" src="https://img.shields.io/badge/built_with-nsh-F0704A?style=flat-square"></a>
+    <a href="https://github.com/devyujie/earbuddy/blob/main/LICENSE"><img alt="license: MIT" src="https://img.shields.io/github/license/devyujie/earbuddy?style=flat-square&amp;label=license"></a>
   </p>
   <!-- /badges -->
   <p>
-    <a href="README.md">简体中文</a> ·
+    <a href="../README.md">简体中文</a> ·
     <strong>English</strong> ·
     <a href="README.ja.md">日本語</a> ·
     <a href="README.ko.md">한국어</a>
   </p>
   <p>
-    <a href="https://github.com/devyujie/earbuddy/releases"><strong>Download</strong></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img src="../assets/download-en.svg" height="56" alt="Download"></a>
   </p>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-en-dark.png">
-  <img alt="EarBuddy's home page: the charge ring at the left, the earbuds' volume beside it, and the year of use as a heatmap under them" src="assets/promo/home-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/demo/demo-zh-dark.gif">
+  <img alt="A short recording of EarBuddy: the earbuds' volume rises and falls on the home page, then the Devices page and the About page are shown, and it is back on the home page" src="../assets/demo/demo-zh.gif">
 </picture>
 
 EarBuddy is a lightweight native Bluetooth earbud battery monitor that lives in the Windows taskbar. It reads battery levels directly from Windows without sending requests to your earbuds, so it causes zero extra battery drain and never wakes sleeping devices.
 
+> [!NOTE]
 > The installer is not code-signed. On first launch, if Windows displays "Windows protected your PC", click **More info** and then **Run anyway**.
 
 ## Taskbar Icon
@@ -43,8 +45,8 @@ EarBuddy is a lightweight native Bluetooth earbud battery monitor that lives in 
 - **Daily usage heatmap**: Tracks how long your earbuds stay connected each day across a full-year heatmap; hover over any day to view its total. All records stay locally on your PC and survive reinstalls.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-en-dark.png">
-  <img alt="EarBuddy's Devices page: the earbuds paired with this computer, each with its connection and when it was last connected" src="assets/promo/devices-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/home-en-dark.png">
+  <img alt="EarBuddy's home page: the charge ring at the left, the earbuds' volume beside it, and the year of use as a heatmap under them" src="../assets/promo/home-en.png">
 </picture>
 
 ## Devices
@@ -52,8 +54,8 @@ EarBuddy is a lightweight native Bluetooth earbud battery monitor that lives in 
 Lists every Bluetooth headset paired with your PC in one place, showing its connection status, current battery level, and last connected time—handy for managing multiple devices or checking headsets that do not report battery levels.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-en-dark.png">
-  <img alt="EarBuddy's Settings page: the search field at the top, and under it a rounded card for each group: the tray icon at each charge, and the segmented controls for the style and the reading's pace" src="assets/promo/settings-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/devices-en-dark.png">
+  <img alt="EarBuddy's Devices page: the earbuds paired with this computer, each with its connection and when it was last connected" src="../assets/promo/devices-en.png">
 </picture>
 
 ## Settings
@@ -61,6 +63,11 @@ Lists every Bluetooth headset paired with your PC in one place, showing its conn
 - **Quick search**: Click the search bar or press `Ctrl+K` to jump straight to any setting.
 - **Everyday preferences**: Configure tray icon style, refresh interval, low-battery threshold and notifications, heatmap color and labels, language, light/dark appearance, close-button behavior, and launch at login. Changes take effect immediately and are saved locally.
 - **One-click diagnostics**: If a battery reading looks off, copy a diagnostic report from the bottom of Settings to share for troubleshooting. A confirmation prompt explains everything included; real Bluetooth addresses are redacted, and no computer name, username, or personal files are ever collected.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/settings-en-dark.png">
+  <img alt="EarBuddy's Settings page: the search field at the top, and under it a rounded card for each group: the tray icon at each charge, and the segmented controls for the style and the reading's pace" src="../assets/promo/settings-en.png">
+</picture>
 
 ## Download & Updates
 
@@ -84,10 +91,10 @@ Available in Simplified Chinese, English, Japanese, and Korean, following your s
 
 - Found a problem or have a suggestion? Let us know on [GitHub Issues](https://github.com/devyujie/earbuddy/issues).
 - [Contributing Guide](CONTRIBUTING.en.md): Environment setup, coding conventions, and how to submit changes.
-- [Development Notes](docs/dev/README.md): Technical notes (in Chinese) on Windows battery detection, development pitfalls, and online updates.
-- [Changelog](CHANGELOG.md): Version history in Chinese and English.
+- [Development Notes](dev/README.md): Technical notes (in Chinese) on Windows battery detection, development pitfalls, and online updates.
+- [Changelog](../CHANGELOG.md): Version history in Chinese and English.
 
-EarBuddy is released under the [MIT License](LICENSE) by [0x5E](https://github.com/devyujie). Third-party libraries and artwork attributions are listed in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
+EarBuddy is released under the [MIT License](../LICENSE) by [0x5E](https://github.com/devyujie). Third-party libraries and artwork attributions are listed in [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
 
 ## Acknowledgements
 
