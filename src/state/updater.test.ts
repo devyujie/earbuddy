@@ -172,7 +172,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
   await checkForUpdates(true);
   expect(asked).toEqual([]);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "install", version: NEWER.version });
-  expect(updateLine()).toBe("The update could not be put in place; get the installer on GitHub.");
+  expect(updateLine()).toBe("Could not install the update automatically. Please download the installer on GitHub.");
   // Nothing waits to be put in place by a restart, and the app is not restarted into it.
   await restartToUpdate();
   expect(asked).toEqual([]);
@@ -274,7 +274,7 @@ function heldPort(): { steer: () => void; looks: () => number; letGo: () => void
   });
   await checkForUpdates(false);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "install", version: "1.2.0" });
-  expect(updateLine()).toBe("The update could not be put in place; get the installer on GitHub.");
+  expect(updateLine()).toBe("Could not install the update automatically. Please download the installer on GitHub.");
   // Nothing waits to be put in place by a restart, and the app is not restarted into it.
   await restartToUpdate();
   expect(await Storage.getItem(WINDOW)).toBe(null);
@@ -298,7 +298,7 @@ function heldPort(): { steer: () => void; looks: () => number; letGo: () => void
   expect(updateState()).toBe(before);
   expect(await checkForUpdates(true)).toBe("unanswered");
   expect(updateState()).toMatchObject({ phase: "failed", failed: "check" });
-  expect(updateLine()).toBe("The check failed. Try again later.");
+  expect(updateLine()).toBe("Update check failed. Check your connection or try again later.");
 
   // Never reaching GitHub is told apart for what it was, but said as the one failure a look is: one word, and one thing to do about it.
   steer({ check: async () => {
@@ -306,7 +306,7 @@ function heldPort(): { steer: () => void; looks: () => number; letGo: () => void
   } });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "unreached" });
-  expect(updateLine()).toBe("The check failed. Try again later.");
+  expect(updateLine()).toBe("Update check failed. Check your connection or try again later.");
   expect(unreached(new Error("io: 远程主机强迫关闭了一个现有的连接。 (os error 10054)"))).toBe(true);
   expect(unreached(new Error("https://github.com/x/latest.json: HTTP status 404"))).toBe(false);
 });
@@ -347,7 +347,7 @@ function heldPort(): { steer: () => void; looks: () => number; letGo: () => void
   } });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "download", version: "1.2.0" });
-  expect(updateLine()).toBe("The update did not finish downloading.");
+  expect(updateLine()).toBe("Update download did not complete. Please try again later.");
 });
 
 /** A newer package of the code, as the runtime's check reports one the app that is installed can run. */
@@ -433,7 +433,7 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   });
   await checkForUpdates(true);
   expect(updateState()).toMatchObject({ phase: "failed", failed: "download", kind: "package", version: "1.2.1" });
-  expect(updateLine()).toBe("The update did not finish downloading.");
+  expect(updateLine()).toBe("Update download did not complete. Please try again later.");
 });
 
 (UPDATES ? test : test.skip)("the lines read in Chinese too", async () => {
@@ -446,10 +446,10 @@ const PACKAGE = { version: "1.2.1", build: 8 };
   expect(updateLine({ ...state, phase: "current" })).toBe("已是最新版本。");
   expect(updateLine({ ...state, phase: "manual" })).toBe("有新版本 1.2.0，请到 GitHub 下载。");
   expect(updateLine({ ...state, phase: "manual" }, true)).toBe("有新版本 1.2.0");
-  expect(updateLine({ ...state, phase: "failed", failed: "check" })).toBe("检查更新失败，稍后再试。");
-  expect(updateLine({ ...state, phase: "failed", failed: "unreached" })).toBe("检查更新失败，稍后再试。");
-  expect(updateLine({ ...state, phase: "failed", failed: "download" })).toBe("新版本没能下载完。");
-  expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("新版本没能装上，请到 GitHub 下载安装包。");
+  expect(updateLine({ ...state, phase: "failed", failed: "check" })).toBe("检查更新失败，请检查网络或稍后再试。");
+  expect(updateLine({ ...state, phase: "failed", failed: "unreached" })).toBe("检查更新失败，请检查网络或稍后再试。");
+  expect(updateLine({ ...state, phase: "failed", failed: "download" })).toBe("更新包下载未完成，请稍后重试。");
+  expect(updateLine({ ...state, phase: "failed", failed: "install" })).toBe("未能完成自动更新，请前往 GitHub 下载安装包。");
   expect(updateMeasure({ ...state, phase: "downloading", received: 50 })).toBe("50%");
   expect(updateMeasure({ ...state, phase: "downloading", received: 3 * 1048576 + 50000, total: null })).toBe("");
   expect(updateMeasure({ ...state, phase: "ready", received: 50 })).toBe("");

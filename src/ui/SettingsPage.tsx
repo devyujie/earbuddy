@@ -114,7 +114,7 @@ export function SettingsPage() {
         <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined} first>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
         </Row>
-        <Row title={s("showAtStart")} setting="start">
+        <Row title={s("showAtStart")} setting="start" hint={s("showAtStartHint")}>
           <Switch on={chosen.showOnStart} onChange={(showOnStart) => void update({ showOnStart })} label={s("showAtStart")} />
         </Row>
         <Row title={s("resetTitle")} setting="reset">
