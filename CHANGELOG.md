@@ -11,7 +11,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### 体验优化
 
 - 设置页的文字理了一遍：各行下面的提示、确认弹窗里的话和搜索的提示词在四种语言里说得更清楚、彼此一致；“跟随哪台设备”“启动时检查更新”“复制诊断信息”各多了一句提示，应用还没装好时、这个环境发不了通知时也各有说法。
-- 首页、设备页和更新卡片上的话润了一遍：读取间隔满一分钟按“每几分钟”写；电量到达提醒线那句话改成“已降至……及以下”；更新失败的三句话说得更明确；“暂无读数”“已配对的耳机”这样的说法统一了。
+- 首页、设备页、更新卡片和「关于」页上的话润了一遍：读取间隔满一分钟按“每几分钟”写；电量到达提醒线那句话改成“已降至……及以下”；更新失败的三句话说得更明确；“暂无读数”“已配对的耳机”这样的说法统一了；「关于」页名字下面的那一句，四种语言都和 README 开头的一样。
 
 ### 问题修复
 
@@ -29,7 +29,7 @@ Each version lists its Chinese entries first and its English entries after, in f
 ### Improvements
 
 - The words of the Settings page were gone over: the hints under the rows, what the confirming dialogs say and the words the search knows are clearer and agree across the four languages; following a device, checking for updates at startup and copying the diagnostics each have a hint now, and so have the cases where the app is not installed and where this environment cannot send notifications.
-- The words of the home page, the Devices page and the update card were gone over too: a reading interval of a minute or more is written in minutes; the sentence about the warning line says the charge has come down to it or under it; the three messages of an update that failed say more; and "No reading", "Paired earbuds" and the like are said the same way everywhere.
+- The words of the home page, the Devices page, the update card and the About page were gone over too: a reading interval of a minute or more is written in minutes; the sentence about the warning line says the charge has come down to it or under it; the three messages of an update that failed say more; "No reading", "Paired earbuds" and the like are said the same way everywhere; and the line under the app's name on the About page is, in each of the four languages, the one the README opens with.
 
 ### Bug Fixes
 

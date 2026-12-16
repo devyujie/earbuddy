@@ -52,9 +52,9 @@ export const strings = {
   settings: w("设置", "Settings", "設定", "설정"),
   // The sidebar's pages, as one list for screen readers.
   nav: w("页面", "Pages", "ページ", "페이지"),
-  // The about page: its name in the sidebar, and the one line said of the app, as each README says it too.
+  // The about page: its name in the sidebar, and the one line said of the app, word for word as each README says it.
   about: w("关于", "About", "アプリについて", "정보"),
-  tagline: w("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance.", "イヤホンのバッテリー残量を、ひと目で。", "이어폰 배터리를 한눈에."),
+  tagline: w("耳机电量，看一眼就知道", "Your earbuds' battery, at a glance.", "イヤホンのバッテリー残量を、ひと目で。", "이어폰 배터리를 한눈에."),
   // The search over the settings, at the top of the settings page.
   searchSettings: w("搜索设置", "Search settings", "設定を検索", "설정 검색"),
   searchPlaceholder: w("搜索…", "Search…", "検索…", "검색…"),

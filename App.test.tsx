@@ -123,9 +123,9 @@ test("the about page says what the app is, in the middle of the page, and holds 
   const word = (zh: string, en: string) => (app.texts().includes("Home") ? en : zh);
   await app.press(word("关于", "About"));
   await app.waitUntil(() => app.layout("id:about-version") !== null, { timeout: 3000 });
-  // The app's name, the one line said of it (in the language shown), and its version; and all of it in the middle of the page.
+  // The app's name, the one line said of it (in the language shown; the line each README opens with), and its version; and all of it in the middle of the page.
   expect(app.texts()).toContain("EarBuddy");
-  expect(app.texts()).toContain(word("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance."));
+  expect(app.texts()).toContain(word("耳机电量，看一眼就知道", "Your earbuds' battery, at a glance."));
   expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   const pill = app.layout("id:about-version")!;
   const pageShown = app.layout("id:page-about")!;
