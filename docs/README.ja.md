@@ -1,33 +1,35 @@
 <div align="center">
-  <img src="assets/icon.png" width="92" height="92" alt="EarBuddy">
+  <img src="../assets/icon.png" width="92" height="92" alt="EarBuddy">
   <h1>EarBuddy</h1>
   <p><strong>イヤホンのバッテリー残量を、ひと目で。</strong></p>
   <!-- badges -->
   <p>
-    <a href="https://github.com/devyujie/earbuddy/stargazers"><img alt="スター" src="https://img.shields.io/github/stars/devyujie/earbuddy?style=flat-square&amp;label=%E3%82%B9%E3%82%BF%E3%83%BC"></a>
-    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="最新バージョン" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=%E6%9C%80%E6%96%B0%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3"></a>
+    <a href="https://github.com/devyujie/earbuddy/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/devyujie/earbuddy?style=flat-square&amp;sort=semver&amp;filter=%21ota-*&amp;label=release"></a>
     <a href="https://github.com/devyujie/earbuddy/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/devyujie/earbuddy/ci.yml?branch=main&amp;style=flat-square&amp;label=CI"></a>
-    <img alt="対応 OS: Windows 10 / 11" src="https://img.shields.io/badge/%E5%AF%BE%E5%BF%9C%20OS-Windows%2010%20%2F%2011-0078D6?style=flat-square">
+    <img alt="platform: Windows" src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square">
+    <a href="https://nsh.dev/"><img alt="built with nsh" src="https://img.shields.io/badge/built_with-nsh-F0704A?style=flat-square"></a>
+    <a href="https://github.com/devyujie/earbuddy/blob/main/LICENSE"><img alt="license: MIT" src="https://img.shields.io/github/license/devyujie/earbuddy?style=flat-square&amp;label=license"></a>
   </p>
   <!-- /badges -->
   <p>
-    <a href="README.md">简体中文</a> ·
+    <a href="../README.md">简体中文</a> ·
     <a href="README.en.md">English</a> ·
     <strong>日本語</strong> ·
     <a href="README.ko.md">한국어</a>
   </p>
   <p>
-    <a href="https://github.com/devyujie/earbuddy/releases"><strong>ダウンロード</strong></a>
+    <a href="https://github.com/devyujie/earbuddy/releases"><img src="../assets/download-ja.svg" height="56" alt="ダウンロード"></a>
   </p>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/home-ja-dark.png">
-  <img alt="EarBuddy のホーム画面：左にバッテリーのリング、右にイヤホンの音量、その下に1年分の使用記録ヒートマップ" src="assets/promo/home-ja.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/demo/demo-zh-dark.gif">
+  <img alt="EarBuddy の操作の動き：ホーム画面でイヤホンの音量が上下し、そのあとデバイスページと「アプリについて」のページを表示して、ホームに戻ります" src="../assets/demo/demo-zh.gif">
 </picture>
 
 EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホンのバッテリー残量を表示する軽量なネイティブアプリです。Windows が記録している残量をそのまま読み取るため、イヤホンへ余計な通信を行わず、電池消費やスリープ解除の心配もありません。
 
+> [!NOTE]
 > インストーラーにはコード署名が付いていません。初回起動時に「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。
 
 ## タスクバーアイコン
@@ -43,8 +45,8 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 - **日ごとの使用ヒートマップ**：イヤホンの接続時間を日単位で集計し、1年分のヒートマップに記録します。日付にカーソルを合わせると、その日の使用時間を確認できます。記録はこのパソコン内にのみ保存され、再インストールしても残ります。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/devices-ja-dark.png">
-  <img alt="EarBuddy のデバイスページ：このパソコンでペアリングしたイヤホンと、それぞれの接続状態・前回の接続日時" src="assets/promo/devices-ja.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/home-ja-dark.png">
+  <img alt="EarBuddy のホーム画面：左にバッテリーのリング、右にイヤホンの音量、その下に1年分の使用記録ヒートマップ" src="../assets/promo/home-ja.png">
 </picture>
 
 ## デバイス
@@ -52,8 +54,8 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 このパソコンにペアリング済みの Bluetooth イヤホンを一覧で表示します。接続状態・現在の残量・前回の接続日時を1行ずつ確認できるため、複数台の切り替えや残量が表示されないときの確認に便利です。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/promo/settings-ja-dark.png">
-  <img alt="EarBuddy の設定ページ：上部の検索ボックス、その下にグループごとの角の丸いカード：残量の段階ごとのトレイアイコンの見え方、スタイルと読み取り間隔のセグメントスイッチ" src="assets/promo/settings-ja.png">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/devices-ja-dark.png">
+  <img alt="EarBuddy のデバイスページ：このパソコンでペアリングしたイヤホンと、それぞれの接続状態・前回の接続日時" src="../assets/promo/devices-ja.png">
 </picture>
 
 ## 設定
@@ -61,6 +63,11 @@ EarBuddy は、Windows のタスクバーに常駐して Bluetooth イヤホン�
 - **設定をすばやく検索**：上部の検索欄をクリックするか `Ctrl+K` を押してキーワードを入力すると、該当する項目へすぐ移動できます。
 - **好みに合わせて細かく調整**：トレイアイコンのスタイル、読み取り間隔、残量不足の警告線と通知、ヒートマップの配色やラベル、表示言語、外観テーマ、閉じるボタンの動作、ログイン時の自動起動などを設定できます。変更は即時反映され、本機に保存されます。
 - **ワンクリックで診断情報をコピー**：残量表示がおかしいときは、設定ページ下部から診断情報をコピーして共有できます。コピー前に内容を確認でき、Bluetooth アドレスは自動で伏せ字になります。コンピューター名・ユーザー名・個人ファイルは含まれません。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/promo/settings-ja-dark.png">
+  <img alt="EarBuddy の設定ページ：上部の検索ボックス、その下にグループごとの角の丸いカード：残量の段階ごとのトレイアイコンの見え方、スタイルと読み取り間隔のセグメントスイッチ" src="../assets/promo/settings-ja.png">
+</picture>
 
 ## ダウンロードと更新
 
@@ -84,10 +91,10 @@ Windows へバッテリー残量を報告できる Bluetooth イヤホンであ�
 
 - 不具合の報告や機能のご要望は、[フィードバックページ](https://github.com/devyujie/earbuddy/issues) までお寄せください。
 - [コントリビュートガイド](CONTRIBUTING.en.md)：環境構築、コード規約、変更提案の手順。
-- [開発ノート](docs/dev/README.md)：Windows での残量取得の仕組みや開発時の知見、オンライン更新の実装メモ（中国語）。
-- [変更履歴](CHANGELOG.md)：バージョンごとの更新内容（中国語・英語）。
+- [開発ノート](dev/README.md)：Windows での残量取得の仕組みや開発時の知見、オンライン更新の実装メモ（中国語）。
+- [変更履歴](../CHANGELOG.md)：バージョンごとの更新内容（中国語・英語）。
 
-EarBuddy は [MIT ライセンス](LICENSE) のもとで公開されています（作者：[0x5E](https://github.com/devyujie)）。サードパーティ製ライブラリおよび素材の帰属表示は [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md) をご覧ください。
+EarBuddy は [MIT ライセンス](../LICENSE) のもとで公開されています（作者：[0x5E](https://github.com/devyujie)）。サードパーティ製ライブラリおよび素材の帰属表示は [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md) をご覧ください。
 
 ## 謝辞
 

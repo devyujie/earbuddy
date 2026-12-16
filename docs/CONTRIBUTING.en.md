@@ -1,6 +1,6 @@
 # Contributing
 
-English · [中文](CONTRIBUTING.md)
+English · [中文](../CONTRIBUTING.md)
 
 ## Issues and ideas
 
@@ -53,11 +53,11 @@ nsh build      # bundles the interface into bytecode
 
 Whatever a change touches, change what is written about it in the same pull request, so that nothing is left behind:
 
-- `README.md`, `README.en.md`, `README.ja.md` and `README.ko.md`: four editions with the same structure, changed together.
+- `README.md`, and under `docs/` `README.en.md`, `README.ja.md` and `README.ko.md`: four editions with the same structure, changed together. The documents of the other languages are kept under `docs/` as well (`CONTRIBUTING.en.md`, `THIRD_PARTY_NOTICES.en.md`); their links are written from where they stand.
 - `CHANGELOG.md`: one file, each version in Chinese first and in English after; what is not released yet goes under `Unreleased`.
 - `CONTRIBUTING.md`: when the way of contributing changes.
 - `THIRD_PARTY_NOTICES.json`: every piece of third-party content the repository carries. When another icon, font, piece of code or tool is used, add an entry, say in its `use` in one sentence, in each of the interface's four languages, what it is used for, and run `node scripts/notices.cjs`: it makes the list of the app's "Open-source licences" dialog (`src/lib/credits.ts`, which writes that sentence under the name) and the overview table at the top of both `THIRD_PARTY_NOTICES` files. Where a licence asks for words of attribution, say them in a section of both notices as well. CI checks that what is made is as the source makes it.
-- The pictures under `assets/promo/`, which the README shows: taken again when the interface changes.
+- The pictures under `assets/promo/`, which the README shows: taken again when the interface changes; and the recording under `assets/demo/`, at the head of the README.
 - The development notes under `docs/dev/`: changed when a way of doing things changes.
 
 ## Code conventions
@@ -75,7 +75,7 @@ Whatever a change touches, change what is written about it in the same pull requ
 - What is said once and goes, and has nowhere better to be said, is a toast: `toast()` of `src/ui/toast.tsx` (a note in the window's bottom corner, on `nsh/base`'s `ToastManager`, `ToastStack` and `Toast`, built as the nsh gallery builds its own), with `<Toaster />` mounted once in the window. Do not put one inside a page: a change of page is not to take it away. Only a toast that reports a success sounds. The update uses it for one result alone, a look the person asked for that finds nothing newer (the one result neither the sidebar's block nor the button changes for); a look the app makes on its own sends no toast at all. Called from an effect that runs again, wrap it in `untracked`: it reads and writes what the toasts show, and tracked, the runtime stops the effect as a loop.
 - Every time is shown by the clock of the system. The moments Windows notes by the clock of the computer itself (a last connection) are read as the moments they were in the Rust module (`local_filetime`), so that the interface adds no offset of its own. A moment is put into words in one place, `momentText` of `src/lib/moment.ts` (the system's zone; its 12 or 24 hours, or one fixed in the settings; the app's language): nowhere else is a time put together.
 - To find what is slow, `nsh test <file> --trace` prints the operations and the time of every commit.
-- To change the readings or move the time in an app-level test, do as in the [development notes](docs/dev/nsh-gotchas.md) (in Chinese): a stand-in for `"Bluetooth.refresh"` with the sidebar's refresh button, and the manual clock.
+- To change the readings or move the time in an app-level test, do as in the [development notes](dev/nsh-gotchas.md) (in Chinese): a stand-in for `"Bluetooth.refresh"` with the sidebar's refresh button, and the manual clock.
 - Each group of the Settings page is a `Group` of `src/ui/kit.tsx` (a card), with one `Row` for a setting on it; give a group's first row `first`, and no line is drawn over it. For a new setting, enter its name and its words in `src/ui/settingsIndex.ts` and give its `Row` a `setting`, or the search at the top of the page cannot find it. The version, the look for an update and the licences are not settings: they are on the About page (`src/ui/About.tsx`).
 - Only the earbuds' charges are read: the interface goes through `device.batteries` itself; the one charge that stands for a device is the mean of them (`levelOf`, in `src/state/monitor.ts`).
 - The update, and OTA, is in `src/state/updater.ts` and goes through a replaceable `runtime` port, which the unit tests replace.
@@ -89,8 +89,8 @@ Whatever a change touches, change what is written about it in the same pull requ
 - Write a radius that must hold in the `style`'s `borderRadius`; a radius class of the same kind may be overridden by a class of the `nsh/base` component.
 - `currentWindow()` is for the render only; in an event handler use the window reference kept during the render.
 - `platform.version` is only `"10.0"` on Windows; the build number is read by the Rust module's `System.windowsBuild()`.
-- More of what bit us is in the [development notes](docs/dev/README.md) (in Chinese).
+- More of what bit us is in the [development notes](dev/README.md) (in Chinese).
 
 ## License
 
-Contributions that are merged are released under the [MIT license](LICENSE).
+Contributions that are merged are released under the [MIT license](../LICENSE).
