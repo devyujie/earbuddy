@@ -54,7 +54,7 @@ export function SettingsPage() {
         <Row title="" stacked first>
           <TrayPreview />
         </Row>
-        <Row title={s("followDevice")} setting="device">
+        <Row title={s("followDevice")} setting="device" hint={s("followDeviceHint")}>
           <DropDown label={s("followDevice")} items={devices()} value={() => chosen.pinnedDevice() ?? ""} onChange={(id) => void update({ pinnedDevice: id === "" ? null : id })} />
         </Row>
       </Group>
@@ -114,7 +114,7 @@ export function SettingsPage() {
         <Row title={s("openAtLogin")} setting="login" hint={launchAtLogin() === null ? s("openUnavailableHint") : undefined} first>
           <Switch on={() => launchAtLogin() === true} disabled={() => launchAtLogin() === null} onChange={(on) => void setLaunchAtLogin(on)} label={s("openAtLogin")} />
         </Row>
-        <Row title={s("showAtStart")} setting="start">
+        <Row title={s("showAtStart")} setting="start" hint={s("showAtStartHint")}>
           <Switch on={chosen.showOnStart} onChange={(showOnStart) => void update({ showOnStart })} label={s("showAtStart")} />
         </Row>
         <Row title={s("resetTitle")} setting="reset">
@@ -125,14 +125,14 @@ export function SettingsPage() {
       {/* Whether a look for an update is made at the start is a setting; the update itself is on the about page. */}
       <If when={UPDATES}>
         <Group title={s("updateSection")}>
-          <Row title={s("checkUpdates")} setting="updateCheck" first>
+          <Row title={s("checkUpdates")} setting="updateCheck" hint={s("checkUpdatesHint")} first>
             <Switch on={chosen.checkUpdates} onChange={(checkUpdates) => void update({ checkUpdates })} label={s("checkUpdates")} />
           </Row>
         </Group>
       </If>
 
       <Group title={s("diagnosticsSection")}>
-        <Row title={s("address")} setting="diagnose" first>
+        <Row title={s("address")} setting="diagnose" hint={s("diagnosticsHint")} first>
           <Text class={ROLE.mono}>{monitor.tray().device?.address ?? "—"}</Text>
           <DiagnoseButton />
         </Row>
@@ -230,7 +230,7 @@ async function setNotify(on: boolean): Promise<void> {
 function notifyHint(): string {
   const permission = notifyPermission();
   if (permission === "denied") return s("noPermission");
-  if (permission === "unavailable") return t("这个环境里不能发送通知。", "Notifications cannot be sent here.", "この環境では通知を送れません。", "이 환경에서는 알림을 보낼 수 없습니다.");
+  if (permission === "unavailable") return s("notifyUnavailable");
   return s("notifyOnceHint");
 }
 

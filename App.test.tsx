@@ -123,9 +123,9 @@ test("the about page says what the app is, in the middle of the page, and holds 
   const word = (zh: string, en: string) => (app.texts().includes("Home") ? en : zh);
   await app.press(word("关于", "About"));
   await app.waitUntil(() => app.layout("id:about-version") !== null, { timeout: 3000 });
-  // The app's name, the one line said of it (in the language shown), and its version; and all of it in the middle of the page.
+  // The app's name, the one line said of it (in the language shown; the line each README opens with), and its version; and all of it in the middle of the page.
   expect(app.texts()).toContain("EarBuddy");
-  expect(app.texts()).toContain(word("耳机电量，一眼就知道。", "Your earbuds' battery, at a glance."));
+  expect(app.texts()).toContain(word("耳机电量，看一眼就知道", "Your earbuds' battery, at a glance."));
   expect(app.texts()).toContain(word(`当前版本 ${VERSION}`, `Version ${VERSION}`));
   const pill = app.layout("id:about-version")!;
   const pageShown = app.layout("id:page-about")!;
@@ -283,7 +283,7 @@ test("the window's three show the pointer: the close one red, the others washed"
     throw new Error("offline");
   };
   await app.press("id:update-action");
-  await onScreen("检查更新失败，稍后再试。", "The check failed. Try again later.");
+  await onScreen("检查更新失败，请检查网络或稍后再试。", "Update check failed. Check your connection or try again later.");
   expect(app.texts()).toContain(word("重试", "Retry"));
   expect(app.shows("id:update-card")).toBe(true);
 
@@ -690,7 +690,7 @@ test("with nothing paired the devices page shows one line that says so, in the m
   await until(() => app.texts().includes("Soundbuds"));
   expect(cameWith([], app.texts()).some((text) => text.includes(word("详情", "Details")))).toBe(false);
   expect(app.layout("id:devices-empty")).toBeNull();
-  expect(app.texts()).toContain(word("配对过 1 台", "1 paired"));
+  expect(app.texts()).toContain(word("已配对 1 台", "1 paired"));
 });
 
 test("on the devices page an earbud that is away has a stroke where its charge would be; when it was last connected keeps to one line, and every row's columns stand where the head's do", async () => {

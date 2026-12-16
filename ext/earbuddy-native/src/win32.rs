@@ -374,6 +374,17 @@ unsafe extern "system" {
 unsafe extern "system" {
     pub unsafe fn GetDpiForSystem() -> u32;
     pub unsafe fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
+    unsafe fn EnumWindows(proc: unsafe extern "system" fn(HANDLE, isize) -> i32, param: isize) -> i32;
+    unsafe fn GetWindowThreadProcessId(hwnd: HANDLE, pid: *mut u32) -> u32;
+    unsafe fn IsWindowVisible(hwnd: HANDLE) -> i32;
+    unsafe fn IsIconic(hwnd: HANDLE) -> i32;
+    unsafe fn GetClassNameW(hwnd: HANDLE, name: *mut u16, max: i32) -> i32;
+    unsafe fn GetForegroundWindow() -> HANDLE;
+    unsafe fn SetForegroundWindow(hwnd: HANDLE) -> i32;
+    unsafe fn BringWindowToTop(hwnd: HANDLE) -> i32;
+    unsafe fn ShowWindow(hwnd: HANDLE, cmd: i32) -> i32;
+    unsafe fn SetWindowPos(hwnd: HANDLE, after: HANDLE, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    unsafe fn AttachThreadInput(attach: u32, attach_to: u32, flag: i32) -> i32;
 }
 
 #[link(name = "advapi32")]
@@ -409,6 +420,7 @@ unsafe extern "system" {
     pub unsafe fn CompareStringOrdinal(a: *const u16, a_length: i32, b: *const u16, b_length: i32, ignore_case: i32) -> i32;
     pub unsafe fn CreateFileW(name: *const u16, access: DWORD, share: DWORD, security: *const c_void, disposition: DWORD, flags: DWORD, template: HANDLE) -> HANDLE;
     pub unsafe fn CloseHandle(handle: HANDLE) -> i32;
+    unsafe fn GetCurrentProcessId() -> u32;
     unsafe fn GetTimeZoneInformation(zone: *mut TimeZoneInformation) -> u32;
     unsafe fn FileTimeToLocalFileTime(utc: *const FileTime, local: *mut FileTime) -> i32;
     #[cfg(test)]
@@ -991,6 +1003,88 @@ pub fn with_enumerated<T>(enumerator: &str, present_only: bool, mut visit: impl 
         SetupDiDestroyDeviceInfoList(info_set);
     }
     found
+}
+
+/// Brings this process's visible `NshWindow` (the main EarBuddy window) reliably to the
+/// foreground on Windows, working around Windows' foreground-lock when raised asynchronously
+/// after a taskbar tray click or tray menu selection. Never leaves `WS_EX_TOPMOST` set.
+pub fn bring_window_to_front() -> bool {
+    const SW_SHOW: i32 = 5;
+    const SW_RESTORE: i32 = 9;
+    const HWND_TOPMOST: HANDLE = -1isize as HANDLE;
+    const HWND_NOTOPMOST: HANDLE = -2isize as HANDLE;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
+    const SWP_SHOWWINDOW: u32 = 0x0040;
+
+    struct Search {
+        pid: u32,
+        found: HANDLE,
+    }
+
+    unsafe extern "system" fn find_main(hwnd: HANDLE, param: isize) -> i32 {
+        // SAFETY: `param` points to our stack-allocated `Search` for the duration of `EnumWindows`.
+        let search = unsafe { &mut *(param as *mut Search) };
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid != search.pid {
+            return 1;
+        }
+        if unsafe { IsWindowVisible(hwnd) } == 0 {
+            return 1;
+        }
+        let mut cls = [0u16; 32];
+        let len = unsafe { GetClassNameW(hwnd, cls.as_mut_ptr(), cls.len() as i32) };
+        if len > 0 {
+            let name = String::from_utf16_lossy(&cls[..len as usize]);
+            if name == "NshWindow" {
+                search.found = hwnd;
+                return 0;
+            }
+        }
+        1
+    }
+
+    // SAFETY: only operates on a visible window owned by this process.
+    unsafe {
+        let mut search = Search { pid: GetCurrentProcessId(), found: core::ptr::null_mut() };
+        EnumWindows(find_main, (&mut search as *mut Search) as isize);
+        let hwnd = search.found;
+        if hwnd.is_null() {
+            return false;
+        }
+        if IsIconic(hwnd) != 0 {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if GetForegroundWindow() == hwnd {
+            return true;
+        }
+        if SetForegroundWindow(hwnd) != 0 && GetForegroundWindow() == hwnd {
+            return true;
+        }
+        // Windows foreground lock rejected the bare call (common after async tray clicks):
+        // briefly attach to the current foreground window's input queue to transfer activation.
+        let fg = GetForegroundWindow();
+        let fg_tid = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, core::ptr::null_mut()) };
+        let win_tid = GetWindowThreadProcessId(hwnd, core::ptr::null_mut());
+        let attached = fg_tid != 0 && win_tid != 0 && fg_tid != win_tid && AttachThreadInput(win_tid, fg_tid, 1) != 0;
+        let _ = BringWindowToTop(hwnd);
+        let _ = ShowWindow(hwnd, SW_SHOW);
+        let _ = SetForegroundWindow(hwnd);
+        if attached {
+            let _ = AttachThreadInput(win_tid, fg_tid, 0);
+        }
+        if GetForegroundWindow() == hwnd {
+            return true;
+        }
+        // Fallback when foreground is an elevated window (UIPI blocks AttachThreadInput):
+        // transiently toggle TOPMOST -> NOTOPMOST to raise Z-order without staying pinned on top.
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+        let _ = SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        let _ = SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+        let _ = SetForegroundWindow(hwnd);
+        GetForegroundWindow() == hwnd
+    }
 }
 
 /// A property as the store holds it, for a report: its type, and the bytes

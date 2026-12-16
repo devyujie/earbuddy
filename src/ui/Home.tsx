@@ -158,6 +158,11 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
     });
   });
 
+  const readPace = (): string => {
+    const seconds = chosen.intervalSeconds();
+    return seconds < 60 ? s("readsEvery", { n: seconds }) : s("readsEveryMin", { n: Math.round(seconds / 60) });
+  };
+
   return (
     <View class="flex-col flex-1">
       <PageHead
@@ -165,7 +170,7 @@ function Charge(props: { device: Accessor<Device | null>; shown: Accessor<number
         state={
           <View class="flex-row items-center gap-3">
             <Status tone={() => link().tone} text={() => link().text} />
-            <Text class={ROLE.meta}>{s("readsEvery", { n: chosen.intervalSeconds() })}</Text>
+            <Text class={ROLE.meta}>{readPace()}</Text>
           </View>
         }
       />

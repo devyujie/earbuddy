@@ -4,7 +4,7 @@
 
 ## 提问题、提需求
 
-[新建一个 issue](https://github.com/devyujie/earbuddy/issues/new/choose)，有两种表单，都是中英双语：
+[新建一个 issue](https://github.com/devyujie/earbuddy/issues/new/choose)，有两种表单，都是英文的：
 
 - **问题报告**：标题、Windows 版本、EarBuddy 版本、诊断信息、出现了什么问题、期望的行为，这六项必填；补充说明和截图选填。诊断信息在设置页底部的“诊断”一节：点“复制诊断信息”，弹窗说明会复制什么，再点“确认复制”。报告不带设备地址、电脑名、用户名和任何文件；设备名称会保留，不想公开的贴之前删掉。
 - **功能建议**：想解决什么问题、期望的效果、截图或草图，这三项必填；考虑过的别的办法和补充选填。
@@ -31,7 +31,7 @@ git checkout -b feat/<名字> upstream/main
 # 改动要用到 dev 上还没发布的内容时，把 upstream/main 换成 upstream/dev
 ```
 
-提交信息用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`类型(范围): 标题`，标题用中文，写改了什么。类型从 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`chore`、`build`、`ci` 里选。
+提交信息用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：`类型(范围): 标题`，标题用英文，写改了什么。类型从 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`chore`、`build`、`ci` 里选。
 
 ## 搭环境
 
@@ -62,7 +62,7 @@ nsh build      # 把界面打包成字节码
 
 ## 代码约定
 
-- 注释用英文，写为什么。文档和提交信息用中文。
+- 注释用英文，写为什么。提交信息也用英文。
 - 间距用 4 像素刻度。颜色只给有含义的状态，每一种都配一句文字说明。
 - 界面文字简体中文、English、日本語、한국어 各一条，占位符各条一样，都在 `src/lib/i18n.ts`（`i18n.test.ts` 核对每条四种语言都全）；取文字用 `s(key)`，只用一次的话用 `t(中, 英, 日, 韩)`，放在渲染或函数里，文字跟着语言切换。
 - 需要组件时，先用 nsh 自带的（`nsh`、`nsh/base`、`nsh/base/plot`，用法和样子见[官方示例库](https://nsh.dev/play/gallery/)）；没有的再在 `src/ui/kit.tsx` 里封装。
