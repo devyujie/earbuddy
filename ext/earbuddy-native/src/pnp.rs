@@ -204,9 +204,11 @@ fn connection(transport: Transport, container: Option<bool>, away: bool, sounds:
         // What Windows says of the earbuds as a whole, or what a connection
         // leaves: the sound endpoints, which go when it ends.
         _ if container == Some(true) => (Some(true), ConnectedBy::Container),
-        _ if sounds > 0 => (Some(true), ConnectedBy::Sound),
-        // Away, as its driver says of its node or Windows says of it, or a node only remembered.
+        // When the Bluetooth function driver explicitly flags `DN_DEVICE_DISCONNECTED`,
+        // treat the device as away immediately rather than waiting 1–2 s for lingering HFP
+        // `SWD\MMDEVAPI` nodes to finish tearing down in SetupAPI.
         _ if away || container == Some(false) || !present => (Some(false), ConnectedBy::Nothing),
+        _ if sounds > 0 => (Some(true), ConnectedBy::Sound),
         // Paired, its node on the machine, and its driver does not say it is away: connected, though no sound of it is in use (a Classic device that has none).
         _ => (Some(true), ConnectedBy::Driver),
     }
@@ -287,6 +289,11 @@ fn scan_fast() -> Option<Snapshot> {
         let problem = devnode_u32(devinst, &DEVPKEY_DEVICE_PROBLEM_CODE).filter(|code| *code != 0);
         let is_present = matches!(devnode_property(devinst, &DEVPKEY_DEVICE_IS_PRESENT), Some(Property::Boolean(true)));
         let away = devnode_u32(devinst, &DEVPKEY_DEVICE_DEVNODE_STATUS).is_some_and(reported_away);
+        // If the driver now reports `DN_DEVICE_DISCONNECTED` while our cache still holds audio endpoints,
+        // bail out to a full scan so `meter::note` drops the stale endpoints immediately.
+        if away && entry.sound_count > 0 {
+            return None;
+        }
         let connected_whole = match devnode_property(devinst, &DEVPKEY_CONTAINER_IS_CONNECTED) {
             Some(Property::Boolean(said)) => Some(said),
             _ => None,
@@ -955,6 +962,8 @@ mod tests {
         use crate::model::ConnectedBy::{Container, Driver, Nothing, Present, Sound};
         // A pair of earbuds that is away: its driver says so of its node, there is no sound of it, and nothing is said of it as a whole.
         assert_eq!(connection(Transport::Classic, None, true, 0, true, None), (Some(false), Nothing));
+        // Even while lingering HFP/audio endpoint nodes have not finished disappearing from SetupAPI, `DN_DEVICE_DISCONNECTED` means away immediately.
+        assert_eq!(connection(Transport::Classic, None, true, 2, true, None), (Some(false), Nothing));
         // Connected, with its sound endpoints: what a connection leaves.
         assert_eq!(connection(Transport::Classic, None, false, 2, true, None), (Some(true), Sound));
         // Where Windows says of the earbuds as a whole, that is heard before what they have.

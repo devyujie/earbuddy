@@ -202,12 +202,6 @@ export function SoundMeter(props: { fading: Accessor<boolean>; active?: Accessor
     const snap = wasInactive || !moving;
     wasInactive = false;
     const lv = now.level;
-    // Over the line with hysteresis (3 dB below LINE before clearing), tracked via a plain flag so flipping `over` does not re-run this effect.
-    const loud = !now.muted && lv >= (isOver ? LINE - 3 : LINE);
-    if (loud !== isOver) {
-      isOver = loud;
-      over.set(loud);
-    }
     const bands = now.bands;
     const hasBands = bands.length === COLUMNS;
     let top = 0;
@@ -216,7 +210,16 @@ export function SoundMeter(props: { fading: Accessor<boolean>; active?: Accessor
         if (bands[i] > top) top = bands[i];
       }
     }
-    const utmost = share(lv);
+    // When FFT bands are present but completely silent (`top <= 0`), avoid `0 - 0 = 0` (`below(0) = 1`)
+    // lifting all 24 columns together into a full-height yellow bar wall on teardown/profile-switch spikes.
+    const silentSpectrum = hasBands && top <= 0;
+    // Over the line with hysteresis (3 dB below LINE before clearing), tracked via a plain flag so flipping `over` does not re-run this effect.
+    const loud = !now.muted && !silentSpectrum && lv >= (isOver ? LINE - 3 : LINE);
+    if (loud !== isOver) {
+      isOver = loud;
+      over.set(loud);
+    }
+    const utmost = silentSpectrum ? 0 : share(lv);
     const maxCapTravel = PLOT - CAP_HEIGHT;
     for (const column of columns) {
       const loudness = !now.muted && utmost > 0 ? (hasBands ? utmost * below(bands[column.at] - top) : utmost) : 0;

@@ -193,8 +193,6 @@ fn activated(device: &Com, interface: &GUID) -> Option<Com> {
 
 /// How long one moment of sound lasts, and how often the endpoints and their streams are read. The meter tells of the time since it was read (as seen on a machine: read every 80 ms it said one number for a whole track; read every 10 ms it moved with every beat), so it is read where a beat is still seen.
 pub const MOMENT: Duration = Duration::from_millis(40);
-/// How many moments go by before the state of each endpoint is read again: 4 × 40 ms = 160 ms so disconnect is noticed promptly.
-const SLOW: usize = 4;
 
 /// How loud the earbuds are taken to be when the sound is at its fullest and the volume is at the top, in decibels: what the estimate hangs on. The computer has no ear, so this is a guess that fits a pair of earbuds that plays neither softly nor loud; a pair that plays softly is quieter than it says, and one that plays loud is louder.
 pub const FULLEST: f32 = 100.0;
@@ -348,20 +346,30 @@ impl Stream {
 
     /// Takes what the stream heard since the moment before and reads the bands once at the end.
     /// Draining all pending 10 ms packets before running one FFT cuts transform work by ~75%.
-    /// Where it heard nothing, a moment of silence is ingested so the bands decay smoothly.
-    fn listen(&mut self) {
+    /// Returns `false` if WASAPI reports an error (e.g. `AUDCLNT_E_DEVICE_INVALIDATED` on disconnect)
+    /// so the endpoint is dropped immediately without reading a teardown peak glitch.
+    fn listen(&mut self) -> bool {
         let capture = self.capture.table::<IAudioCaptureClientVtbl>();
         let mut came = false;
         let frame_bytes = self.analyser.frame();
         loop {
             let mut packet = 0u32;
-            // SAFETY: the object is alive, and the call writes the one value it is given. It says 0, or a failure, when no packet waits.
-            if unsafe { (capture.GetNextPacketSize)(self.capture.object, &mut packet) } < 0 || packet == 0 {
+            // SAFETY: the object is alive, and the call writes the one value it is given.
+            let hr = unsafe { (capture.GetNextPacketSize)(self.capture.object, &mut packet) };
+            if hr < 0 {
+                return false;
+            }
+            if packet == 0 {
                 break;
             }
             let (mut data, mut frames, mut flags) = (core::ptr::null_mut::<u8>(), 0u32, 0 as DWORD);
             // SAFETY: the object is alive, a packet waits, and the call writes the three values and gives a pointer into the packet; where the two positions are not asked for.
-            if unsafe { (capture.GetBuffer)(self.capture.object, &mut data, &mut frames, &mut flags, core::ptr::null_mut(), core::ptr::null_mut()) } < 0 || data.is_null() || frames == 0 {
+            let hr = unsafe { (capture.GetBuffer)(self.capture.object, &mut data, &mut frames, &mut flags, core::ptr::null_mut(), core::ptr::null_mut()) };
+            if hr < 0 {
+                return false;
+            }
+            if data.is_null() || frames == 0 {
+                let _ = unsafe { (capture.ReleaseBuffer)(self.capture.object, frames) };
                 break;
             }
             if flags & AUDCLNT_BUFFERFLAGS_SILENT != 0 {
@@ -380,6 +388,7 @@ impl Stream {
             self.analyser.ingest_silence(self.moment_frames);
         }
         self.analyser.analyze();
+        true
     }
 }
 
@@ -419,22 +428,30 @@ impl Endpoint {
         Opened::Playing(Endpoint { id: id.to_owned(), device, meter, volume, stream, gain_db: 0.0, muted: false, read: 0 })
     }
 
-    /// Reads the endpoint for one moment. The state and the volume are read first where `again` says, and kept until it says again. `None` where it reads nothing: it went with its connection.
-    fn hear(&mut self, again: bool) -> Option<Heard> {
+    /// Reads the endpoint for one moment. Checks `GetState == DEVICE_STATE_ACTIVE` every moment
+    /// before reading volume or peak so disconnect is noticed within 40 ms and no teardown peak
+    /// glitch is ever emitted. `None` where it went with its connection.
+    fn hear(&mut self) -> Option<Heard> {
         let device = self.device.table::<IMMDeviceVtbl>();
         let meter = self.meter.table::<IAudioMeterInformationVtbl>();
         let volume = self.volume.table::<IAudioEndpointVolumeVtbl>();
-        // The volume and the mute are read every moment: they change as the person turns the knob or presses the key, and the home page's meter follows them at once (read every sixteenth moment, as they were until 2026-12-14, they came in steps, and a column showed the volume of its own moment, not now's). The state, which changes with the connection, is read where `again` says.
+        let mut state = 0 as DWORD;
+        // SAFETY: the object is alive, and the call writes the one value it is given.
+        if unsafe { (device.GetState)(self.device.object, &mut state) } < 0 || state != DEVICE_STATE_ACTIVE {
+            return None;
+        }
         let (mut gain_db, mut mute) = (0.0f32, 0 as BOOL);
         // SAFETY: the objects are alive, and each call writes the one value it is given.
         let turned = unsafe { (volume.GetMasterVolumeLevel)(self.volume.object, &mut gain_db) >= 0 && (volume.GetMute)(self.volume.object, &mut mute) >= 0 };
-        if !turned {
+        if !turned || !gain_db.is_finite() {
             return None;
         }
         (self.gain_db, self.muted) = (gain_db, mute != 0);
-        // The stream is taken every moment, whatever is said of this one: it keeps only so much, and the bands are read off its last sound.
-        if let Some(stream) = &mut self.stream {
-            stream.listen();
+        // The stream is taken every moment: if WASAPI reports device invalidation, drop the endpoint at once.
+        if let Some(stream) = &mut self.stream
+            && !stream.listen()
+        {
+            return None;
         }
         let bands = self.stream.as_ref().and_then(|stream| stream.analyser.bands()).map(<[f32]>::to_vec);
         // The first moments after the opening are not of a moment of their own: nothing is said of them, where they may stand above what is played.
@@ -442,17 +459,19 @@ impl Endpoint {
         if self.read <= WARM_UP {
             return Some(Heard { power: 0.0, gain_db: self.gain_db, muted: self.muted, bands: None });
         }
-        if again {
-            let mut state = 0 as DWORD;
-            // SAFETY: the object is alive, and the call writes the one value it is given.
-            if unsafe { (device.GetState)(self.device.object, &mut state) } < 0 || state != DEVICE_STATE_ACTIVE {
-                return None;
-            }
-        }
         let mut peak = 0.0f32;
         // SAFETY: the object is alive, and the call writes one value.
-        if unsafe { (meter.GetPeakValue)(self.meter.object, &mut peak) } < 0 || !(peak >= 0.0) {
+        if unsafe { (meter.GetPeakValue)(self.meter.object, &mut peak) } < 0 || !peak.is_finite() || !(0.0..=1.0).contains(&peak) {
             return None;
+        }
+        // Guard against Bluetooth audio teardown/profile-switch peak glitches: when the loopback
+        // FFT spectrum is completely silent (< 1 dB across all 24 bands), a sudden near-full-scale
+        // meter spike (>= 0.9) is an endpoint teardown artifact rather than real music.
+        if peak >= 0.9
+            && let Some(ref b) = bands
+            && b.iter().copied().fold(0.0f32, f32::max) < 1.0
+        {
+            peak = 0.0;
         }
         Some(Heard { power: f64::from(peak) * f64::from(peak), gain_db: self.gain_db, muted: self.muted, bands })
     }
@@ -467,8 +486,6 @@ struct Open {
     playing: Vec<Endpoint>,
     /// The endpoints named that record: not opened again while they are named.
     recording: Vec<String>,
-    /// How many moments are left before the state of each endpoint is read again.
-    until: usize,
 }
 
 impl Open {
@@ -506,14 +523,11 @@ impl Open {
                 Opened::Gone => {}
             }
         }
-        let again = self.until == 0;
-        // The state is asked again on the first moment of each sixteen.
-        self.until = if again { SLOW - 1 } else { self.until - 1 };
         // The loudest of the endpoints that play is the one in use: the earbuds' own stream, or the one a call comes by.
         let mut loudest: Option<Heard> = None;
         let mut at = 0;
         while at < self.playing.len() {
-            match self.playing[at].hear(again) {
+            match self.playing[at].hear() {
                 Some(heard) => {
                     if loudest.as_ref().is_none_or(|until| heard.power > until.power) {
                         loudest = Some(heard);
@@ -896,9 +910,9 @@ mod tests {
             panic!("the endpoint is not one that plays now");
         };
         let row = |bands: &[f32]| bands.iter().map(|loud| format!(" {loud:5.1}")).collect::<Vec<_>>().join("");
-        for at in 0..300 {
+        for _ in 0..300 {
             let started = Instant::now();
-            let _ = endpoint.hear(at % 16 == 0);
+            let _ = endpoint.hear();
             if let Some(stream) = endpoint.stream.as_ref().filter(|stream| stream.analyser.bands().is_some()) {
                 println!("L{}\nF{}", row(stream.analyser.said()), row(stream.analyser.bands().unwrap_or(&[])));
             }
